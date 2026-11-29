@@ -133,6 +133,12 @@ sont bloqués par le proxy. Sous Windows, **ne pas** lancer Qt en `offscreen` : 
     de config.json) posé avant la réouverture des autres écrans et retiré après ; présent au démarrage = le précédent a
     planté là -> écrans pas rouverts, `screens_cfg["on"]` = False, message dans la barre d'état + crash.log. Cause
     native toujours inconnue. Test : test_ecrans.
+    Clément (29/11) : « ça plante encore à l'allumage » (exe du 27/11 avec ce témoin) -> plantage AILLEURS, ou ce témoin
+    ne suffit pas. **Démarrage sûr** (`start_guard` / `start_done` dans labo.py, `SAFE_START`) : témoin
+    `demarrage_en_cours.txt` posé dans `main()` AVANT `MainWindow()`, retiré 25 s après l'affichage (et à la sortie) ;
+    encore là au lancement (ou `TSM_SAFE=1`, `--sur`) -> pas de disposition (`restoreState`), pas de fenêtres détachées
+    ni d'autres écrans, mode 📟 tinySA, SDR pas lancé, fenêtre non modale « Démarrage sûr » + crash.log. Test :
+    test_instance (appli tuée pendant son démarrage -> la suivante démarre sûre). Demander le NOUVEAU crash.log.
 - **FAIT (branche refonte-8.1, 8.1.0) : renommage + nouvelle DA.** Tous les textes (code, lang_en, manuels, README, CI,
   build.bat, kit Pi, kit SDR) : « RF Technical Monitor », exe `RF-Technical-Monitor.exe`, dossiers
   `%APPDATA%\RFTechnicalMonitor` / `Documents\RF Technical Monitor` (`DOCS_ROOT`). `migrate_legacy` (au chargement du

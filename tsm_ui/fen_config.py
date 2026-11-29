@@ -181,6 +181,10 @@ class FenConfig:
         st = data.get("docks")
         if int(data.get("layout_ver", 0) or 0) < LAYOUT_VER:
             st = None                    # ancienne disposition (spectre minuscule…) : on repart de la base
+        if SAFE_START:                   # 8.1 : démarrage sûr -> ni disposition, ni fenêtres détachées, ni autres écrans
+            st, self._panel_cfg = None, None
+            self.screens_cfg = dict(self.screens_cfg, on=False)
+            self.sdr_cfg["rf_mode"] = "tiny"             # mode 📟 tinySA (le SDR se rallume à la main)
         if st:
             try:
                 self._state_restored = bool(self.restoreState(QtCore.QByteArray.fromBase64(st.encode())))

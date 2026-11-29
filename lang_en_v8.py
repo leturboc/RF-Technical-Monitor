@@ -2762,3 +2762,11 @@ EXACT["🖥 Le dernier démarrage avait planté en rouvrant les autres écrans :
 EXACT["Le démarrage précédent s'est arrêté en rouvrant les fenêtres des autres écrans : elles ne sont pas rouvertes cette fois (tout est dans la fenêtre principale)."] = \
     "The previous start stopped while reopening the windows of the other screens: they are not reopened this time (everything is in the main window)."
 EXACT["écrans"] = "screens"
+EXACT.update({
+    "Démarrage sûr": "Safe start",
+    "Le démarrage précédent s'est arrêté avant la fin.\n\nCette fois, l'appli a démarré en mode sûr : disposition de base, pas d'autres écrans ni de fenêtres détachées, mode 📟 tinySA, SDR pas lancé. Ta liste, tes shows et tes réglages sont intacts.\n\nTu peux tout rouvrir à la main (🖥 Plusieurs écrans, mode SDR). Si ça replante, envoie ce fichier :\n{}":
+        "The previous start stopped before finishing.\n\nThis time the app started in safe mode: basic layout, no other screens or detached windows, 📟 tinySA mode, SDR not started. Your list, shows and settings are intact.\n\nYou can reopen everything by hand (🖥 Multiple screens, SDR mode). If it crashes again, send this file:\n{}",
+    "Le démarrage précédent s'est arrêté avant la fin : démarrage sûr (disposition de base, pas d'autres écrans ni de fenêtres détachées, SDR pas lancé).":
+        "The previous start stopped before finishing: safe start (basic layout, no other screens or detached windows, SDR not started).",
+    "démarrage": "startup",
+})

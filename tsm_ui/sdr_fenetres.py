@@ -414,7 +414,7 @@ class SdrModeMixin:
             sc_.activated.connect(lambda k=k: self.sdr_fav(k))
             sc_.activatedAmbiguously.connect(lambda k=k: self.sdr_fav(k) if self.isVisible() else None)   # 2 fenêtres
             self.fav_keys.append(sc_)
-        if self.rf_mode != "tiny" and any(d.isVisible() for d in self.all_sdr_docks()):
+        if self.rf_mode != "tiny" and not SAFE_START and any(d.isVisible() for d in self.all_sdr_docks()):
             QtCore.QTimer.singleShot(1500, lambda: [e_.start() for e_ in self.sdr_engs.values()])   # rouverte en mode SDR
         QtCore.QTimer.singleShot(400, self._fit_screen)     # 8.0.1 : disposition rouverte plus grande que l'écran
 

@@ -213,6 +213,21 @@ class FenConstruction:
                 self.dock_wf.hide()      # pas de waterfall en vue « tout le spectre » : le spectre prend la place
             self._dock_sizes()
         self._late_layout_v8()
+        if SAFE_START:
+            QtCore.QTimer.singleShot(1200, self._safe_notice)
+
+    def _safe_notice(self):
+        """8.1 : dire qu'on a démarré en mode sûr, et quoi faire (non bloquant)."""
+        m = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Icon.Warning, TR("Démarrage sûr"),
+                                  TR("Le démarrage précédent s'est arrêté avant la fin.\n\nCette fois, l'appli a démarré "
+                                     "en mode sûr : disposition de base, pas d'autres écrans ni de fenêtres détachées, mode "
+                                     "📟 tinySA, SDR pas lancé. Ta liste, tes shows et tes réglages sont intacts.\n\nTu peux tout "
+                                     "rouvrir à la main (🖥 Plusieurs écrans, mode SDR). Si ça replante, envoie ce "
+                                     "fichier :\n{}").format(CFG_PATH.parent / "crash.log"),
+                                  QtWidgets.QMessageBox.StandardButton.Ok, self)
+        m.setModal(False)
+        m.show()
+        self._safe_box = m
 
     def _migration_notice(self):
         """8.1 : l'ancien dossier « TinySA Monitor » et le nouveau existaient tous les deux : les fichiers en double sont

@@ -2278,6 +2278,39 @@ def _instance_wake(srv, win):
         pass
 
 
+SAFE_START = False          # 8.1 : le démarrage d'avant s'est arrêté net -> démarrage sûr (voir start_guard)
+START_MARK = "demarrage_en_cours.txt"
+
+
+def start_guard():
+    """8.1 (Clément 29/11 : « ça plante encore à l'allumage ») : témoin posé AVANT la fenêtre, retiré 25 s après son
+    affichage (ou à la fermeture). Encore là au lancement = le démarrage précédent a planté -> démarrage SÛR : pas de
+    disposition enregistrée, pas de fenêtres détachées ni d'autres écrans, pas de SDR lancé tout seul."""
+    global SAFE_START
+    mark = CFG_PATH.parent / START_MARK
+    if os.environ.get("TSM_SAFE") == "1" or "--sur" in sys.argv:
+        SAFE_START = True
+    try:
+        if mark.exists():
+            SAFE_START = True
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.write_text(time.strftime("%Y-%m-%d %H:%M:%S"), encoding="utf-8")
+    except OSError:
+        return None
+    if SAFE_START:
+        log_crash("démarrage", "Le démarrage précédent s'est arrêté avant la fin : démarrage sûr (disposition de base, "
+                  "pas d'autres écrans ni de fenêtres détachées, SDR pas lancé).")
+    return mark
+
+
+def start_done(mark):
+    try:
+        if mark is not None and mark.exists():
+            mark.unlink()
+    except OSError:
+        pass
+
+
 def main():
     if "--selftest" in sys.argv:            # CI : contrôle de l'exe, sans fenêtre
         i = sys.argv.index("--selftest")
@@ -2303,7 +2336,13 @@ def main():
         inst = single_instance(app)         # 8.0.3 : déjà ouverte -> on la ramène devant, on ne s'ouvre pas 2 fois
         if inst is None:
             sys.exit(0)
+        mark = start_guard()
         win = MainWindow()
         inst.newConnection.connect(lambda: _instance_wake(inst, win))
+        win.show()
+        QtCore.QTimer.singleShot(25000, lambda: start_done(mark))
+        rc = app.exec()
+        start_done(mark)
+        sys.exit(rc)
     win.show()
     sys.exit(app.exec())
