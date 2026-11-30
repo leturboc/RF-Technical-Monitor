@@ -7651,6 +7651,8 @@ def sdr_cfg_extra(sd):
         out["lab_view"] = sd["lab_view"]
     if isinstance(sd.get("lab_hidden"), list):
         out["lab_hidden"] = [str(x)[:80] for x in sd["lab_hidden"] if isinstance(x, str)][:60]
+    if isinstance(sd.get("lab_layout"), dict):          # 8.1 : graphes de chaque panneau du labo : ordre, colonnes
+        out["lab_layout"] = lab_layout_norm(sd["lab_layout"])
     if "sdr_session" in sd:
         out["sdr_session"] = bool(sd.get("sdr_session"))
     if "demo" in sd:                                   # étape 21 : SDR démo (sans matériel)
@@ -14643,29 +14645,20 @@ def measure_transient(make, lo=-30.0, hi=-10.0, rate=48000, seg=1.0):
                 step_in=hi - lo, step_out=s_up - s_dn)
 
 
-def xfer_spectrum(x, y, rate=48000, nfft=4096):
-    """Fonction de transfert de x vers y par spectres croisés moyennés (Welch) : |H| dB et phase (degrés, retard pur
-    retiré), sur 50 Hz – 20 kHz. Le même calcul sert au labo (simulé) et au direct (observé). -> dict(f, mag, phase,
-    delay_ms, coh)."""
-    x = np.asarray(x, dtype=np.float64)
-    y = np.asarray(y, dtype=np.float64)
-    n = min(len(x), len(y))
-    if n < nfft:
-        return None
-    w = np.hanning(nfft)
-    hop = nfft // 2
-    Sxx = Syy = 0.0
-    Sxy = 0.0
-    for i in range(0, n - nfft + 1, hop):
-        X = np.fft.rfft(x[i:i + nfft] * w)
-        Y = np.fft.rfft(y[i:i + nfft] * w)
-        Sxx = Sxx + np.abs(X) ** 2
-        Syy = Syy + np.abs(Y) ** 2
-        Sxy = Sxy + Y * np.conj(X)
+def _welch_frames(x, nfft, hop, w):
+    """Spectres (rfft) de toutes les fenêtres d'un coup (une seule FFT 2D : 8.1, ~10× plus rapide qu'une boucle)."""
+    k = (len(x) - nfft) // hop + 1
+    fr = np.lib.stride_tricks.as_strided(x, shape=(k, nfft), strides=(x.strides[0] * hop, x.strides[0]))
+    return np.fft.rfft(fr * w, axis=1)
+
+
+def _xfer_from(X, Sxx, Y, rate, nfft, fmin):
+    Syy = (np.abs(Y) ** 2).sum(axis=0)
+    Sxy = (Y * np.conj(X)).sum(axis=0)
     f = np.fft.rfftfreq(nfft, 1.0 / rate)
     H = Sxy / (Sxx + 1e-20)
     coh = np.abs(Sxy) ** 2 / (Sxx * Syy + 1e-30)
-    m = (f >= 50.0) & (f <= 20000.0)
+    m = (f >= fmin) & (f <= 20000.0)
     ph = np.unwrap(np.angle(H[m]))
     good = coh[m] > 0.5
     delay = 0.0
@@ -14676,6 +14669,87 @@ def xfer_spectrum(x, y, rate=48000, nfft=4096):
     ph = (ph + math.pi) % (2 * math.pi) - math.pi
     return dict(f=f[m], mag=20.0 * np.log10(np.abs(H[m]) + 1e-12), phase=np.degrees(ph), delay_ms=1000.0 * delay,
                 coh=coh[m])
+
+
+def xfer_spectrum(x, y, rate=48000, nfft=4096, fmin=50.0):
+    """Fonction de transfert de x vers y par spectres croisés moyennés (Welch) : |H| dB et phase (degrés, retard pur
+    retiré), sur fmin – 20 kHz. Le même calcul sert au labo (simulé) et au direct (observé). -> dict(f, mag, phase,
+    delay_ms, coh)."""
+    return xfer_spectrum_many(x, [y], rate, nfft, fmin)[0]
+
+
+def xfer_spectrum_many(x, ys, rate=48000, nfft=4096, fmin=50.0):
+    """8.1 : la même chose pour plusieurs sorties y du MÊME son x (en direct : un par modèle) — le spectre de x n'est
+    calculé qu'une fois. -> [dict | None] dans l'ordre de ys."""
+    x = np.ascontiguousarray(x, dtype=np.float64)
+    w = np.hanning(nfft)
+    hop = nfft // 2
+    out, cache = [], {}
+    for y in ys:
+        y = np.ascontiguousarray(y, dtype=np.float64)
+        n = min(len(x), len(y))
+        if n < nfft:
+            out.append(None)
+            continue
+        if n not in cache:
+            X = _welch_frames(x[:n], nfft, hop, w)
+            cache[n] = (X, (np.abs(X) ** 2).sum(axis=0))
+        X, Sxx = cache[n]
+        out.append(_xfer_from(X, Sxx, _welch_frames(y[:n], nfft, hop, w), rate, nfft, fmin))
+    return out
+
+
+def lab_layout_norm(d):
+    """8.1 : {panneau: {order: [clés de graphe], cols: 1…4}} propre (config)."""
+    out = {}
+    for k, v in (d or {}).items() if isinstance(d, dict) else ():
+        if isinstance(k, str) and isinstance(v, dict) and len(out) < 12:
+            try:
+                cols = max(1, min(4, int(v.get("cols") or 2)))
+            except (TypeError, ValueError):
+                cols = 2
+            order = [str(x)[:80] for x in (v.get("order") or []) if isinstance(x, str)][:40]
+            out[k[:20]] = dict(order=order, cols=cols)
+    return out
+
+
+def log_pick(f, lo=20.0, hi=20000.0, n=320):
+    """8.1 (Clément : « les courbes du labo sont trop gourmandes ») : indices d'environ n points répartis en log entre lo et
+    hi dans une grille de fréquences f croissante (un axe log n'a besoin que de ça : 1 700 points linéaires dessinés pour
+    ~300 pixels). Rend un tableau d'indices, sans doublon."""
+    f = np.asarray(f, dtype=float)
+    if len(f) == 0:
+        return np.zeros(0, dtype=int)
+    g = np.geomspace(max(lo, f[f > 0][0] if (f > 0).any() else lo), hi, n)
+    i = np.clip(np.searchsorted(f, g), 0, len(f) - 1)
+    i = np.unique(i[(f[i] >= lo * 0.999) & (f[i] <= hi * 1.001)])
+    return i
+
+
+def audio_fft_db(x, rate=48000, nfft=8192, lo=20.0, hi=20000.0, n=360):
+    """8.1 : spectre du son (FFT, fenêtre de Hann, moyenne de Welch sur ce qu'on a) en dBFS, de lo à hi Hz, réduit à ~n
+    points en log par le MAXIMUM de chaque tranche (une raie fine reste visible). Un sinus pleine échelle = 0 dBFS.
+    -> (f Hz, dBFS) ou None si moins de nfft échantillons."""
+    x = np.ascontiguousarray(x, dtype=np.float64)
+    if len(x) < nfft:
+        return None
+    w = np.hanning(nfft)
+    hop = nfft // 2
+    x = x[-(nfft + 6 * hop):]                                # 7 fenêtres au plus : le récent
+    p = (np.abs(_welch_frames(x, nfft, hop, w)) ** 2).mean(axis=0)
+    db = 10.0 * np.log10(p * (2.0 / w.sum()) ** 2 + 1e-14)
+    f = np.fft.rfftfreq(nfft, 1.0 / rate)
+    j = np.unique(np.searchsorted(f, np.geomspace(lo, hi, n + 1)))
+    j = j[j < len(f)]
+    if len(j) < 2:
+        return None
+    seg = db[j[0]:j[-1]]
+    st = j[:-1] - j[0]
+    mx = np.maximum.reduceat(seg, st)                        # max de chaque tranche, sans boucle
+    idx = np.empty(len(st), dtype=int)
+    for i_, (a_, b_) in enumerate(zip(st, np.append(st[1:], len(seg)))):
+        idx[i_] = a_ + int(np.argmax(seg[a_:b_])) if b_ > a_ else a_
+    return f[j[0] + idx], mx
 
 
 def measure_freq(make, level=-20.0, seconds=3.0, rate=48000):
@@ -15142,6 +15216,14 @@ LAB_PLOT_HELP = {
         "Pour chaque modèle : phase sortie / son reçu, retard pur retiré.",
         "Les filtres de chaque modèle.",
         "La qualité du son à elle seule."),
+    "7. Spectre du son (FFT 20 Hz – 20 kHz)": (
+        "Le spectre du son (FFT), avant l'émetteur et après le récepteur, de 20 Hz à 20 kHz en dBFS.",
+        "Les fréquences présentes (un sinus = une raie), les aigus coupés par la désaccentuation, le souffle, les harmoniques.",
+        "Le niveau ressenti : c'est un spectre instantané, pas une mesure de sonie."),
+    "Spectre du son (FFT 20 Hz – 20 kHz)": (
+        "Le spectre du son reçu et de la sortie de chaque modèle (FFT), de 20 Hz à 20 kHz en dBFS.",
+        "Les fréquences présentes (un sinus 1 kHz = une raie à 1 kHz), les aigus retirés par un modèle, le souffle.",
+        "Le niveau ressenti : c'est un spectre instantané, pas une mesure de sonie."),
     "Spectre d'une modulation": (
         "Le spectre d'une façon d'émettre (FM, AM, numérique, TNT…) avec le même son, centré sur la porteuse.",
         "La largeur occupée, la forme du dessus (plat = numérique, pointu = porteuse), ce que l'appli en devine.",

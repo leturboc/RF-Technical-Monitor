@@ -2375,8 +2375,8 @@ EXACT.update({                                      # 8.2 : poste SDR — diagno
     "Le son qui module les micros démo disparaît (fichier introuvable) : porteuse là, mais plus rien à entendre ; le poste le signale (« porteuse sans son ») et l'historique le note.":
         "The audio modulating the demo mics disappears (file not found): carrier there, but nothing to hear; the station reports it (“carrier without audio”) and the history notes it.",
     "Le son revient": "Audio back",
-    "Le trajet du signal :  🎵 son  →  compresseur (émetteur)  →  modulation FM = I et Q (3, 4)  →  l'air : bruit, panne (5)  →  démodulation (6)  →  expanseur (récepteur)  →  🔊 son (1, 2)":
-        "The signal path:  🎵 audio  →  compressor (transmitter)  →  FM modulation = I and Q (3, 4)  →  the air: noise, fault (5)  →  demodulation (6)  →  expander (receiver)  →  🔊 audio (1, 2)",
+    "Le trajet du signal :  🎵 son  →  compresseur (émetteur)  →  modulation FM = I et Q (3, 4)  →  l'air : bruit, panne (5)  →  démodulation (6)  →  expanseur (récepteur)  →  🔊 son (1, 2, 7)":
+        "The signal path:  🎵 audio  →  compressor (transmitter)  →  FM modulation = I and Q (3, 4)  →  the air: noise, fault (5)  →  demodulation (6)  →  expander (receiver)  →  🔊 audio (1, 2, 7)",
     "Les sessions SDR enregistrées (un dossier par jour).": "The recorded SDR sessions (one folder per day).",
     "Mémoire (toute l'appli)": "Memory (whole app)",
     "Même compandeur à l'émission et à la réception, signal fort : la chaîne rend le son tel quel.": "Same compander at transmit and receive, strong signal: the chain renders the audio as is.",
@@ -2721,8 +2721,8 @@ EXACT["Essayer sans matériel : tinySA et SDR simulés (micros avec du son), sur
     "Try without hardware: simulated tinySA and SDR (mics with audio), monitoring started.\nEverything is marked SIMULATED. Click again to go back to real hardware."
 EXACT.update({                                      # 8.1 : chaîne complète en direct
     "En direct arrêté : les graphes gardent la dernière image.": "Live stopped: the graphs keep the last frame.",
-    "Les 6 graphes suivent en continu le signal reçu par le poste SDR sur A (environ 2 fois par seconde). Pas de SDR ? La simulation (SDR démo, avec son générateur) démarre toute seule.":
-        "The 6 graphs follow the signal received by the SDR station on A continuously (about twice a second). No SDR? The simulation (demo SDR, with its generator) starts by itself.",
+    "Les graphes suivent en continu le signal reçu par le poste SDR sur A (environ 2 fois par seconde). Pas de SDR ? La simulation (SDR démo, avec son générateur) démarre toute seule.":
+        "The graphs follow the signal received by the SDR station on A continuously (about twice a second). No SDR? The simulation (demo SDR, with its generator) starts by itself.",
     "⏯ En direct": "⏯ Live",
     "En direct": "Live",
     "en direct": "live",
@@ -2769,4 +2769,38 @@ EXACT.update({
     "Le démarrage précédent s'est arrêté avant la fin : démarrage sûr (disposition de base, pas d'autres écrans ni de fenêtres détachées, SDR pas lancé).":
         "The previous start stopped before finishing: safe start (basic layout, no other screens or detached windows, SDR not started).",
     "démarrage": "startup",
+})
+EXACT.update({                                          # 8.1 : graphes du labo au choix, FFT du son
+    "7. Spectre du son (FFT 20 Hz – 20 kHz)": "7. Audio spectrum (FFT 20 Hz – 20 kHz)",
+    "Spectre du son (FFT 20 Hz – 20 kHz)": "Audio spectrum (FFT 20 Hz – 20 kHz)",
+    "Choisir quels graphes ce panneau montre, dans quel ordre et sur combien de colonnes.":
+        "Choose which graphs this panel shows, in what order and on how many columns.",
+    "Coche les graphes à afficher et range-les (glisser, ou ↑ ↓) : le 1er en haut à gauche, puis de gauche à droite. Un graphe décoché ne coûte rien (il n'est pas calculé en direct).":
+        "Tick the graphs to show and arrange them (drag, or ↑ ↓): the 1st at the top left, then left to right. An unticked graph costs nothing (it is not computed live).",
+    "Colonnes": "Columns",
+    "Glisse une ligne pour changer la place du graphe ; décoche pour le cacher.":
+        "Drag a row to move the graph; untick it to hide it.",
+    "Le graphe choisi passe une place plus loin (plus bas / plus à droite).":
+        "The selected graph moves one place later (lower / further right).",
+    "Le graphe choisi passe une place plus tôt (plus haut / plus à gauche).":
+        "The selected graph moves one place earlier (higher / further left).",
+    "Le niveau ressenti : c'est un spectre instantané, pas une mesure de sonie.":
+        "Perceived loudness: this is an instantaneous spectrum, not a loudness measurement.",
+    "Le spectre du son (FFT), avant l'émetteur et après le récepteur, de 20 Hz à 20 kHz en dBFS.":
+        "The audio spectrum (FFT), before the transmitter and after the receiver, from 20 Hz to 20 kHz in dBFS.",
+    "Le spectre du son reçu et de la sortie de chaque modèle (FFT), de 20 Hz à 20 kHz en dBFS.":
+        "The spectrum of the received audio and of each model's output (FFT), from 20 Hz to 20 kHz in dBFS.",
+    "Les fréquences présentes (un sinus 1 kHz = une raie à 1 kHz), les aigus retirés par un modèle, le souffle.":
+        "The frequencies present (a 1 kHz sine = a line at 1 kHz), highs removed by a model, hiss.",
+    "Les fréquences présentes (un sinus = une raie), les aigus coupés par la désaccentuation, le souffle, les harmoniques.":
+        "The frequencies present (a sine = a line), highs cut by de-emphasis, hiss, harmonics.",
+    "Nombre de graphes côte à côte.": "Number of graphs side by side.",
+    "Tous les graphes, dans l'ordre et le nombre de colonnes d'origine.":
+        "All graphs, in the original order and number of columns.",
+    "↑ Monter": "↑ Up",
+    "↓ Descendre": "↓ Down",
+    "↺ Disposition d'origine": "↺ Original layout",
+    "📊 Choisir les graphes et leur place…": "📊 Choose the graphs and where they go…",
+    "📊 Graphes du panneau : lesquels et où": "📊 Panel graphs: which and where",
+    "📊 Graphes…": "📊 Graphs…",
 })

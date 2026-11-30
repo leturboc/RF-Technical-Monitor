@@ -173,6 +173,39 @@ for _i in range(8):
 check("en direct : les graphes ne bougent pas d'une image à l'autre", moved_ == 0, f"{moved_} déplacements sur 8")
 if os.environ.get("CAPTURE"):
     lab.panels["chain"].grab().save(os.environ["CAPTURE"])
+cv_ = lambda p: p.getPlotItem().listDataItems()
+c0_ = list(cv_(lab.p_const)) + list(cv_(lab.p_afft))
+wait(2500)
+c1_ = list(cv_(lab.p_const)) + list(cv_(lab.p_afft))
+check("en direct : courbes réutilisées d'une image à l'autre (pas recréées), FFT du son dessinée",
+      c0_ and c0_ == c1_ and len(cv_(lab.p_afft)) >= 1, f"{len(c0_)} / {len(c1_)}")
+for i_ in range(min(3, lab.lv_list.count())):
+    lab.lv_list.item(i_).setCheckState(QtCore.Qt.CheckState.Checked)
+lab._live_reset()
+wait(3000)
+n_items_ = len(cv_(lab.p_lfft))
+wait(2500)
+check("panneau En direct : FFT du son 20 Hz – 20 kHz (son reçu + chaque modèle), sans courbe en plus au fil du temps",
+      n_items_ >= 2 and len(cv_(lab.p_lfft)) == n_items_ and len(cv_(lab.p_lph)) >= 1, f"{n_items_} {len(cv_(lab.p_lfft))}")
+g_l = lab._grids["live"]
+pos_ = lambda: {lab._plot_key(g_l.itemAt(i).widget()): g_l.getItemPosition(i)[:2] for i in range(g_l.count())}
+dl_ = lab.open_graphs("live")
+dl_.lst.setCurrentRow(dl_.lst.count() - 1)          # la FFT (dernière) remonte en tête
+for _ in range(dl_.lst.count()):
+    dl_.move(-1)
+dl_.cols.setValue(3)
+dl_.lst.item(1).setCheckState(QtCore.Qt.CheckState.Unchecked)
+wait(200)
+pp_ = pos_()
+fk_ = lab._plot_key(lab.p_lfft)
+check("📊 Graphes : FFT placée en haut à gauche, 3 colonnes, graphe décoché masqué, retenu dans la config",
+      pp_[fk_] == (0, 0) and win.sdr_cfg["lab_layout"]["live"]["cols"] == 3
+      and lab._plot_key(lab.p_lvl) in win.sdr_cfg["lab_hidden"] and lab.p_lvl.isHidden(), str(pp_))
+dl_.reset()
+wait(200)
+check("📊 Graphes : disposition d'origine retrouvée", pos_()[fk_] == (2, 0) and not lab.p_lvl.isHidden()
+      and "live" not in (win.sdr_cfg.get("lab_layout") or {}), str(pos_()))
+dl_.close()
 lab.chain_live(False)
 n_ = lab.live_frames
 wait(1500)

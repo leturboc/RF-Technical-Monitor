@@ -139,6 +139,24 @@ sont bloqués par le proxy. Sous Windows, **ne pas** lancer Qt en `offscreen` : 
     encore là au lancement (ou `TSM_SAFE=1`, `--sur`) -> pas de disposition (`restoreState`), pas de fenêtres détachées
     ni d'autres écrans, mode 📟 tinySA, SDR pas lancé, fenêtre non modale « Démarrage sûr » + crash.log. Test :
     test_instance (appli tuée pendant son démarrage -> la suivante démarre sûre). Demander le NOUVEAU crash.log.
+    Clément (30/11) : « le labo en direct est trop gourmand, ça saccade au bout de quelques secondes ; choisir quels
+    graphes et où ; avec la phase et la FFT 20 Hz – 20 kHz en dB ». Mesuré hors écran (SDR démo, affichage Labo en
+    grille, 4 modèles) : `_live_draw` effaçait et recréait toutes les courbes + légendes + le tableau à chaque image
+    (~330 ms), `xfer_spectrum` refaisait la FFT du son reçu pour chaque modèle (156 ms / image) ; l'interface finissait à
+    ~1 s de retard, processeur 140-190 % et en hausse. Maintenant : `_curve` / `_curves_keep` (courbe créée une fois puis
+    `setData` ; `setClipToView` / `setDownsampling` APRÈS l'ajout — à la création pyqtgraph plante, « autoRangeEnabled »),
+    `_seen(p)` (graphe à l'écran : `viewport().visibleRegion()` — `visibleRegion()` d'une QGraphicsView est TOUJOURS
+    vide !) -> rien de calculé pour un graphe caché ; PURE `xfer_spectrum_many` (FFT 2D `_welch_frames`, spectre du son
+    reçu une fois, 1,5 s), `audio_fft_db` (Welch, max par tranche log, ~360 points), `log_pick` (EQ / phase réduits à
+    ~320 points), `xfer_spectrum(..., fmin)` ; tableau mis à jour sur place ; chaîne en direct : pause ≥ 1,5 × la durée du
+    calcul entre deux images (`_clive_next`), constellation ≤ 1 200 points (`CONST_MAX`). Résultat (même scénario) :
+    62 ms / image, processeur ~90 % stable, retard moyen de l'interface 24 ms. Nouveaux graphes « 7. Spectre du son (FFT
+    20 Hz – 20 kHz) » (Chaîne : entrée / sortie) et « Spectre du son (FFT 20 Hz – 20 kHz) » (En direct : son reçu + chaque
+    modèle) ; EQ / phase en direct dès 20 Hz (`_log_hz(p, lo)`). **📊 Graphes…** (`LabGraphsDialog`, bouton `graph_btns`
+    des panneaux chain / cmp / live + clic droit) : cases = montrés (`lab_hidden`), ordre (glisser, ↑ ↓), colonnes ;
+    `self._grids`, `grid_plots`, `arrange` (visibles d'abord, sans trou ; appelé par `_hidden_ui`, pas pendant un focus),
+    `set_layout`, `reset_layout`, `_grid_base` (ordre d'origine) ; config `sdr_cfg["lab_layout"]` (PURE `lab_layout_norm`,
+    gardé par `sdr_cfg_extra`). `LAB_GRID_COLS` chain 4 / cmp 2 / live 2. **Pas mesuré sur le PC de Clément.**
 - **FAIT (branche refonte-8.1, 8.1.0) : renommage + nouvelle DA.** Tous les textes (code, lang_en, manuels, README, CI,
   build.bat, kit Pi, kit SDR) : « RF Technical Monitor », exe `RF-Technical-Monitor.exe`, dossiers
   `%APPDATA%\RFTechnicalMonitor` / `Documents\RF Technical Monitor` (`DOCS_ROOT`). `migrate_legacy` (au chargement du

@@ -27,12 +27,48 @@ def _lab_plot(title, xl, yl):
     return p
 
 
-def _log_hz(p):
-    """Axe des fréquences en log, graduations lisibles (50 Hz … 20 kHz)."""
+def _log_hz(p, lo=50):
+    """Axe des fréquences en log, graduations lisibles (lo … 20 kHz)."""
     p.setLogMode(x=True, y=False)
-    fs = (50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000)
+    fs = tuple(f for f in (20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000) if f >= lo)
     p.getAxis("bottom").setTicks([[(math.log10(f), f"{f // 1000}k" if f >= 1000 else str(f)) for f in fs], []])
-    p.setXRange(math.log10(50), math.log10(20000), padding=0.0)
+    p.setXRange(math.log10(lo), math.log10(20000), padding=0.0)
+
+
+def _curve(p, key, x, y, color, width=1.2, name=None, **kw):
+    """8.1 (Clément : « ça fait tout saccadé au bout de quelques secondes ») : une courbe créée UNE fois puis mise à jour
+    (setData) au lieu de tout effacer et redessiner à chaque image (légende comprise : c'était le plus cher)."""
+    pi = p.getPlotItem()
+    cache = pi.__dict__.setdefault("_tsm_cv", {})
+    it = cache.get(key)
+    if it is None or it not in pi.items:
+        it = pi.plot(x, y, pen=pg.mkPen(color, width=width) if kw.get("symbol") is None else None,
+                     name=TR(name) if name else None, **kw)
+        if kw.get("symbol") is None:                # APRÈS l'ajout (à la création, pyqtgraph cherche une vue qui n'existe
+            it.setClipToView(True)                  # pas encore : « autoRangeEnabled »)
+            it.setDownsampling(auto=True, method="peak")
+        cache[key] = it
+    else:
+        it.setData(x, y)
+    return it
+
+
+def _curves_keep(p, keys):
+    """Retire du graphe (et de sa légende) les courbes du cache qui ne sont plus dans keys."""
+    pi = p.getPlotItem()
+    cache = pi.__dict__.setdefault("_tsm_cv", {})
+    for k in [k for k in cache if k not in keys]:
+        it = cache.pop(k)
+        if it in pi.items:
+            pi.removeItem(it)
+
+
+def _seen(p):
+    """Un graphe vraiment à l'écran (pas masqué, pas dans un onglet caché) : sinon on ne le redessine pas."""
+    try:
+        return p.isVisible() and not p.viewport().visibleRegion().isEmpty()   # la vue est couverte par sa zone
+    except RuntimeError:
+        return False
 
 
 def _coh_mask(xf, a, lim=0.6):
@@ -79,6 +115,100 @@ LAB_DOCKS = (("chain", "🧪 Labo · Chaîne complète", "dock_lab_chain"),
 LAB_KEYS = [k for k, _t, _n in LAB_DOCKS]
 
 
+LAB_GRID_COLS = {"chain": 4, "cmp": 2, "live": 2}       # colonnes par défaut des grilles qu'on peut ranger
+
+
+class LabGraphsDialog(QtWidgets.QDialog):
+    """8.1 (Clément : « il faut pouvoir choisir quels graphes mettre et où ») : pour un panneau du labo, les graphes à
+    montrer (case), leur ordre (glisser, ou ↑ ↓ : de gauche à droite puis ligne suivante) et le nombre de colonnes.
+    Tout s'applique tout de suite et reste en mémoire (config)."""
+
+    def __init__(self, lab, key, parent=None):
+        super().__init__(parent)
+        self.lab, self.key = lab, key
+        self.setWindowTitle(TR("📊 Graphes du panneau : lesquels et où"))
+        v = QtWidgets.QVBoxLayout(self)
+        t = QtWidgets.QLabel(TR("Coche les graphes à afficher et range-les (glisser, ou ↑ ↓) : le 1er en haut à gauche, "
+                                "puis de gauche à droite. Un graphe décoché ne coûte rien (il n'est pas calculé en direct)."))
+        t.setWordWrap(True)
+        v.addWidget(t)
+        self.lst = QtWidgets.QListWidget()
+        self.lst.setDragDropMode(QtWidgets.QAbstractItemView.DragDropMode.InternalMove)
+        self.lst.setToolTip(TR("Glisse une ligne pour changer la place du graphe ; décoche pour le cacher."))
+        v.addWidget(self.lst, 1)
+        h = QtWidgets.QHBoxLayout()
+        up = QtWidgets.QPushButton(TR("↑ Monter"))
+        up.setToolTip(TR("Le graphe choisi passe une place plus tôt (plus haut / plus à gauche)."))
+        up.clicked.connect(lambda *_: self.move(-1))
+        dn = QtWidgets.QPushButton(TR("↓ Descendre"))
+        dn.setToolTip(TR("Le graphe choisi passe une place plus loin (plus bas / plus à droite)."))
+        dn.clicked.connect(lambda *_: self.move(1))
+        h.addWidget(up)
+        h.addWidget(dn)
+        h.addStretch(1)
+        h.addWidget(QtWidgets.QLabel(TR("Colonnes")))
+        self.cols = QtWidgets.QSpinBox()
+        self.cols.setRange(1, 4)
+        self.cols.setToolTip(TR("Nombre de graphes côte à côte."))
+        h.addWidget(self.cols)
+        v.addLayout(h)
+        h2 = QtWidgets.QHBoxLayout()
+        rs = QtWidgets.QPushButton(TR("↺ Disposition d'origine"))
+        rs.setToolTip(TR("Tous les graphes, dans l'ordre et le nombre de colonnes d'origine."))
+        rs.clicked.connect(lambda *_: self.reset())
+        ok = QtWidgets.QPushButton(TR("Fermer"))
+        ok.clicked.connect(self.accept)
+        h2.addWidget(rs)
+        h2.addStretch(1)
+        h2.addWidget(ok)
+        v.addLayout(h2)
+        self._fill()
+        self.lst.itemChanged.connect(lambda *_: self.apply())
+        self.lst.model().rowsMoved.connect(lambda *_: self.apply())
+        self.cols.valueChanged.connect(lambda *_: self.apply())
+        self.resize(460, 420)
+
+    def _fill(self):
+        self.lst.blockSignals(True)
+        self.cols.blockSignals(True)
+        self.lst.clear()
+        hidden = set(self.lab.owner.sdr_cfg.get("lab_hidden") or [])
+        for p in self.lab.grid_plots(self.key):
+            k = self.lab._plot_key(p)
+            it = QtWidgets.QListWidgetItem(re.sub(r"<[^>]+>", "", p.getPlotItem().titleLabel.text or "") or k)
+            it.setData(Qt.ItemDataRole.UserRole, k)
+            it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            it.setCheckState(Qt.CheckState.Unchecked if k in hidden else Qt.CheckState.Checked)
+            self.lst.addItem(it)
+        self.cols.setValue(int(self.lab.layout_cfg(self.key).get("cols") or LAB_GRID_COLS.get(self.key, 2)))
+        self.lst.blockSignals(False)
+        self.cols.blockSignals(False)
+
+    def move(self, d):
+        r = self.lst.currentRow()
+        if r < 0 or not 0 <= r + d < self.lst.count():
+            return
+        self.lst.blockSignals(True)
+        it = self.lst.takeItem(r)
+        self.lst.insertItem(r + d, it)
+        self.lst.setCurrentRow(r + d)
+        self.lst.blockSignals(False)
+        self.apply()
+
+    def apply(self):
+        order, show = [], {}
+        for i in range(self.lst.count()):
+            it = self.lst.item(i)
+            k = it.data(Qt.ItemDataRole.UserRole)
+            order.append(k)
+            show[k] = it.checkState() == Qt.CheckState.Checked
+        self.lab.set_layout(self.key, order, self.cols.value(), show)
+
+    def reset(self):
+        self.lab.reset_layout(self.key)
+        self._fill()
+
+
 class SdrLab(QtCore.QObject):
     """🧪 Labo SDR (RF Compander Lab), en PANNEAUX comme le SDR (Clément : « en full fenêtrage, choisir sur quel écran,
     mettre tout ce qu'on veut où on veut ») : 1. la chaîne complète d'un micro HF pas à pas ; 2. comparateur de
@@ -93,6 +223,7 @@ class SdrLab(QtCore.QObject):
         self._focus, self._detail, self._sess_win, self._help_box, self.res_real = {}, None, None, None, None
         self._grab, self._st_res, self._md_order, self.res_mod = None, None, [], None
         self.restore_btns, self.badges, self.src_bars = {}, {}, {}
+        self._grids, self.graph_btns, self._grid_base = {}, {}, {}               # 8.1 : grilles dont l'utilisateur choisit les graphes et la place
         self.panels = {}
         for key, build in (("chain", self._tab_chain), ("cmp", self._tab_cmp), ("live", self._tab_live),
                            ("mod", self._tab_mod), ("fault", self._tab_fault)):
@@ -194,7 +325,10 @@ class SdrLab(QtCore.QObject):
             if b is not None:
                 b.setText(TR("↺ {} graphe(s) masqué(s) : les remettre").format(n))
                 b.setVisible(n > 0)
-            self._grid_stretch(w)
+            if key in self._grids:
+                self.arrange(key)
+            else:
+                self._grid_stretch(w)
 
     def panel_restore(self, key):
         hidden = set(self.owner.sdr_cfg.get("lab_hidden") or [])
@@ -281,6 +415,93 @@ class SdrLab(QtCore.QObject):
             p.show()
         self.owner.sdr_cfg["lab_hidden"] = []
         self._hidden_ui()
+
+    # ---- 8.1 : choisir quels graphes et où (Clément)
+    def layout_cfg(self, key):
+        lc = self.owner.sdr_cfg.get("lab_layout")
+        return dict(lc.get(key) or {}) if isinstance(lc, dict) and isinstance(lc.get(key), dict) else {}
+
+    def grid_plots(self, key):
+        """Les graphes d'une grille rangeable, dans l'ordre choisi (ceux qu'on ne connaît pas encore : à la fin)."""
+        g = self._grids.get(key)
+        if g is None:
+            return []
+        ph_ = {ph: p for p, (ph, _l) in self._ph.items()}
+        ws = []
+        for i in range(g.count()):
+            w = g.itemAt(i).widget()
+            w = ph_.get(w, w)
+            if isinstance(w, pg.PlotWidget):
+                ws.append(w)
+        base = self._grid_base.setdefault(key, [self._plot_key(p) for p in ws])     # ordre d'origine (1er appel)
+        order = [k for k in self.layout_cfg(key).get("order") or [] if isinstance(k, str)] + base
+        rank = {}
+        for k in order:
+            rank.setdefault(k, len(rank))
+        return sorted(ws, key=lambda p: rank.get(self._plot_key(p), len(rank)))
+
+    def arrange(self, key):
+        """Place les graphes visibles dans l'ordre choisi, sur N colonnes, sans trou ; les masqués à la fin."""
+        g = self._grids.get(key)
+        if g is None or id(self.panels.get(key)) in self._focus:
+            return
+        cols = max(1, min(4, int(self.layout_cfg(key).get("cols") or LAB_GRID_COLS.get(key, 2))))
+        plots = self.grid_plots(key)
+        held = {p: self._ph[p][0] for p in plots if p in self._ph}          # détaché : sa place = l'étiquette
+        ws = [held.get(p, p) for p in plots]
+        vis = [w for w, p in zip(ws, plots) if not p.isHidden() or p in held]
+        rest = [w for w in ws if w not in vis]
+        for w in ws:
+            g.removeWidget(w)
+        for i, w in enumerate(vis + rest):
+            g.addWidget(w, i // cols, i % cols)
+        self._grid_stretch(self.panels[key])
+
+    def set_layout(self, key, order, cols, show=None):
+        lc = self.owner.sdr_cfg.get("lab_layout")
+        lc = dict(lc) if isinstance(lc, dict) else {}
+        lc[key] = dict(order=list(order), cols=int(cols))
+        self.owner.sdr_cfg["lab_layout"] = lc
+        if show is not None:
+            h = set(self.owner.sdr_cfg.get("lab_hidden") or [])
+            for p in self.grid_plots(key):
+                k = self._plot_key(p)
+                if show.get(k, True):
+                    h.discard(k)
+                    if p not in self._detached:
+                        p.show()
+                else:
+                    h.add(k)
+                    if p in self._detached:
+                        self.plot_attach(p)
+                    p.hide()
+            self.owner.sdr_cfg["lab_hidden"] = sorted(h)
+        self._hidden_ui()
+
+    def reset_layout(self, key):
+        lc = self.owner.sdr_cfg.get("lab_layout")
+        if isinstance(lc, dict):
+            lc = dict(lc)
+            lc.pop(key, None)
+            self.owner.sdr_cfg["lab_layout"] = lc
+        self.panel_restore(key)
+
+    def open_graphs(self, key):
+        if key not in self._grids:
+            return None
+        dl = getattr(self, "_graphs_dlg", None)
+        if dl is not None:
+            try:
+                dl.close()
+            except RuntimeError:
+                pass
+        dl = self._graphs_dlg = LabGraphsDialog(self, key, self.panels[key].window())
+        dl.show()
+        return dl
+
+    def _panel_of(self, p):
+        return next((k for k, w in self.panels.items() if w.isAncestorOf(p) or (p in self._ph and w.isAncestorOf(
+            self._ph[p][0]))), None)
 
     def _shown(self, key):
         """Panneau vraiment à l'écran (un onglet caché derrière un autre reste « visible » pour Qt : sa zone est vide)."""
@@ -371,7 +592,7 @@ class SdrLab(QtCore.QObject):
         h.addWidget(self.ch_file)
         self.ch_live = QtWidgets.QPushButton(TR("⏯ En direct"))
         self.ch_live.setCheckable(True)
-        self.ch_live.setToolTip(TR("Les 6 graphes suivent en continu le signal reçu par le poste SDR sur A (environ 2 fois "
+        self.ch_live.setToolTip(TR("Les graphes suivent en continu le signal reçu par le poste SDR sur A (environ 2 fois "
                                    "par seconde). Pas de SDR ? La simulation (SDR démo, avec son générateur) démarre "
                                    "toute seule."))
         self.ch_live.toggled.connect(lambda on: self.chain_live(on))
@@ -386,7 +607,7 @@ class SdrLab(QtCore.QObject):
         self._fault_help()
         flow = QtWidgets.QLabel(TR("Le trajet du signal :  🎵 son  →  compresseur (émetteur)  →  modulation FM = I et Q (3, 4) "
                                    " →  l'air : bruit, panne (5)  →  démodulation (6)  →  expanseur (récepteur)  →  🔊 son "
-                                   "(1, 2)"))
+                                   "(1, 2, 7)"))
         flow.setWordWrap(True)
         flow.setStyleSheet("color: #8e8e93;")
         flow.setToolTip(TR("Chaque graphe montre une étape : les numéros renvoient aux titres des graphes."))
@@ -400,8 +621,12 @@ class SdrLab(QtCore.QObject):
         self.p_const.setYRange(-1.8, 1.8, padding=0)     # large et plat, l'axe I s'étirait à ±15 et le cercle disparaissait)
         self.p_spec = _lab_plot("5. Spectre de l'IQ", "kHz autour de la porteuse", "dBFS")
         self.p_fi = _lab_plot("6. Fréquence instantanée", "ms", "kHz")
-        for i, p in enumerate((self.p_wave, self.p_env, self.p_iq, self.p_const, self.p_spec, self.p_fi)):
+        self.p_afft = _lab_plot("7. Spectre du son (FFT 20 Hz – 20 kHz)", "Hz", "dBFS")
+        _log_hz(self.p_afft, 20)
+        self.p_afft.setYRange(-120, 0)
+        for i, p in enumerate((self.p_wave, self.p_env, self.p_iq, self.p_const, self.p_spec, self.p_fi, self.p_afft)):
             grid.addWidget(p, i // 3, i % 3)
+        self._grids["chain"] = grid
         v.addLayout(grid, 1)
         self.ch_res = QtWidgets.QLabel(TR("Choisis un son, des compandeurs, une panne, puis ▶ Calculer."))
         self.ch_res.setWordWrap(True)
@@ -441,29 +666,7 @@ class SdrLab(QtCore.QObject):
             return
         self.res_chain = r
         self.set_prov("chain", "sim")
-        for p in (self.p_wave, self.p_env, self.p_iq, self.p_const, self.p_spec, self.p_fi):
-            p.clear()
-        s0 = int(0.5 * 48000)
-        k = slice(s0, s0 + 4800)
-        tm = np.arange(4800) / 48.0
-        self.p_wave.plot(tm, r["src"][k], pen=pg.mkPen(LAB_COLORS[0], width=1.2), name=TR("entrée"))
-        self.p_wave.plot(tm, r["out"][k], pen=pg.mkPen(LAB_COLORS[1], width=1.0), name=TR("sortie"))
-        for key, c, nm in (("env_src", 0, "entrée"), ("env_comp", 2, "après le compresseur"), ("env_out", 1, "sortie")):
-            self.p_env.plot(r["te"], r[key][:len(r["te"])], pen=pg.mkPen(LAB_COLORS[c], width=1.2), name=TR(nm))
-        self.p_env.setYRange(-80, 5)
-        self.p_iq.plot(r["iq_t"], r["I"], pen=pg.mkPen(LAB_COLORS[0], width=1), name="I")
-        self.p_iq.plot(r["iq_t"], r["Q"], pen=pg.mkPen(LAB_COLORS[3], width=1), name="Q")
-        v = r.get("views")
-        if v:
-            self.p_const.plot(v["I"], v["Q"], pen=None, symbol="o", symbolSize=3, symbolPen=None,
-                              symbolBrush=pg.mkBrush(LAB_COLORS[0]))
-            self.p_const.setXRange(-1.8, 1.8, padding=0)   # I / Q normalisés : le cercle remplit le graphe
-            self.p_const.setYRange(-1.8, 1.8, padding=0)   # (vidéo de Clément : un petit rond sur un axe de ±15)
-            self.p_fi.plot(v["tf"], v["finst"], pen=pg.mkPen(LAB_COLORS[2], width=1))
-        if r["L"] is not None:
-            self.p_spec.plot(r["F"], r["L"], pen=pg.mkPen(LAB_COLORS[0], width=1), name=TR("moyenne"))
-            self.p_spec.plot(r["F"], r["Lmax"], pen=pg.mkPen(LAB_COLORS[1], width=1), name=TR("max"))
-            self.p_spec.setXRange(-200, 200)
+        self._chain_draw(r, sim=True, live=False)
         m = r["m"]
         rows = [(TR("Niveau entrée / sortie"), f"{m['src']:.1f} / {m['out']:.1f} dBFS ({m['diff']:+.1f} dB)"),
                 (TR("Crête entrée / sortie"), f"{m['pk_src']:.1f} / {m['pk_out']:.1f} dBFS"),
@@ -544,6 +747,7 @@ class SdrLab(QtCore.QObject):
             p.setToolTip(TR(tip))
         for i, p in enumerate((self.p_tf, self.p_tr, self.p_eq, self.p_ph)):
             grid.addWidget(p, i // 2, i % 2)
+        self._grids["cmp"] = grid
         right.addLayout(grid, 1)
         self.cm_tbl = QtWidgets.QTableWidget(0, 9)
         self.cm_tbl.setHorizontalHeaderLabels([TR(x) for x in ("Modèle", "Pente", "Niveau", "Erreur", "Pompage",
@@ -725,11 +929,16 @@ class SdrLab(QtCore.QObject):
         self.p_lvl = _lab_plot("Niveau de chaque modèle", "s", "dBFS")
         self.p_leq = _lab_plot("EQ en direct", "Hz", "dB")
         self.p_lph = _lab_plot("Phase en direct", "Hz", "degrés")
-        for p in (self.p_leq, self.p_lph):
-            _log_hz(p)
+        self.p_lfft = _lab_plot("Spectre du son (FFT 20 Hz – 20 kHz)", "Hz", "dBFS")
+        for p in (self.p_leq, self.p_lph, self.p_lfft):
+            _log_hz(p, 20)
+        self.p_leq.setYRange(-24, 12)
+        self.p_lph.setYRange(-180, 180)
+        self.p_lfft.setYRange(-120, 0)
         self.p_lin = _lab_plot("Son reçu (avant expanseur)", "s", "dBFS")
-        for i, p in enumerate((self.p_lvl, self.p_lin, self.p_leq, self.p_lph)):
+        for i, p in enumerate((self.p_lvl, self.p_lin, self.p_leq, self.p_lph, self.p_lfft)):
             grid.addWidget(p, i // 2, i % 2)
+        self._grids["live"] = grid
         right.addLayout(grid, 1)
         self.lv_tbl = QtWidgets.QTableWidget(0, 4)
         self.lv_tbl.setHorizontalHeaderLabels([TR(x) for x in ("Modèle", "Niveau", "Crête", "Écart au son reçu")])
@@ -896,6 +1105,8 @@ class SdrLab(QtCore.QObject):
         self._live_draw(now)
 
     def _live_draw(self, now):
+        """8.1 : deux images par seconde au plus, courbes réutilisées, rien de calculé pour un graphe qu'on ne voit pas
+        (avant : tout effacé et redessiné, légendes comprises -> ~330 ms par image, l'interface saccadait)."""
         xs = list(self.lv_in)[-40:]                     # ~2 s
         if not xs:
             return
@@ -903,42 +1114,73 @@ class SdrLab(QtCore.QObject):
         n2 = len(xin)
         db_in = _lab_db(xin[-24000:])
         self.lv_inh.append((now, db_in))
-        for p in (self.p_lvl, self.p_leq, self.p_lph, self.p_lin):
-            p.clear()
         t0 = now
-        th = np.array([a for a, _ in self.lv_inh]) - t0
-        self.p_lin.plot(th, np.array([b for _, b in self.lv_inh]), pen=pg.mkPen(LAB_COLORS[0], width=1.4),
-                        name=TR("son reçu"))
-        tb = self.lv_tbl
-        tb.setRowCount(0)
+        see_lvl, see_lin, see_eq, see_ph, see_fft = (_seen(p) for p in (self.p_lvl, self.p_lin, self.p_leq, self.p_lph,
+                                                                        self.p_lfft))
+        if see_lin:
+            th = np.array([a for a, _ in self.lv_inh]) - t0
+            _curve(self.p_lin, "in", th, np.array([b for _, b in self.lv_inh]), LAB_COLORS[0], 1.4, "son reçu")
+        keys = []
+        if see_fft:
+            ff = audio_fft_db(xin)
+            if ff is not None:
+                _curve(self.p_lfft, "in", ff[0], ff[1], "#d1d1d6", 1.4, "son reçu")
+                keys.append("in")
+        rows = []
+        ys = {k: np.concatenate(list(self.lv_out[k]))[-n2:] for k in self.lv_keys if self.lv_out[k]}
+        xfs = {}
+        if (see_eq or see_ph) and ys:                    # EQ / phase : le spectre du son reçu calculé UNE fois
+            kk = list(ys)
+            m_ = min(len(ys[k]) for k in kk)
+            m_ = min(m_, 72000)                          # 1,5 s : assez pour la cohérence, deux fois moins cher
+            xfs = dict(zip(kk, xfer_spectrum_many(xin[-m_:], [ys[k][-m_:] for k in kk], fmin=20.0)))
         for i, k in enumerate(self.lv_keys):
             col = LAB_COLORS[i % len(LAB_COLORS)]
-            outs = list(self.lv_out[k])
-            if not outs:
+            if k not in ys:
                 continue
-            y = np.concatenate(outs)[-n2:]
+            y = ys[k]
             m = audio_meter(y[-24000:])
             self.lv_hist[k].append((now, m["rms"]))
-            hh = list(self.lv_hist[k])
-            nm = TR(compander_card(k)["model"])
-            self.p_lvl.plot(np.array([a for a, _ in hh]) - t0, np.array([b for _, b in hh]), pen=pg.mkPen(col, width=1.3),
-                            name=nm)
-            xf = xfer_spectrum(xin[-len(y):], y)
-            if xf:                                       # seulement là où le son reçu permet de mesurer (cohérence)
-                self.p_leq.plot(xf["f"], _coh_mask(xf, xf["mag"]), pen=pg.mkPen(col, width=1.2), name=nm,
-                                connect="finite")
-                self.p_lph.plot(xf["f"], _coh_mask(xf, xf["phase"]), pen=pg.mkPen(col, width=1.2), name=nm,
-                                connect="finite")
-            tb.insertRow(i)
-            for j, v_ in enumerate((nm, f"{m['rms']:.1f} dBFS", f"{m['peak']:.1f} dBFS", f"{m['rms'] - db_in:+.1f} dB")):
-                it = QtWidgets.QTableWidgetItem(v_)
+            nm = compander_card(k)["model"]
+            if see_lvl:
+                hh = list(self.lv_hist[k])
+                _curve(self.p_lvl, k, np.array([a for a, _ in hh]) - t0, np.array([b for _, b in hh]), col, 1.3, nm)
+            if see_eq or see_ph:
+                xf = xfs.get(k)
+                if xf:                                   # seulement là où le son reçu permet de mesurer (cohérence)
+                    ix = log_pick(xf["f"], 20.0, 20000.0, 320)
+                    if see_eq:
+                        _curve(self.p_leq, k, xf["f"][ix], _coh_mask(xf, xf["mag"])[ix], col, 1.2, nm, connect="finite")
+                    if see_ph:
+                        _curve(self.p_lph, k, xf["f"][ix], _coh_mask(xf, xf["phase"])[ix], col, 1.2, nm,
+                               connect="finite")
+            if see_fft:
+                ff = audio_fft_db(y)
+                if ff is not None:
+                    _curve(self.p_lfft, k, ff[0], ff[1], col, 1.0, nm)
+                    keys.append(k)
+            rows.append((k, col, (TR(nm), f"{m['rms']:.1f} dBFS", f"{m['peak']:.1f} dBFS", f"{m['rms'] - db_in:+.1f} dB")))
+        for p in (self.p_lvl, self.p_leq, self.p_lph):
+            _curves_keep(p, self.lv_keys)
+        if see_fft:
+            _curves_keep(self.p_lfft, keys)
+        tb = self.lv_tbl
+        if tb.rowCount() != len(rows):                   # tableau mis à jour sur place (pas reconstruit)
+            tb.setRowCount(len(rows))
+        for i, (k, col, vals) in enumerate(rows):
+            for j, v_ in enumerate(vals):
+                it = tb.item(i, j)
+                if it is None:
+                    it = QtWidgets.QTableWidgetItem(v_)
+                    tb.setItem(i, j, it)
+                elif it.text() != v_:
+                    it.setText(v_)
                 it.setData(Qt.ItemDataRole.UserRole, k)
                 if j == 0:
                     it.setForeground(QtGui.QColor(col))
-                tb.setItem(i, j, it)
-        tb.resizeColumnsToContents()
-        self.p_leq.setYRange(-24, 12)
-        self.p_lph.setYRange(-180, 180)
+        if getattr(self, "_lv_cols", None) != len(rows):
+            self._lv_cols = len(rows)
+            tb.resizeColumnsToContents()
         self.p_lvl.setYRange(-70, 5)                     # niveaux : échelle fixe (un son constant donnait un axe de
         self.p_lin.setYRange(-70, 5)                     # « 13.5190 » qui zoomait sur des millièmes de dB)
 
@@ -1192,14 +1434,22 @@ class SdrLab(QtCore.QObject):
             rb.clicked.connect(lambda *_, k=key: self.panel_restore(k))
             rb.hide()
             self.restore_btns[key] = rb
+            gb = None
+            if key in self._grids:
+                gb = QtWidgets.QPushButton(TR("📊 Graphes…"))
+                gb.setToolTip(TR("Choisir quels graphes ce panneau montre, dans quel ordre et sur combien de colonnes."))
+                gb.clicked.connect(lambda *_, k=key: self.open_graphs(k))
+                self.graph_btns[key] = gb
             try:
                 if key == "chain":
                     self._top.insertWidget(0, b)
                     self._top.insertWidget(1, rb)
+                    self._top.insertWidget(2, gb)
                 elif key in ("cmp", "live"):
                     lay_ = w.findChild(QtWidgets.QSplitter).widget(0).layout()
                     lay_.insertWidget(0, b)
                     lay_.insertWidget(1, rb)
+                    lay_.insertWidget(2, gb)
                 else:
                     w.layout().insertWidget(0, b)
                     w.layout().insertWidget(1, rb)
@@ -1246,6 +1496,8 @@ class SdrLab(QtCore.QObject):
         vb.menu.addAction(TR("❓ Que montre ce graphe ?")).triggered.connect(lambda *_, p=p: self.plot_help(p))
         if full:
             vb.menu.addAction(TR("🔍 Agrandir ce graphe (focus)")).triggered.connect(lambda *_, p=p: self.plot_focus(p))
+            vb.menu.addAction(TR("📊 Choisir les graphes et leur place…")).triggered.connect(
+                lambda *_, p=p: self.open_graphs(self._panel_of(p)))
         vb.menu.addAction(TR("💾 Exporter ce graphe (PNG)")).triggered.connect(lambda *_, p=p: self.plot_export(p))
         tip = self.plot_help_text(p)
         if tip:
@@ -1747,7 +1999,7 @@ class SdrLab(QtCore.QObject):
         gr = self._clive_grab
         wk = e.worker
         if gr is None:
-            if not self._shown("chain"):
+            if not self._shown("chain") or time.time() < getattr(self, "_clive_next", 0.0):
                 return
             if not getattr(self, "_clive_tuned", False) and e.last is not None:
                 self._clive_tuned = True
@@ -1773,12 +2025,72 @@ class SdrLab(QtCore.QObject):
         self._real_src = TR("poste SDR, A = {} MHz").format(f"{e.a:.4f}") + " · " + TR("en direct")
         self._real_prov = "sim" if e.kind() == "demo" else "obs"
         self._clive_job = True
+        t_job = time.time()
 
         def done(r, err):
             self._clive_job = False
+            dur = time.time() - t_job                  # 8.1 : pause entre deux images = au moins 1,5 × le calcul
+            self._clive_next = time.time() + max(0.35, 1.5 * dur)  # (sinon un cœur à 100 % et l'interface à la peine)
             if getattr(self, "_clive", False):
                 self._chain_real_done(r, err, live=True)
         self.owner.run_heavy(lambda: lab_chain_iq(**args), done, what="Labo SDR")
+
+    CONST_MAX = 1200                                       # points de la constellation (au-delà : un nuage, en plus cher)
+
+    def _chain_draw(self, r, sim, live):
+        """8.1 : les 7 graphes de la chaîne, courbes réutilisées ; en direct, un graphe qu'on ne voit pas n'est pas
+        redessiné (masqué, onglet caché, panneau ailleurs)."""
+        lv = (lambda p: _seen(p)) if live else (lambda p: True)
+        C = LAB_COLORS
+        if lv(self.p_wave):
+            if sim:
+                s0 = int(0.5 * 48000)
+                k = slice(s0, s0 + 4800)
+                tm = np.arange(4800) / 48.0
+                _curve(self.p_wave, "in", tm, r["src"][k], C[0], 1.2, "entrée")
+                _curve(self.p_wave, "out", tm, r["out"][k], C[1], 1.0, "sortie")
+                _curves_keep(self.p_wave, ("in", "out"))
+            else:
+                out = r["out"]
+                s0 = max(0, min(len(out) - 4800, int(0.2 * 48000)))
+                tm = np.arange(min(4800, len(out) - s0)) / 48.0
+                _curve(self.p_wave, "dem", tm, out[s0:s0 + len(tm)], C[1], 1.0, "son démodulé")
+                _curves_keep(self.p_wave, ("dem",))
+        if lv(self.p_env):
+            ks = (("env_src", 0, "entrée"), ("env_comp", 2, "après le compresseur"), ("env_out", 1, "sortie")) if sim \
+                else (("env_out", 1, "sortie"),)
+            for key, c, nm in ks:
+                _curve(self.p_env, key, r["te"], r[key][:len(r["te"])], C[c], 1.2, nm)
+            _curves_keep(self.p_env, [k_ for k_, _c, _n in ks])
+            self.p_env.setYRange(-80, 5)
+        if lv(self.p_iq):
+            _curve(self.p_iq, "I", r["iq_t"], r["I"], C[0], 1, "I")
+            _curve(self.p_iq, "Q", r["iq_t"], r["Q"], C[3], 1, "Q")
+        v = r.get("views")
+        if v:
+            if lv(self.p_const):
+                I_, Q_ = np.asarray(v["I"]), np.asarray(v["Q"])
+                st = max(1, len(I_) // self.CONST_MAX)
+                _curve(self.p_const, "c", I_[::st], Q_[::st], C[0], symbol="o", symbolSize=3, symbolPen=None,
+                       symbolBrush=pg.mkBrush(C[0]))
+                self.p_const.setXRange(-1.8, 1.8, padding=0)   # I / Q normalisés : le cercle remplit le graphe
+                self.p_const.setYRange(-1.8, 1.8, padding=0)   # (vidéo de Clément : un petit rond sur un axe de ±15)
+            if lv(self.p_fi):
+                _curve(self.p_fi, "fi", v["tf"], v["finst"], C[2], 1)
+        if r["L"] is not None and lv(self.p_spec):
+            _curve(self.p_spec, "avg", r["F"], r["L"], C[0], 1, "moyenne")
+            _curve(self.p_spec, "max", r["F"], r["Lmax"], C[1], 1, "max")
+            if not live or not getattr(self, "live_frames", 0):     # en direct : le zoom choisi est gardé
+                self.p_spec.setXRange(-200, 200)
+        if lv(self.p_afft):
+            keys = []
+            for key, src, c, nm in (("in", "src", 0, "entrée"), ("out", "out", 1, "sortie" if sim else "son démodulé")):
+                a = r.get(src)
+                ff = audio_fft_db(a) if a is not None and (sim or src == "out") else None
+                if ff is not None:
+                    _curve(self.p_afft, key, ff[0], ff[1], C[c], 1.1, nm)   # axe log : pyqtgraph prend des Hz
+                    keys.append(key)
+            _curves_keep(self.p_afft, keys)
 
     def _chain_real_done(self, r, err, live=False):
         if not live:
@@ -1791,28 +2103,7 @@ class SdrLab(QtCore.QObject):
         self.set_prov("chain", prov)
         self.ch_help.setText(TR("Signal réel : les réglages Son, Émetteur, C/N et Panne ne s'appliquent pas ici (ils servent "
                                 "à la simulation, ▶ Calculer). Vues RF prises au moment où le son est le plus fort."))
-        for p in (self.p_wave, self.p_env, self.p_iq, self.p_const, self.p_spec, self.p_fi):
-            p.clear()
-        out = r["out"]
-        s0 = max(0, min(len(out) - 4800, int(0.2 * 48000)))
-        tm = np.arange(min(4800, len(out) - s0)) / 48.0
-        self.p_wave.plot(tm, out[s0:s0 + len(tm)], pen=pg.mkPen(LAB_COLORS[1], width=1.0), name=TR("son démodulé"))
-        self.p_env.plot(r["te"], r["env_out"][:len(r["te"])], pen=pg.mkPen(LAB_COLORS[1], width=1.2), name=TR("sortie"))
-        self.p_env.setYRange(-80, 5)
-        self.p_iq.plot(r["iq_t"], r["I"], pen=pg.mkPen(LAB_COLORS[0], width=1), name="I")
-        self.p_iq.plot(r["iq_t"], r["Q"], pen=pg.mkPen(LAB_COLORS[3], width=1), name="Q")
-        v = r.get("views")
-        if v:
-            self.p_const.plot(v["I"], v["Q"], pen=None, symbol="o", symbolSize=3, symbolPen=None,
-                              symbolBrush=pg.mkBrush(LAB_COLORS[0]))
-            self.p_const.setXRange(-1.8, 1.8, padding=0)   # I / Q normalisés : le cercle remplit le graphe
-            self.p_const.setYRange(-1.8, 1.8, padding=0)   # (vidéo de Clément : un petit rond sur un axe de ±15)
-            self.p_fi.plot(v["tf"], v["finst"], pen=pg.mkPen(LAB_COLORS[2], width=1))
-        if r["L"] is not None:
-            self.p_spec.plot(r["F"], r["L"], pen=pg.mkPen(LAB_COLORS[0], width=1), name=TR("moyenne"))
-            self.p_spec.plot(r["F"], r["Lmax"], pen=pg.mkPen(LAB_COLORS[1], width=1), name=TR("max"))
-            if not live or not getattr(self, "live_frames", 0):     # en direct : le zoom choisi est gardé
-                self.p_spec.setXRange(-200, 200)
+        self._chain_draw(r, sim=False, live=live)
         m = r["m"]
         rows = [(TR("Source"), getattr(self, "_real_src", "")), (TR("Niveau du son"), f"{m['out']:.1f} dBFS"),
                 (TR("Crête"), f"{m['pk_out']:.1f} dBFS"),

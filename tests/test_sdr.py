@@ -1268,5 +1268,33 @@ for t_ in ("1. Son : entrée et sortie (100 ms)", "Transfert du récepteur", "EQ
     h_ = ns["lab_plot_help"](t_)
     ok(f"aide du graphe « {t_} » : montre / déduire / pas déduire", h_ and all(h_[k_] for k_ in ("shows", "can", "cannot")))
 
+# 8.1 : labo plus léger (Clément : « trop gourmand, ça saccade ») + FFT du son 20 Hz – 20 kHz
+fs_ = 48000
+t_ = np.arange(fs_) / fs_
+sn_ = 0.5 * np.sin(2 * np.pi * 1000 * t_)
+ff_ = ns["audio_fft_db"](sn_)
+k_ = int(np.argmax(ff_[1]))
+ok("FFT du son : un sinus 1 kHz à −6 dBFS = une raie à 1 kHz, ≈ −6 dBFS", abs(ff_[0][k_] - 1000) < 15
+   and abs(ff_[1][k_] + 6.0) < 1.5, f"{ff_[0][k_]:.0f} Hz {ff_[1][k_]:.1f} dB")
+ok("FFT du son : de 20 Hz à 20 kHz, ~360 points au plus (affichage léger)",
+   ff_[0][0] < 30 and ff_[0][-1] > 18000 and len(ff_[0]) <= 361, f"{ff_[0][0]:.0f}-{ff_[0][-1]:.0f} {len(ff_[0])}")
+ok("FFT du son : trop court = rien", ns["audio_fft_db"](sn_[:1000]) is None)
+rng_ = np.random.default_rng(3)
+xn_ = rng_.standard_normal(60000) * 0.1
+ya_, yb_ = np.convolve(xn_, [0.6, 0.3], "same"), np.convolve(xn_, [0.2, 0.5, 0.2], "same")
+many_ = ns["xfer_spectrum_many"](xn_, [ya_, yb_], fmin=20.0)
+one_ = ns["xfer_spectrum"](xn_, yb_, fmin=20.0)
+ok("EQ / phase de plusieurs modèles d'un coup = le même calcul que modèle par modèle",
+   np.allclose(many_[1]["mag"], one_["mag"]) and np.allclose(many_[1]["phase"], one_["phase"]) and many_[1]["f"][0] < 25)
+ok("EQ / phase : sortie trop courte = None, les autres calculées", ns["xfer_spectrum_many"](xn_, [ya_[:100], ya_])[0] is None
+   and ns["xfer_spectrum_many"](xn_, [ya_[:100], ya_])[1] is not None)
+lp_ = ns["log_pick"](np.fft.rfftfreq(4096, 1 / 48000), 20, 20000, 320)
+ok("points répartis en log : moins de 320, sans doublon, croissants", 0 < len(lp_) <= 320 and np.all(np.diff(lp_) > 0))
+ok("disposition des graphes : nettoyée (colonnes 1-4, clés en texte)",
+   ns["lab_layout_norm"]({"live": {"cols": 9, "order": ["a", 3]}, "x": 5}) == {"live": {"order": ["a"], "cols": 4}})
+ok("disposition des graphes : gardée dans la config SDR",
+   ns["sdr_cfg_extra"]({"lab_layout": {"chain": {"cols": 2, "order": ["lab:b"]}}})["lab_layout"]["chain"]["cols"] == 2)
+ok("aide du graphe « FFT du son »", bool(ns["lab_plot_help"]("Spectre du son (FFT 20 Hz – 20 kHz)")))
+
 print("\nÉCHECS:", fails)
 sys.exit(1 if fails else 0)
