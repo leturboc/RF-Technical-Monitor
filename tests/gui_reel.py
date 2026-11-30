@@ -1390,8 +1390,9 @@ _srv11.close()
 # V8 étape 16 : le SDR au cœur — modes tinySA / SDR / combiné, panneaux déplaçables, pré-affichages, niveaux, profil
 os.environ["FAKE_IQ_CARRIERS"] = ",".join(f"{w['freq']}:{t}" for w, t in zip(_pair, (1000, 3000)))
 _lv16 = win.ui_level                                  # niveau d'origine, rendu à la fin (les tests suivants en dépendent)
-check("16 : bouton de mode dans la barre du haut", win.mode_btn.isVisible() and "tinySA" in win.mode_btn.text(),
-      win.mode_btn.text())
+check("16 : bouton de mode dans la barre du haut + barre Surveillance / SDR / Combiné / Labo",
+      win.mode_btn.isVisible() and "tinySA" in win.mode_btn.toolTip() and win.space_btns["tiny"].isVisible()
+      and win.space_btns["tiny"].isChecked(), win.mode_btn.text())
 check("16 : panneaux SDR dans 🪟 Fenêtres et en vraies fenêtres", all(d.toggleViewAction() in win.win_menu.actions()
       for d in win.sdr_docks.values()) and all(d in win.panel_docks() for d in win.sdr_docks.values()))
 win.sdr_eng.a = _pair[0]["freq"]

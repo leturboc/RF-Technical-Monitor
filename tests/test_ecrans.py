@@ -214,6 +214,26 @@ win.simulate(False)
 wait(2500)
 check("🧪 Simuler encore : simulation coupée, surveillance arrêtée sans relance ni fenêtre d'erreur",
       not win.simulating() and not win.sdr_cfg.get("demo") and not win.is_running() and not problems, str(problems))
+# 8.1 (Clément 30/11 : « pour juste repasser en monitoring, il faut enlever chaque fenêtre ») : un clic range tout le labo
+win.space_btns["lab"].click()
+wait(800)
+win.panel_window(win.lab_docks["live"], True)
+lab.plot_detach(lab.p_afft)
+wait(300)
+n_top_ = lambda: [w_ for w_ in QtWidgets.QApplication.topLevelWidgets() if w_.isVisible() and w_ is not win
+                  and not isinstance(w_, QtWidgets.QMenu)]
+had_ = len(n_top_())
+win.space_btns["tiny"].click()
+wait(1000)
+check("un clic sur « Surveillance » : labo rangé en entier (panneaux, vraie fenêtre, graphe détaché), surveillance affichée",
+      had_ >= 2 and not n_top_() and not any(d_.isVisible() for d_ in win.lab_docks.values())
+      and win.dock_spec.isVisible() and win.space_now() == "tiny" and win.space_btns["tiny"].isChecked(),
+      f"{had_} fenêtres avant, {[w_.windowTitle() for w_ in n_top_()]} après")
+win.space_btns["lab"].click()
+wait(800)
+check("un clic sur « Labo » : le labo revient", win.lab_view_on and win.space_btns["lab"].isChecked() and lab._shown("chain"))
+win.space_btns["tiny"].click()
+wait(800)
 # 8.1 : démarrage précédent planté en rouvrant les autres écrans (crash.log de Clément 27/11) -> pas de 2ᵉ essai
 mk_ = m.CFG_PATH.parent / "ecrans_en_cours.txt"
 win.screens_cfg = {"on": True, "plan": {"dock_sdr_rx": 1, "dock_sdr_spec": 1}, "full": False, "hosts": {}}

@@ -2413,6 +2413,7 @@ class LabMixin:
             self.set_rf_mode(self.rf_mode)
         try:
             self._sdrlab.view_btn.setText(TR("↩ Quitter l'affichage Labo") if on else TR("⛶ Affichage Labo"))
+            self._update_space()
         except Exception:  # noqa: BLE001
             pass
         return how if on else False

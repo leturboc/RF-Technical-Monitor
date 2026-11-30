@@ -122,6 +122,8 @@ class FenAlarmes:
             d.setFloating(False)
             if not d.objectName().startswith(("dock_sdr", "dock_lab")):   # 8.0 : les panneaux SDR suivent le mode (montés ici, le
                 d.show()                                    # Récepteur agrandissait la fenêtre : 1 028 -> 1 491 px)
+            elif d.objectName().startswith("dock_lab"):     # 8.1 : la disposition d'un mode ne garde jamais le labo
+                d.hide()                                    # (Clément : « il faut enlever chaque fenêtre »)
         self.addDockWidget(R, self.dock_freq)
         self.addDockWidget(R, self.dock_log)
         self.addDockWidget(B, self.dock_spec)

@@ -2804,3 +2804,18 @@ EXACT.update({                                          # 8.1 : graphes du labo 
     "📊 Graphes du panneau : lesquels et où": "📊 Panel graphs: which and where",
     "📊 Graphes…": "📊 Graphs…",
 })
+EXACT.update({                                          # 8.1 : barre Surveillance / SDR / Combiné / Labo
+    "Combiné": "Combined",
+    "Labo": "Lab",
+    "Options": "Options",
+    "Le labo SDR seul (chaîne, compandeurs, en direct…). Un clic sur un autre bouton le range en entier.":
+        "The SDR lab alone (chain, companders, live…). A click on another button puts it all away.",
+    "Le poste SDR (bêta) : écouter, spectre en direct, mes micros. Range le labo.":
+        "The SDR station (beta): listen, live spectrum, my mics. Puts the lab away.",
+    "Surveillance avec le tinySA : spectre, mes fréquences, alarmes. Range le SDR et le labo (toutes leurs fenêtres).":
+        "Monitoring with the tinySA: spectrum, my frequencies, alarms. Puts the SDR and the lab away (all their windows).",
+    "tinySA et SDR côte à côte (bêta). Range le labo.": "tinySA and SDR side by side (beta). Puts the lab away.",
+})
+EXACT.update({k: k for k in ("border-top-left-radius: 6px; border-bottom-left-radius: 6px; ",
+                             "border-top-right-radius: 6px; border-bottom-right-radius: 6px; ")})
+EXACT["Mode actuel : {}"] = "Current mode: {}"

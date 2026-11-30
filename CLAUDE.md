@@ -157,6 +157,12 @@ sont bloqués par le proxy. Sous Windows, **ne pas** lancer Qt en `offscreen` : 
     `self._grids`, `grid_plots`, `arrange` (visibles d'abord, sans trou ; appelé par `_hidden_ui`, pas pendant un focus),
     `set_layout`, `reset_layout`, `_grid_base` (ordre d'origine) ; config `sdr_cfg["lab_layout"]` (PURE `lab_layout_norm`,
     gardé par `sdr_cfg_extra`). `LAB_GRID_COLS` chain 4 / cmp 2 / live 2. **Pas mesuré sur le PC de Clément.**
+    Puis (Clément : « hyper complexe de passer de tiny / SDR / labo ; pour juste repasser en monitoring il faut enlever
+    chaque fenêtre ») : `_layout_base` gardait les panneaux du labo à l'écran (il ne cachait que ceux de l'affichage
+    Labo). Barre **Surveillance · SDR · Combiné · Labo** (`space_bar`, `SPACES`, `space_btns`, `go_space`, `space_now`,
+    `_update_space`, posée par `mode_setup` avant le bouton de mode, devenu « Options ▾ » — mode actuel dans sa bulle) ;
+    `lab_close` (panneaux du labo cachés même en vraie fenêtre, graphes détachés raccrochés, direct arrêté, fenêtre
+    📊 Graphes fermée) appelé par `set_rf_mode` ; `_layout_base` cache toujours `dock_lab*`. Test : test_ecrans.
 - **FAIT (branche refonte-8.1, 8.1.0) : renommage + nouvelle DA.** Tous les textes (code, lang_en, manuels, README, CI,
   build.bat, kit Pi, kit SDR) : « RF Technical Monitor », exe `RF-Technical-Monitor.exe`, dossiers
   `%APPDATA%\RFTechnicalMonitor` / `Documents\RF Technical Monitor` (`DOCS_ROOT`). `migrate_legacy` (au chargement du

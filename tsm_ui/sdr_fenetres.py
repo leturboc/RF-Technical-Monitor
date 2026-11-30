@@ -304,12 +304,7 @@ class SdrModeMixin:
         """📟 tinySA / 📡 SDR / 📟+📡 Combiné : quels panneaux de base, et le SDR lancé ou arrêté. Les panneaux prêtés à
         d'autres écrans reviennent d'abord (8.0.2)."""
         self.screens_off(relayout=False)
-        if self.lab_view_on:                                 # 8.2 : changer de mode = quitter l'affichage Labo
-            self.lab_view_on = False
-            for d in self.lab_docks.values():
-                if d.objectName() not in self.panel_wins:
-                    d.hide()
-            self._sdrlab.view_btn.setText(TR("⛶ Affichage Labo"))
+        self.lab_close()                                     # 8.2 / 8.1 : changer de mode = le labo se range entièrement
         mode = rf_mode_norm(mode)
         self.rf_mode = mode
         self.sdr_cfg["rf_mode"] = mode
@@ -333,7 +328,91 @@ class SdrModeMixin:
     def _update_mode_btn(self):
         b = getattr(self, "mode_btn", None)
         if b is not None:
-            b.setText(dict(RF_MODES).get(self.rf_mode, "📟 tinySA") + " ▾")
+            b.setText(TR("Options") + " ▾")
+            b.setToolTip(TR("Mode actuel : {}").format(TR(dict(RF_MODES).get(self.rf_mode, "📟 tinySA"))) + "\n\n"
+                         + getattr(self, "_mode_tip", ""))
+        self._update_space()
+
+    # ---- 8.1 (Clément : « c'est hyper complexe de passer du mode tiny / SDR / labo ; pour juste repasser en monitoring
+    # il faut enlever chaque fenêtre ») : une barre à 4 boutons, un clic = tout l'espace de travail change
+    SPACES = (("tiny", "Surveillance", "Surveillance avec le tinySA : spectre, mes fréquences, alarmes. Range le SDR et "
+                                         "le labo (toutes leurs fenêtres)."),
+              ("sdr", "SDR", "Le poste SDR (bêta) : écouter, spectre en direct, mes micros. Range le labo."),
+              ("both", "Combiné", "tinySA et SDR côte à côte (bêta). Range le labo."),
+              ("lab", "Labo", "Le labo SDR seul (chaîne, compandeurs, en direct…). Un clic sur un autre bouton le range "
+                                 "en entier."))
+
+    def space_bar(self):
+        """Les 4 boutons (créés une fois), à côté du menu des options du mode."""
+        if getattr(self, "space_btns", None):
+            return self._space_w
+        w = self._space_w = QtWidgets.QWidget()
+        h = QtWidgets.QHBoxLayout(w)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(0)
+        self.space_btns = {}
+        grp = self._space_grp = QtWidgets.QButtonGroup(w)
+        grp.setExclusive(True)
+        for i, (k, t, tip) in enumerate(self.SPACES):
+            b = QtWidgets.QToolButton()
+            b.setText(TR(t))
+            b.setCheckable(True)
+            b.setToolTip(TR(tip))
+            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+            b.setStyleSheet("QToolButton { padding: 3px 9px; border: 1px solid rgba(142,142,147,0.55); "
+                            + ("border-top-left-radius: 6px; border-bottom-left-radius: 6px; " if i == 0 else "")
+                            + ("border-top-right-radius: 6px; border-bottom-right-radius: 6px; "
+                               if i == len(self.SPACES) - 1 else "")
+                            + "} QToolButton:checked { background: #0a84ff; color: white; border-color: #0a84ff; }")
+            b.clicked.connect(lambda *_, k=k: self.go_space(k))
+            grp.addButton(b)
+            h.addWidget(b)
+            self.space_btns[k] = b
+        self._update_space()
+        return w
+
+    def space_now(self):
+        return "lab" if self.lab_view_on else self.rf_mode
+
+    def _update_space(self):
+        bs = getattr(self, "space_btns", None)
+        if not bs:
+            return
+        k = self.space_now()
+        for k_, b in bs.items():
+            if b.isChecked() != (k_ == k):
+                b.setChecked(k_ == k)
+
+    def go_space(self, key):
+        """Un clic : Surveillance / SDR / Combiné = ce mode, le labo rangé ENTIÈREMENT (panneaux, vraies fenêtres,
+        graphes détachés, autres écrans) ; Labo = l'affichage Labo."""
+        if key == "lab":
+            r = self.lab_view(True)
+        else:
+            r = self.set_rf_mode(key)
+        self._update_space()
+        return r
+
+    def lab_close(self):
+        """Range tout le labo : panneaux (même en vraie fenêtre), graphes détachés, direct arrêté."""
+        lab = getattr(self, "_sdrlab", None)
+        self.lab_view_on = False
+        for d in getattr(self, "lab_docks", {}).values():
+            if d.objectName() in self.panel_wins:
+                try:
+                    self.panel_window(d, False)
+                except Exception:  # noqa: BLE001
+                    pass
+            d.hide()
+        if lab is not None:
+            try:
+                lab.stop()
+                dl = getattr(lab, "_graphs_dlg", None)
+                if dl is not None:
+                    dl.close()
+                lab.view_btn.setText(TR("⛶ Affichage Labo"))
+            except RuntimeError:
+                pass
 
     def _build_mode_menu(self):
         m = self.mode_btn.menu()
@@ -397,12 +476,15 @@ class SdrModeMixin:
         b.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
         b.setMenu(QtWidgets.QMenu(b))
         b.menu().aboutToShow.connect(self._build_mode_menu)
-        b.setToolTip(TR("Ce que tu utilises :") + "\n\n" + "\n\n".join(TR(DEVICE_HELP[k]) for k in ("tiny", "sdr", "both"))
-                     + "\n\n" + TR("Chaque mode a sa disposition de base et des pré-affichages ; ensuite tu bouges les "
-                                     "panneaux comme tu veux (ta disposition est retenue)."))
+        self._mode_tip = (TR("Ce que tu utilises :") + "\n\n" + "\n\n".join(TR(DEVICE_HELP[k]) for k in ("tiny", "sdr", "both"))
+                          + "\n\n" + TR("Chaque mode a sa disposition de base et des pré-affichages ; ensuite tu bouges "
+                                          "les panneaux comme tu veux (ta disposition est retenue)."))
+        b.setToolTip(self._mode_tip)
         try:
+            self.cmd_bar.insertWidget(self._more_act, self.space_bar())
             self.cmd_bar.insertWidget(self._more_act, b)
         except Exception:  # noqa: BLE001
+            self.cmd_bar.addWidget(self.space_bar())
             self.cmd_bar.addWidget(b)
         self._sdr_reload()
         self.watch_table.cellDoubleClicked.connect(self._sdr_watch_dbl)      # étape 18 : double-clic = le SDR s'y cale
