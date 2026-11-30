@@ -10,14 +10,42 @@ LAB_COLORS = ("#64d2ff", "#ff9f0a", "#30d158", "#bf5af2", "#ff453a", "#ffd60a", 
               "#ac8e68")
 
 
+class _LegendFit(QtCore.QObject):
+    """8.2 (Clément : « les courbes du labo sont écrasées, pas très lisibles ») : la légende se cache quand le graphe est
+    petit (elle recouvrait les courbes) ; les noms restent dans la bulle du graphe."""
+
+    def eventFilter(self, obj, ev):
+        if ev.type() == QtCore.QEvent.Type.Resize:
+            big = obj.height() >= LEGEND_MIN_H and obj.width() >= LEGEND_MIN_W
+            leg = getattr(obj, "_tsm_leg", None)
+            if leg is not None:
+                leg.setVisible(big)
+            try:                                          # petit graphe : pas de « s » / « Hz » sous l'axe (une ligne de
+                obj.getPlotItem().getAxis("bottom").showLabel(big)   # plus pour la courbe ; l'unité est dans la bulle)
+            except Exception:  # noqa: BLE001
+                pass
+        return False
+
+
+LEGEND_MIN_H, LEGEND_MIN_W = 230, 330
+_LEGEND_FIT = None
+
+
 def _lab_plot(title, xl, yl):
+    global _LEGEND_FIT
     p = pg.PlotWidget()
-    p.setTitle(TR(title), size="9pt")
+    p.setTitle(TR(title), size="8pt")
     p.setLabel("bottom", TR(xl))
     p.setLabel("left", TR(yl))
     p.showGrid(x=True, y=True, alpha=0.2)
     sdr_light_axes(p)
-    p.addLegend(offset=(6, 6), labelTextSize="8pt")
+    pi_ = p.getPlotItem()
+    pi_.layout.setContentsMargins(2, 0, 4, 2)          # 8.2 : moins de bord perdu autour de la courbe
+    p._tsm_leg = p.addLegend(offset=(-4, 4), labelTextSize="7pt", verSpacing=-6, horSpacing=4,
+                             brush=pg.mkBrush(20, 20, 24, 200), pen=pg.mkPen(255, 255, 255, 40))
+    if _LEGEND_FIT is None:
+        _LEGEND_FIT = _LegendFit()
+    p.installEventFilter(_LEGEND_FIT)
     for ax in ("left", "bottom"):                 # 8.1 : rien ne bouge d'une image à l'autre en direct (Clément : « l'affichage
         p.getAxis(ax).enableAutoSIPrefix(False)   # bouge, c'est bizarre ») : pas de « (x0.001) » qui va et vient,
     p.getAxis("left").setWidth(54)                # axe des niveaux de largeur fixe
@@ -267,7 +295,7 @@ class SdrLab(QtCore.QObject):
         self._hidden_ui()
         self.tm = QtCore.QTimer(self)
         self.tm.timeout.connect(self._tick)
-        self.tm.start(250)
+        self.tm.start(100)
 
     def _view_menu(self, m):
         o = self.owner
@@ -952,6 +980,7 @@ class SdrLab(QtCore.QObject):
         self.lv_tbl = QtWidgets.QTableWidget(0, 4)
         self.lv_tbl.setHorizontalHeaderLabels([TR(x) for x in ("Modèle", "Niveau", "Crête", "Écart au son reçu")])
         self.lv_tbl.verticalHeader().setVisible(False)
+        self.lv_tbl.horizontalHeader().setSectionResizeMode(QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
         self.lv_tbl.setMaximumHeight(170)
         self.lv_tbl.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.lv_tbl.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
@@ -969,10 +998,10 @@ class SdrLab(QtCore.QObject):
         self.lv_ch = {}
         self.lv_in = deque(maxlen=int(30 * 48000 / 2400) + 10)     # morceaux bruts (30 s)
         self.lv_out = {k: deque(maxlen=60) for k in self.lv_keys}
-        self.lv_hist = {k: deque(maxlen=80) for k in self.lv_keys}
-        self.lv_inh = deque(maxlen=80)
+        self.lv_hist = {k: deque(maxlen=200) for k in self.lv_keys}     # 5 images / s : 40 s d'historique
+        self.lv_inh = deque(maxlen=200)
         self.lv_st = deque(maxlen=40)                     # 8.1 : morceaux stéréo récents (G / D)
-        self.lv_sth = deque(maxlen=80)                    # (t, G dBFS, D dBFS, pilote)
+        self.lv_sth = deque(maxlen=200)                    # (t, G dBFS, D dBFS, pilote)
         self._lv_t = 0.0
         self._st_res = None
 
@@ -1116,12 +1145,24 @@ class SdrLab(QtCore.QObject):
                 ch = self.lv_ch[k] = CompChain(k, de)
             self.lv_out[k].append(ch(x))
         now = time.time()
-        if now - self._lv_t < 0.5:
-            return
-        self._lv_t = now
-        self._live_draw(now)
+        if now - self._lv_t < 0.2:                       # 8.2 : 5 images / s pour les graphes légers (niveaux, FFT,
+            return                                       # stéréo) ; EQ / phase / tableau toutes les 0,6 s (il leur faut
+        self._lv_t = now                                 # du son accumulé pour être justes)
+        heavy = now - getattr(self, "_lv_heavy", 0.0) >= 0.6
+        if heavy:
+            self._lv_heavy = now
+        self._live_draw(now, heavy)
 
-    def _live_draw(self, now):
+    def _smooth(self, key, f, db, a=0.45):
+        """FFT lissée d'une image à l'autre (moyenne glissante en dB) : la courbe bouge en douceur au lieu de sauter."""
+        sm = self.__dict__.setdefault("_fft_sm", {})
+        old = sm.get(key)
+        if old is not None and len(old[1]) == len(db) and np.array_equal(old[0], f):
+            db = a * db + (1.0 - a) * old[1]
+        sm[key] = (f, db)
+        return db
+
+    def _live_draw(self, now, heavy=True):
         """8.1 : deux images par seconde au plus, courbes réutilisées, rien de calculé pour un graphe qu'on ne voit pas
         (avant : tout effacé et redessiné, légendes comprises -> ~330 ms par image, l'interface saccadait)."""
         xs = list(self.lv_in)[-40:]                     # ~2 s
@@ -1134,6 +1175,7 @@ class SdrLab(QtCore.QObject):
         t0 = now
         see_lvl, see_lin, see_eq, see_ph, see_fft = (_seen(p) for p in (self.p_lvl, self.p_lin, self.p_leq, self.p_lph,
                                                                         self.p_lfft))
+        see_eq, see_ph = see_eq and heavy, see_ph and heavy
         if see_lin:
             th = np.array([a for a, _ in self.lv_inh]) - t0
             _curve(self.p_lin, "in", th, np.array([b for _, b in self.lv_inh]), LAB_COLORS[0], 1.4, "son reçu")
@@ -1141,7 +1183,7 @@ class SdrLab(QtCore.QObject):
         if see_fft:
             ff = audio_fft_db(xin)
             if ff is not None:
-                _curve(self.p_lfft, "in", ff[0], ff[1], "#d1d1d6", 1.4, "son reçu")
+                _curve(self.p_lfft, "in", ff[0], self._smooth("in", ff[0], ff[1]), "#d1d1d6", 1.4, "son reçu")
                 keys.append("in")
         rows = []
         ys = {k: np.concatenate(list(self.lv_out[k]))[-n2:] for k in self.lv_keys if self.lv_out[k]}
@@ -1174,7 +1216,7 @@ class SdrLab(QtCore.QObject):
             if see_fft:
                 ff = audio_fft_db(y)
                 if ff is not None:
-                    _curve(self.p_lfft, k, ff[0], ff[1], col, 1.0, nm)
+                    _curve(self.p_lfft, k, ff[0], self._smooth(k, ff[0], ff[1]), col, 1.0, nm)
                     keys.append(k)
             rows.append((k, col, (TR(nm), f"{m['rms']:.1f} dBFS", f"{m['peak']:.1f} dBFS", f"{m['rms'] - db_in:+.1f} dB")))
         for p in (self.p_lvl, self.p_leq, self.p_lph):
@@ -1182,7 +1224,9 @@ class SdrLab(QtCore.QObject):
         if see_fft:
             _curves_keep(self.p_lfft, keys)
         tb = self.lv_tbl
-        if tb.rowCount() != len(rows):                   # tableau mis à jour sur place (pas reconstruit)
+        if not heavy:
+            rows = []                                    # le tableau suit l'EQ (0,6 s) : des chiffres lisibles
+        elif tb.rowCount() != len(rows):                   # tableau mis à jour sur place (pas reconstruit)
             tb.setRowCount(len(rows))
         for i, (k, col, vals) in enumerate(rows):
             for j, v_ in enumerate(vals):
@@ -1195,7 +1239,7 @@ class SdrLab(QtCore.QObject):
                 it.setData(Qt.ItemDataRole.UserRole, k)
                 if j == 0:
                     it.setForeground(QtGui.QColor(col))
-        if getattr(self, "_lv_cols", None) != len(rows):
+        if heavy and getattr(self, "_lv_cols", None) != len(rows):
             self._lv_cols = len(rows)
             tb.resizeColumnsToContents()
         self.p_lvl.setYRange(-70, 5)                     # niveaux : échelle fixe (un son constant donnait un axe de

@@ -89,7 +89,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from PySide6.QtCore import Qt, Signal
 
 APP_NAME = "RF Technical Monitor"
-APP_VER = "8.1.0"
+APP_VER = "8.2.0"
 POINTS_CHOICES = [101, 145, 290, 500, 1000, 3000, 5000, 10000, 30000]
 SEG_CHOICES = [None, 145, 290, 450]     # points max par commande scan (None = auto)
 WF_ROWS = 150                # profondeur du waterfall

@@ -1,7 +1,7 @@
 # TinySA Monitor — contexte pour Claude Code
 
 Application Windows (`tinysa_monitor.py` + `tsm_core.py` + dossier `tsm_ui/`, ~53 000 lignes en tout) pour tinySA Ultra : spectre en direct +
-monitoring de 100+ fréquences, pensée pour la coordination HF en festival. Version courante : **8.1.0 « RF Technical Monitor »** (publiée le 26/11/2026 sur main à la demande de Clément, release v8.1.0).
+monitoring de 100+ fréquences, pensée pour la coordination HF en festival. Version courante : **8.2.0 « RF Technical Monitor »** (publiée le 30/11/2026 sur main à la demande de Clément, release v8.2.0 : refonte en modules, labo plus léger et graphes au choix, IEM / FM stéréo, barre Surveillance · SDR · Combiné · Labo, démarrage sûr). 8.1.0 publiée le 26/11/2026.
 Stack : Python 3.12/3.13, PySide6, pyqtgraph, numpy, pyserial. Compilée en .exe avec PyInstaller (`build.bat` ou le
 workflow GitHub Actions `.github/workflows/build-exe.yml`).
 
@@ -181,6 +181,11 @@ sont bloqués par le proxy. Sous Windows, **ne pas** lancer Qt en `offscreen` : 
     (`AudioPickDialog(..., mic=w)` -> `sig`, `kind()`), `set_demo_kind` / `demo_kind` (MainWindow) ; voies ≠ « lr » sur un
     micro mono -> passe en « stereo » tout seul (`_stereo_hint`, message) ; une écoute choisie à la main en mono est
     oubliée ; `mic_demod` : micro marqué « stereo » -> « iem » même hors démo ; type affiché dans le bandeau du labo.
+    **8.2.0** (Clément : « courbes du labo écrasées, pas fluide » -> « on fait ça » puis publier) : `_lab_plot` titre 8 pt,
+    marges réduites, légende 7 pt semi-opaque en haut à droite, CACHÉE (avec le libellé de l'axe du bas) quand le graphe
+    fait moins de `LEGEND_MIN_H` × `LEGEND_MIN_W` (230 × 330 px, filtre `_LegendFit`) ; En direct : minuteur 100 ms,
+    graphes légers 5 images / s, EQ / phase / tableau toutes les 0,6 s (`heavy`), FFT lissée (`_smooth`), historiques
+    200 points ; tableau en ResizeToContents. Mesuré (même scénario) : ~93 % de processeur, interface 26 ms en moyenne.
 - **FAIT (branche refonte-8.1, 8.1.0) : renommage + nouvelle DA.** Tous les textes (code, lang_en, manuels, README, CI,
   build.bat, kit Pi, kit SDR) : « RF Technical Monitor », exe `RF-Technical-Monitor.exe`, dossiers
   `%APPDATA%\RFTechnicalMonitor` / `Documents\RF Technical Monitor` (`DOCS_ROOT`). `migrate_legacy` (au chargement du
