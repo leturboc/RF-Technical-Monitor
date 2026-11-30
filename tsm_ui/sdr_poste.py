@@ -3020,6 +3020,7 @@ class RealtimeWorker(QtCore.QThread):
         self.a_raw = deque(maxlen=12)    # 8.1 : son de A tel qu'il sort du démodulateur (vu-mètre : sans volume ni B)
         self.a_pre = deque(maxlen=400)   # 8.2 : son de A démodulé BRUT (avant désaccentuation / expanseur) : Compander Lab
         self.lab_tap = False             # 8.2 : rempli seulement quand le Compander Lab regarde
+        self.a_st = deque(maxlen=400)    # 8.1 : son de A décodé en STÉRÉO (t, (n, 2), pilote 19 kHz vu) pour le labo
         self.iq_grab = None              # 8.2 : capture d'IQ brut demandée par le labo (dict parts, n, want, done)
         self.prof = dict(fft=0.0, dem=0.0, rest=0.0)   # 8.1 : temps de calcul (ms par morceau de 50 ms) par étape
         self.fft_frac = 1.0              # 8.1 : part des échantillons mise dans le spectre (allégé si le PC ne suit pas)
@@ -3215,6 +3216,9 @@ class RealtimeWorker(QtCore.QThread):
                         pr_ = getattr(cur, "pre_raw", None)
                         if self.lab_tap and pr_ is not None:
                             self.a_pre.append((time.time(), pr_.copy()))
+                        if self.lab_tap and np.ndim(a_) == 2 and len(a_):
+                            self.a_st.append((time.time(), np.asarray(a_, dtype=np.float32).copy(),
+                                              bool((getattr(cur, "pil", 0.0) or 0.0) > 0.02)))
                         cur.pre_raw = None
                     else:
                         lv_b = lv_

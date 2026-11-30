@@ -169,6 +169,10 @@ class SdrModeMixin:
         k = w.get("demod")
         if k and (demod_preset(k) is not None or k == DEMOD_DIGITAL):
             return k, "manual"
+        sc_ = getattr(self, "sdr_cfg", None) or {}
+        if sc_.get("demo") and (sc_.get("demo_kind") or {}).get(str(int(round(float(w.get("freq") or 0) * 1000)))) \
+                == "stereo":
+            return "iem", "auto"                          # 8.1 : IEM stéréo simulé -> écouté en stéréo
         g = self.group_row(w.get("scene"), w.get("group")) if hasattr(self, "group_row") else None
         grx = list(self.group_rxs(g)) if g and hasattr(self, "group_rxs") else []
         own = [x for x in [w.get("rx") or ""] + grx if x]              # appareil du micro, puis de son groupe
@@ -688,7 +692,7 @@ def wav_load(path, max_s=180.0):
     -> (ok, texte)."""
     import wave
     path = str(path or "")
-    if path in WAV_PCM:
+    if path in WAV_PCM and path in WAV_PCM_ST:
         return True, ""
     try:
         with wave.open(path, "rb") as w:
@@ -708,15 +712,25 @@ def wav_load(path, max_s=180.0):
         a = np.frombuffer(raw, dtype="<i4").astype(np.float32) / float(1 << 31)
     else:
         return False, TR("WAV : format non pris en charge")
+    st = None
     if ch > 1:
-        a = a[: len(a) // ch * ch].reshape(-1, ch).mean(axis=1)
+        a2 = a[: len(a) // ch * ch].reshape(-1, ch)
+        st = a2[:, :2]                                  # 8.1 : gauche / droite gardées pour les signaux stéréo
+        a = a2.mean(axis=1)
     if fr != 48000 and len(a) > 1:
         x = np.arange(int(len(a) * 48000 / fr)) * (fr / 48000.0)
         a = np.interp(x, np.arange(len(a)), a).astype(np.float32)
+        if st is not None:
+            st = np.stack([np.interp(x, np.arange(len(st)), st[:, i]) for i in (0, 1)], axis=1)
     if not len(a):
         return False, TR("WAV vide")
     pk = float(np.max(np.abs(a)))
-    WAV_PCM[path] = (a / pk * 0.9 if pk > 0.9 else a).astype(np.float32)
+    g = 0.9 / pk if pk > 0.9 else 1.0
+    WAV_PCM[path] = (a * g).astype(np.float32)
+    if st is None:
+        st = np.stack([a, a], axis=1)
+    pk2 = float(np.max(np.abs(st))) if len(st) else 0.0
+    WAV_PCM_ST[path] = (st * (0.9 / pk2 if pk2 > 0.9 else 1.0)).astype(np.float16)   # float16 : la moitié de la mémoire
     return True, TR("{} s de son").format(f"{len(a) / 48000:.1f}")
 
 
@@ -951,6 +965,15 @@ class AudioPickDialog(QtWidgets.QDialog):
         rl.addWidget(self.wav_lbl, 1)
         f.addRow("Fichier :", rw)
         self.rows["wav"] = rw
+        self.chan = QtWidgets.QComboBox()                    # 8.1 : voies, pour les signaux stéréo (IEM, radio FM)
+        for k_, t_ in AUDIO_CHANS:
+            self.chan.addItem(t_, k_)
+        self.chan.setCurrentIndex(max(0, self.chan.findData(sp.get("chan", "lr"))))
+        self.chan.setToolTip("Seulement pour un signal STÉRÉO (IEM / FM stéréo) : où va le son. Un WAV stéréo garde ses "
+                             "deux voies ; « Gauche puis droite » sert à mesurer la séparation.\n"
+                             "Un micro HF (mono) reçoit toujours G + D.")
+        f.addRow("Voies (stéréo) :", self.chan)
+        self.chan.currentIndexChanged.connect(lambda *_: self._changed())
         ref = owner.audio_ref                                 # 8.1 : niveau visé, vu-mètre, déviation
         self.lvl_chk = QtWidgets.QCheckBox("Régler le niveau à")
         self.lvl_chk.setChecked(sp.get("lvl") is not None)
@@ -1112,7 +1135,8 @@ class AudioPickDialog(QtWidgets.QDialog):
         lvl = unit_to_dbfs(self.lvl.value(), self.owner.audio_ref, self.lvl_unit) if self.lvl_chk.isChecked() else None
         return audio_spec_norm(dict(src=self.src.currentData(), f=self.f.value(), f1=self.f1.value(), f2=self.f2.value(),
                                     dur=self.dur.value(), log=self.log.isChecked(), app=self.app.currentData(),
-                                    path=self.path, lvl=lvl, gain=0.0 if lvl is not None else self.gain.value()))
+                                    path=self.path, lvl=lvl, gain=0.0 if lvl is not None else self.gain.value(),
+                                    chan=self.chan.currentData()))
 
     def _measure(self):
         """8.1 : vu-mètre et déviation du son choisi (mesurés sur 1 à 3 s du son réel)."""
@@ -1201,14 +1225,14 @@ class AudioPickDialog(QtWidgets.QDialog):
         secs = sp["dur"] if sp["src"] == "sweep" else (min(30.0, len(WAV_PCM.get(sp["path"], [])) / 48000.0)
                                                          if sp["src"] == "wav" else 4.0)
         t = np.arange(int(max(0.5, secs) * 48000)) / 48000.0
-        a = demo_audio(sp, t, 0)
+        L_, R_ = demo_audio_st(sp, t, 0)                 # 8.1 : vraie stéréo (WAV stéréo, gauche / droite seule…)
         try:
             self._tmp = temp_wav_path("gen", self._tmp)  # 8.0.2 : un NOUVEAU fichier à chaque lecture (voir temp_wav_path)
             with wave.open(self._tmp, "wb") as w:        # stéréo 16 bits 48 kHz : le format le plus partout lu
                 w.setnchannels(2)
                 w.setsampwidth(2)
                 w.setframerate(48000)
-                w.writeframes(np.repeat((np.clip(a, -1, 1) * 32767).astype("<i2"), 2).tobytes())
+                w.writeframes((np.clip(np.stack([L_, R_], axis=1), -1, 1) * 32767).astype("<i2").tobytes())
             from PySide6 import QtMultimedia
             dev = self.owner.sound._device(QtMultimedia) if hasattr(self.owner, "sound") else None
             fx = QtMultimedia.QSoundEffect(dev, self) if dev is not None else QtMultimedia.QSoundEffect(self)
@@ -1217,7 +1241,7 @@ class AudioPickDialog(QtWidgets.QDialog):
             fx.setVolume(self.vol.value() / 100.0)
             fx.play()
             self.fx = fx
-            self._live = (a.astype(np.float32), time.monotonic(), sp.get("lvl"))   # 8.1 : vu-mètre en direct
+            self._live = ((0.5 * (L_ + R_)).astype(np.float32), time.monotonic(), sp.get("lvl"))   # 8.1 : vu-mètre en direct
             self._live_pk = -math.inf
             if getattr(self, "_live_t", None) is None:
                 self._live_t = QtCore.QTimer(self)

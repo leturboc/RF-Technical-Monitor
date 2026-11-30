@@ -936,10 +936,19 @@ class SdrLab(QtCore.QObject):
         self.p_lph.setYRange(-180, 180)
         self.p_lfft.setYRange(-120, 0)
         self.p_lin = _lab_plot("Son reçu (avant expanseur)", "s", "dBFS")
-        for i, p in enumerate((self.p_lvl, self.p_lin, self.p_leq, self.p_lph, self.p_lfft)):
+        self.p_lst = _lab_plot("Stéréo reçue : gauche et droite", "s", "dBFS")
+        self.p_lst.setYRange(-70, 5)
+        for i, p in enumerate((self.p_lvl, self.p_lin, self.p_leq, self.p_lph, self.p_lfft, self.p_lst)):
             grid.addWidget(p, i // 2, i % 2)
         self._grids["live"] = grid
         right.addLayout(grid, 1)
+        self.lv_stereo = QtWidgets.QLabel("")              # 8.1 : stéréo reçue (G / D, séparation)
+        self.lv_stereo.setTextFormat(Qt.TextFormat.RichText)
+        self.lv_stereo.setToolTip(TR("Écouté en FM stéréo (préréglage « Ear monitor analogique stéréo ») : niveau de la "
+                                     "voie gauche et de la droite sur la dernière demi-seconde. Si le son n'est que d'un "
+                                     "côté (générateur : « Gauche seulement » ou « Gauche puis droite »), l'écart entre "
+                                     "les deux = la SÉPARATION des voies."))
+        right.addWidget(self.lv_stereo)
         self.lv_tbl = QtWidgets.QTableWidget(0, 4)
         self.lv_tbl.setHorizontalHeaderLabels([TR(x) for x in ("Modèle", "Niveau", "Crête", "Écart au son reçu")])
         self.lv_tbl.verticalHeader().setVisible(False)
@@ -962,6 +971,8 @@ class SdrLab(QtCore.QObject):
         self.lv_out = {k: deque(maxlen=60) for k in self.lv_keys}
         self.lv_hist = {k: deque(maxlen=80) for k in self.lv_keys}
         self.lv_inh = deque(maxlen=80)
+        self.lv_st = deque(maxlen=40)                     # 8.1 : morceaux stéréo récents (G / D)
+        self.lv_sth = deque(maxlen=80)                    # (t, G dBFS, D dBFS, pilote)
         self._lv_t = 0.0
         self._st_res = None
 
@@ -1084,6 +1095,9 @@ class SdrLab(QtCore.QObject):
         self.lv_src.setText(TR("Source : {} · A = {} MHz · écouté avec {}").format(
             TR(PROVENANCE["sim" if demo else "obs"]), f"{e.a:.4f}" if e.a is not None else "—",
             TR(COMPANDERS.get(dem.get("compander") or "none", {}).get("name", ""))))
+        qs = getattr(e.worker, "a_st", None)
+        while qs:
+            self.lv_st.append(qs.popleft())
         q = e.worker.a_pre
         new = []
         while q:
@@ -1183,6 +1197,34 @@ class SdrLab(QtCore.QObject):
             tb.resizeColumnsToContents()
         self.p_lvl.setYRange(-70, 5)                     # niveaux : échelle fixe (un son constant donnait un axe de
         self.p_lin.setYRange(-70, 5)                     # « 13.5190 » qui zoomait sur des millièmes de dB)
+        self._stereo_draw(now)
+
+    def _stereo_draw(self, now):
+        """8.1 (Clément : « affecter le générateur à un IEM stéréo ») : gauche / droite du son reçu et leur écart."""
+        st = [x for x in self.lv_st if now - x[0] < 0.6]
+        if not st:
+            txt = TR("Stéréo : pas de son stéréo reçu (écoute en mono). Pour un IEM / FM stéréo : réglage d'écoute « Ear "
+                     "monitor analogique stéréo ».")
+        else:
+            a = np.concatenate([x[1] for x in st])[-24000:]
+            pil = any(x[2] for x in st)
+            dl, dr = _lab_db(a[:, 0]), _lab_db(a[:, 1])
+            self.lv_sth.append((now, dl, dr, pil))
+            if not pil:
+                txt = TR("Stéréo : pas de pilote 19 kHz -> son MONO (G = D). Signal mono, ou trop faible pour la stéréo.")
+            else:
+                gap = dl - dr
+                txt = TR("Stéréo (pilote 19 kHz vu) : gauche {} · droite {} · écart {}").format(
+                    f"<b>{dl:.1f} dBFS</b>", f"<b>{dr:.1f} dBFS</b>", f"<b>{gap:+.1f} dB</b>")
+                if abs(gap) >= 10:
+                    txt += " · " + TR("son d'un seul côté : séparation ≈ {} dB").format(f"<b>{abs(gap):.0f}</b>")
+        if self.lv_stereo.text() != txt:
+            self.lv_stereo.setText(txt)
+        if self.lv_sth and _seen(self.p_lst):
+            h = list(self.lv_sth)
+            th = np.array([x[0] for x in h]) - now
+            _curve(self.p_lst, "L", th, np.array([x[1] for x in h]), LAB_COLORS[0], 1.4, "gauche")
+            _curve(self.p_lst, "R", th, np.array([x[2] for x in h]), LAB_COLORS[4], 1.4, "droite")
 
     def live_listen(self):
         e = self._eng()

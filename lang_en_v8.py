@@ -2819,3 +2819,34 @@ EXACT.update({                                          # 8.1 : barre Surveillan
 EXACT.update({k: k for k in ("border-top-left-radius: 6px; border-bottom-left-radius: 6px; ",
                              "border-top-right-radius: 6px; border-bottom-right-radius: 6px; ")})
 EXACT["Mode actuel : {}"] = "Current mode: {}"
+EXACT.update({                                          # 8.1 : IEM / FM stéréo dans le générateur et le labo
+    "Droite inversée (G = −D) : tout dans la voie G − D": "Right inverted (L = −R): everything in the L − R channel",
+    "Droite seulement": "Right only",
+    "Gauche et droite (stéréo du fichier, sinon le même son des deux côtés)":
+        "Left and right (the file's stereo, otherwise the same sound on both sides)",
+    "Gauche puis droite (1 s chacun) : tester la séparation": "Left then right (1 s each): test the separation",
+    "Gauche seulement": "Left only",
+    "IEM / FM stéréo (avec son, pilote 19 kHz)": "IEM / stereo FM (with audio, 19 kHz pilot)",
+    "IEM / FM stéréo (pilote 19 kHz)": "IEM / stereo FM (19 kHz pilot)",
+    "La qualité de la stéréo d'un vrai IEM : en simulation, la séparation dépend surtout du décodeur de l'appli.":
+        "The stereo quality of a real IEM: in simulation, the separation mostly depends on the app's decoder.",
+    "Le niveau de la voie gauche et de la voie droite du son reçu, quand on écoute en FM stéréo (IEM, radio FM).":
+        "The level of the left and right channels of the received audio, when listening in stereo FM (IEM, FM radio).",
+    "Seulement pour un signal STÉRÉO (IEM / FM stéréo) : où va le son. Un WAV stéréo garde ses deux voies ; « Gauche puis droite » sert à mesurer la séparation.\nUn micro HF (mono) reçoit toujours G + D.":
+        "Only for a STEREO signal (IEM / stereo FM): where the sound goes. A stereo WAV keeps both channels; “Left then right” is used to measure the separation.\nA wireless mic (mono) always gets L + R.",
+    "Si le son est envoyé d'un seul côté : l'écart entre les deux courbes = la séparation des voies du décodeur.":
+        "If the sound is sent to one side only: the gap between the two curves = the decoder's channel separation.",
+    "Stéréo (pilote 19 kHz vu) : gauche {} · droite {} · écart {}": "Stereo (19 kHz pilot seen): left {} · right {} · gap {}",
+    "Stéréo : pas de pilote 19 kHz -> son MONO (G = D). Signal mono, ou trop faible pour la stéréo.":
+        "Stereo: no 19 kHz pilot -> MONO audio (L = R). Mono signal, or too weak for stereo.",
+    "Stéréo : pas de son stéréo reçu (écoute en mono). Pour un IEM / FM stéréo : réglage d'écoute « Ear monitor analogique stéréo ».":
+        "Stereo: no stereo audio received (listening in mono). For an IEM / stereo FM: listening setting “Analogue stereo in-ear monitor”.",
+    "Stéréo reçue : gauche et droite": "Received stereo: left and right",
+    "Voies (stéréo) :": "Channels (stereo):",
+    "son d'un seul côté : séparation ≈ {} dB": "sound on one side only: separation ≈ {} dB",
+    "Écouté en FM stéréo (préréglage « Ear monitor analogique stéréo ») : niveau de la voie gauche et de la droite sur la dernière demi-seconde. Si le son n'est que d'un côté (générateur : « Gauche seulement » ou « Gauche puis droite »), l'écart entre les deux = la SÉPARATION des voies.":
+        "Listened to in stereo FM (“Analogue stereo in-ear monitor” preset): level of the left and right channels over the last half second. If the sound is on one side only (generator: “Left only” or “Left then right”), the gap between the two = the channel SEPARATION.",
+    "gauche": "left",
+    "droite": "right",
+})
+SAME_TEMPLATES += ["<b>{} dB</b>", "<b>{} dBFS</b>"]

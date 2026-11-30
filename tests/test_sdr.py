@@ -1296,5 +1296,48 @@ ok("disposition des graphes : gardée dans la config SDR",
    ns["sdr_cfg_extra"]({"lab_layout": {"chain": {"cols": 2, "order": ["lab:b"]}}})["lab_layout"]["chain"]["cols"] == 2)
 ok("aide du graphe « FFT du son »", bool(ns["lab_plot_help"]("Spectre du son (FFT 20 Hz – 20 kHz)")))
 
+# 8.1 (Clément : « je peux pas affecter le générateur à un IEM stéréo ») : multiplex stéréo FM, du générateur à l'écoute
+sp_ = ns["audio_spec_norm"]
+ok("source : voies (chan) gardées, sinon « lr »", sp_(dict(src="tone", chan="l"))["chan"] == "l" and sp_(dict(src="tone", chan="x"))["chan"] == "lr")
+tt_ = np.arange(4800) / 48000.0
+Lg, Rg = ns["demo_audio_st"](dict(src="tone", f=1000.0, chan="l"), tt_)
+ok("son stéréo « gauche seulement » : droite muette", np.abs(Rg).max() == 0 and np.abs(Lg).max() > 0.5)
+La, Ra = ns["demo_audio_st"](dict(src="tone", f=1000.0, chan="alt"), np.array([0.5, 1.5]))
+ok("son stéréo « gauche puis droite »", La[0] != 0 and Ra[0] == 0 and La[1] == 0)
+Li, Ri = ns["demo_audio_st"](dict(src="tone", f=1000.0, chan="inv"), tt_)
+ok("son stéréo « droite inversée »", np.allclose(Li, -Ri))
+ns["WAV_PCM_ST"]["/essai.wav"] = np.stack([np.full(480, 0.5), np.full(480, -0.25)], axis=1).astype(np.float16)
+Lw, Rw = ns["demo_audio_st"](dict(src="wav", path="/essai.wav"), np.arange(10) / 48000.0)
+ok("WAV stéréo : les deux voies gardées", abs(Lw[0] - 0.5) < 1e-3 and abs(Rw[0] + 0.25) < 1e-3)
+del ns["WAV_PCM_ST"]["/essai.wav"]
+t48 = np.arange(48000 * 2) / 48000.0
+tm_, mx_ = ns["mpx_stereo"](0.8 * np.sin(2 * np.pi * 1000 * t48), np.zeros(len(t48)), 0)
+th_ = 2 * np.pi * 19000.0 * tm_
+hh_ = np.sinc(2 * 15000 / 240000 * (np.arange(401) - 200)) * np.blackman(401)
+hh_ /= hh_.sum()
+Mx_ = np.convolve(mx_, hh_, "same") / 0.9
+Sx_ = np.convolve(2 * mx_ * np.sin(2 * th_), hh_, "same") / 0.9
+dbr_ = lambda x: 20 * np.log10(np.sqrt(np.mean(x[48000:-48000] ** 2)) + 1e-12)
+ok("multiplex : décodé idéalement, la droite est muette (> 60 dB sous la gauche)", dbr_(Mx_ + Sx_) - dbr_(Mx_ - Sx_) > 60)
+pl_ = np.abs(np.fft.rfft(mx_[:240000] * np.hanning(240000)))
+fq_ = np.fft.rfftfreq(240000, 1 / 240000.0)
+ok("multiplex : pilote à 19 kHz, G − D autour de 38 kHz", pl_[np.argmin(abs(fq_ - 19000))] > 100 * np.median(pl_)
+   and pl_[np.argmin(abs(fq_ - 37000))] > 100 * np.median(pl_))
+for chan_, want_ in (("l", 1), ("r", -1), ("lr", 0)):
+    g_ = ns["SigGen"](2.4e6, 600e6, [dict(key="a", kind="fm_st", f=600.2, lvl=0.0, dev=48000.0,
+                                          audio=dict(src="tone", f=1000.0, chan=chan_))], noise=0.001)
+    d_ = ns["ChannelDemod"](2.4e6, 200e3, mode="wfm_st", deemph_us=0.0, dev=48000.0)
+    o_ = [d_.process(g_.block(60000))[0] for _ in range(30)]
+    a_ = np.concatenate([x for x in o_ if len(x)])[24000:]
+    dbf_ = lambda x: 20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-12)
+    sep_ = dbf_(a_[:, 0]) - dbf_(a_[:, 1])
+    good_ = sep_ > 25 if want_ == 1 else (sep_ < -25 if want_ == -1 else abs(sep_) < 1)
+    ok(f"IEM / FM stéréo simulé puis écouté en stéréo : son « {chan_} » -> écart G/D {sep_:+.1f} dB", good_)
+pl2_ = ns["demo_sdr_plan"]([dict(f=606.5, name="IEM", kind="stereo", comp="x2")])
+ok("SDR démo : un micro « IEM / FM stéréo » donne un signal stéréo (avec compresseur, sans pilote de squelch)",
+   any(x["kind"] == "fm_st" and x.get("comp") == "x2" and not x.get("pilot") for x in pl2_))
+tp_ = ns["tx_plan"]([dict(f=606.5, kind="fm_st", audio=dict(src="tone", chan="l"))])
+ok("émission HackRF : le type stéréo passe", isinstance(tp_, tuple) and tp_[2][0]["kind"] == "fm_st")
+
 print("\nÉCHECS:", fails)
 sys.exit(1 if fails else 0)

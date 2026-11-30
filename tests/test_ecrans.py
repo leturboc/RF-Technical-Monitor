@@ -190,11 +190,14 @@ check("panneau En direct : FFT du son 20 Hz – 20 kHz (son reçu + chaque modè
 g_l = lab._grids["live"]
 pos_ = lambda: {lab._plot_key(g_l.itemAt(i).widget()): g_l.getItemPosition(i)[:2] for i in range(g_l.count())}
 dl_ = lab.open_graphs("live")
-dl_.lst.setCurrentRow(dl_.lst.count() - 1)          # la FFT (dernière) remonte en tête
+fk0_ = lab._plot_key(lab.p_lfft)                    # la FFT remonte en tête
+dl_.lst.setCurrentRow(next(i for i in range(dl_.lst.count())
+                           if dl_.lst.item(i).data(QtCore.Qt.ItemDataRole.UserRole) == fk0_))
 for _ in range(dl_.lst.count()):
     dl_.move(-1)
 dl_.cols.setValue(3)
-dl_.lst.item(1).setCheckState(QtCore.Qt.CheckState.Unchecked)
+next(dl_.lst.item(i) for i in range(dl_.lst.count()) if dl_.lst.item(i).data(QtCore.Qt.ItemDataRole.UserRole)
+     == lab._plot_key(lab.p_lvl)).setCheckState(QtCore.Qt.CheckState.Unchecked)
 wait(200)
 pp_ = pos_()
 fk_ = lab._plot_key(lab.p_lfft)
@@ -232,6 +235,27 @@ check("un clic sur « Surveillance » : labo rangé en entier (panneaux, vraie f
 win.space_btns["lab"].click()
 wait(800)
 check("un clic sur « Labo » : le labo revient", win.lab_view_on and win.space_btns["lab"].isChecked() and lab._shown("chain"))
+win.space_btns["tiny"].click()
+wait(800)
+# 8.1 (Clément : « affecter le générateur à un IEM stéréo ») : IEM stéréo simulé, son à gauche seulement -> le labo
+# voit la séparation des voies
+win._append_watch("IEM test", 606.5)
+wi_ = win.watch[-1]
+kk_ = str(int(round(wi_["freq"] * 1000)))
+win.sdr_cfg["demo_kind"] = {kk_: "stereo"}
+win.sdr_cfg.setdefault("demo_snd", {})[kk_] = dict(src="tone", f=1000.0, chan="l")
+win.simulate(True)
+wait(2500)
+win.sdr_tune_mic(wi_)
+wait(1500)
+win.space_btns["lab"].click()
+wait(7000)
+st_txt = lab.lv_stereo.text()
+check("IEM stéréo simulé : écouté en stéréo, son à gauche seulement -> séparation mesurée dans le labo",
+      win.mic_demod(wi_)[0] == "iem" and "pilote 19 kHz" in st_txt and "séparation" in st_txt
+      and len(lab.p_lst.getPlotItem().listDataItems()) == 2, st_txt[:160])
+win.simulate(False)
+wait(2500)
 win.space_btns["tiny"].click()
 wait(800)
 # 8.1 : démarrage précédent planté en rouvrant les autres écrans (crash.log de Clément 27/11) -> pas de 2ᵉ essai

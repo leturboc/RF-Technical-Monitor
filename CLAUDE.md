@@ -163,6 +163,19 @@ sont bloqués par le proxy. Sous Windows, **ne pas** lancer Qt en `offscreen` : 
     `_update_space`, posée par `mode_setup` avant le bouton de mode, devenu « Options ▾ » — mode actuel dans sa bulle) ;
     `lab_close` (panneaux du labo cachés même en vraie fenêtre, graphes détachés raccrochés, direct arrêté, fenêtre
     📊 Graphes fermée) appelé par `set_rf_mode` ; `_layout_base` cache toujours `dock_lab*`. Test : test_ecrans.
+    Puis (Clément : « je peux pas affecter le générateur à un IEM stéréo ou FM stéréo ») : **IEM / FM stéréo** de bout en
+    bout. PURE `AUDIO_CHANS` (clé `chan` d'audio_spec_norm : lr | l | r | alt | inv), `WAV_PCM_ST` (WAV stéréo gardé en
+    float16 par `wav_load`), `demo_audio_st` -> (G, D), `mpx_stereo` (multiplex 0,9·[M + S·sin 2θ] + 0,1·sin θ, son
+    interpolé ×5 à 240 kHz par FIR `_mpx_taps` puis G+D et G−D interpolés aux instants voulus, pilote / sous-porteuse
+    calculés exactement — interpoler le multiplex entier affaiblissait le 38 kHz de 8 % = 23 dB de séparation au lieu
+    de 29), `SigGen` kind `fm_st` (son RETARDÉ de 64 éch. à 48 kHz pour que le compresseur, par voie, traite chaque
+    échantillon une fois : `hist`, `k0`, `k1`, `cpl`, `cpr`), `SIG_KINDS` + fm_st (émission HackRF), `DEMO_SIG_KINDS` +
+    « stereo » (`demo_sdr_plan` : fm_st, dev 48 kHz, compresseur du préréglage, pas de pilote de squelch). `mic_demod` :
+    micro du SDR démo en « stereo » -> préréglage « iem » (wfm_st). Générateur : combo `chan` « Voies (stéréo) », ▶
+    Écouter en vraie stéréo. Labo : `RealtimeWorker.a_st` (son décodé (n, 2) + pilote vu, si `lab_tap`) -> `lv_st` ->
+    `_stereo_draw` (ligne `lv_stereo`, graphe « Stéréo reçue : gauche et droite » `p_lst`). Mesuré : séparation 29 dB
+    (décodeur `ChannelDemod` wfm_st ; multiplex décodé idéalement > 100 dB), coût ≈ 2 × un micro mono. Testé : test_sdr,
+    test_ecrans. **Jamais avec un vrai IEM ni un vrai HackRF en émission stéréo.**
 - **FAIT (branche refonte-8.1, 8.1.0) : renommage + nouvelle DA.** Tous les textes (code, lang_en, manuels, README, CI,
   build.bat, kit Pi, kit SDR) : « RF Technical Monitor », exe `RF-Technical-Monitor.exe`, dossiers
   `%APPDATA%\RFTechnicalMonitor` / `Documents\RF Technical Monitor` (`DOCS_ROOT`). `migrate_legacy` (au chargement du

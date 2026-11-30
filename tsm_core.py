@@ -9473,7 +9473,8 @@ DEMO_RATE = 2400000            # débit IQ du SDR démo
 DEMO_DBM = -40.0               # dBFS -> dBm du SDR démo (niveaux et seuils proches d'un vrai SDR)
 DEMO_PILOT = 32768.0           # pilote des micros de démo (Hz) : une valeur d'exemple, pas celle d'une marque
 DEMO_SOUNDS = (("voice", "Voix « un, deux »"), ("melody", "Mélodie"), ("beep", "Bips"), ("tone", "Tonalité 1 kHz"))
-SIG_KINDS = (("fm", "Micro FM (large)"), ("nfm", "Talkie (FM étroite)"), ("cw", "Porteuse pure"),
+SIG_KINDS = (("fm", "Micro FM (large)"), ("fm_st", "IEM / FM stéréo (pilote 19 kHz)"), ("nfm", "Talkie (FM étroite)"),
+             ("cw", "Porteuse pure"),
              ("noise", "Bloc large (numérique, TNT)"))
 SDR_DEMO_MODEL = dict(key="demo", kind="demo", name="🧪 SDR démo (sans matériel)", fmin=1.0, fmax=6000.0, bits=12,
                       enob=10.0, rates=[DEMO_RATE], usable=0.8, max_in=None, gains=[], cal=False, src="",
@@ -9498,6 +9499,11 @@ def app_sound_seq(key):
     return {"alarm2": ALARM_TONES[2], "alarm1": ALARM_TONES[1], "alarm0": ALARM_TONES[0], "ok": TONE_OK}.get(
         key, ALARM_TONES[2])
 WAV_PCM = {}                  # fichier WAV -> son mono 48 kHz (float32), rempli par l'interface (lecture du fichier)
+WAV_PCM_ST = {}               # 8.1 : le même fichier en stéréo (n, 2) 48 kHz, pour les signaux stéréo (IEM, radio FM)
+AUDIO_CHANS = (("lr", "Gauche et droite (stéréo du fichier, sinon le même son des deux côtés)"),
+               ("l", "Gauche seulement"), ("r", "Droite seulement"),
+               ("alt", "Gauche puis droite (1 s chacun) : tester la séparation"),
+               ("inv", "Droite inversée (G = −D) : tout dans la voie G − D"))
 
 
 def audio_spec_norm(d):
@@ -9514,6 +9520,7 @@ def audio_spec_norm(d):
         except (TypeError, ValueError):
             pass
     out["log"] = bool(d.get("log", True))
+    out["chan"] = d.get("chan") if d.get("chan") in dict(AUDIO_CHANS) else "lr"   # 8.1 : voies (signaux stéréo)
     if d.get("app") in [a for a, _n in APP_SOUNDS]:
         out["app"] = d["app"]
     out["path"] = str(d.get("path") or "")[:500]
@@ -9734,6 +9741,79 @@ def demo_audio(kind, t, k=0):
     return (0.45 * env * a / 2.2).astype(np.float32)
 
 
+def demo_audio_st(kind, t, k=0):
+    """8.1 (Clément : « je peux pas affecter le générateur à un IEM stéréo ») : le son en STÉRÉO -> (G, D) float32.
+    Un WAV stéréo garde ses deux voies ; les autres sources sont mono, placées selon `chan` (gauche, droite, les deux,
+    l'une puis l'autre, ou en opposition de phase)."""
+    t = np.asarray(t, dtype=np.float64)
+    spec = audio_spec_norm(kind) if isinstance(kind, dict) else audio_spec_norm(dict(src=kind))
+    ch = spec.get("chan", "lr")
+    st = WAV_PCM_ST.get(spec["path"]) if spec["src"] == "wav" else None
+    if st is not None and len(st):
+        i = np.round(t * 48000.0).astype(np.int64) % len(st)
+        L, R = np.asarray(st[i, 0], dtype=np.float32), np.asarray(st[i, 1], dtype=np.float32)
+        if spec.get("lvl") is not None or spec.get("gain"):
+            g = 10.0 ** (audio_gain(spec, k)[0] / 20.0)
+            L, R = np.clip(L * g, -1, 1).astype(np.float32), np.clip(R * g, -1, 1).astype(np.float32)
+    else:
+        L = R = demo_audio(spec, t, k)
+    z = np.zeros(len(t), dtype=np.float32)
+    if ch == "l":
+        return L, z
+    if ch == "r":
+        return z, R
+    if ch == "alt":
+        on_l = (t % 2.0) < 1.0
+        return np.where(on_l, L, 0.0).astype(np.float32), np.where(on_l, 0.0, R).astype(np.float32)
+    if ch == "inv":
+        return L, (-L).astype(np.float32)
+    return L, R
+
+
+MPX_RATE = 240000.0            # 8.1 : débit du multiplex stéréo fabriqué (5 × 48 kHz ; le 38 kHz y tient largement)
+MPX_PILOT = 19000.0
+MPX_TAPS = None
+
+
+def _mpx_taps():
+    """Filtre passe-bas 16 kHz à 240 kHz (interpolation ×5 du son) : sans lui les replis du son à 48 kHz tombent dans
+    la bande G − D et mélangent les voies."""
+    global MPX_TAPS
+    if MPX_TAPS is None:
+        n = np.arange(121) - 60
+        h = np.sinc(2 * 16000.0 / MPX_RATE * n) * np.blackman(121)
+        MPX_TAPS = (5.0 * h / h.sum()).astype(np.float64)
+    return MPX_TAPS
+
+
+def mpx_stereo(L, R, k48, rate=MPX_RATE, t_out=None, sines=None):
+    """Multiplex stéréo FM (radio, IEM analogiques) à `rate`, à partir du son 48 kHz (G, D) dont le 1er échantillon est
+    l'instant k48 / 48000 (s). m = 0,9·[(G+D)/2 + (G−D)/2 · sin 2θ] + 0,1 · sin θ, θ = 2π·19 kHz·t : le pilote et la
+    sous-porteuse sont calés sur le temps ABSOLU (pas de saut d'un bloc à l'autre). -> (instants s, m).
+    t_out (s) : le multiplex est calculé à ces instants-là (G+D et G−D interpolés : ils ne dépassent pas 16 kHz ;
+    pilote et sous-porteuse calculés exactement — interpoler le multiplex entier affaiblissait le 38 kHz de 8 %)."""
+    M = 0.5 * (np.asarray(L, dtype=np.float64) + np.asarray(R, dtype=np.float64))
+    S = 0.5 * (np.asarray(L, dtype=np.float64) - np.asarray(R, dtype=np.float64))
+    up = int(round(rate / 48000.0))
+    h = _mpx_taps()
+    def _up(a):
+        z = np.zeros(len(a) * up)
+        z[::up] = a
+        return np.convolve(z, h, mode="same")
+    Mu, Su = _up(M), _up(S)
+    tt = (k48 * up + np.arange(len(Mu))) / rate
+    if t_out is not None:
+        tt = np.asarray(t_out, dtype=np.float64)
+        g_ = (k48 * up + np.arange(len(Mu))) / rate
+        Mu, Su = np.interp(tt, g_, Mu), np.interp(tt, g_, Su)
+    if sines is not None:                          # (sin θ, sin 2θ) déjà calculés aux instants t_out (tables du SigGen)
+        s1, s2 = sines
+    else:
+        th = 2 * np.pi * MPX_PILOT * tt
+        s1, s2 = np.sin(th), np.sin(2 * th)
+    return tt, 0.9 * (Mu + Su * s2) + 0.1 * s1
+
+
 def sched_on(s, t):
     """Programme d'un signal : None = toujours ; (période s, durée allumé s, décalage s)."""
     if not s:
@@ -9810,7 +9890,43 @@ class SigGen:
                 noise_sigs.append((round(off), round(bw), round(amp, 6)))
                 continue
             car = self._rot(off, n) * np.complex64(amp * np.exp(2j * np.pi * ((off * n0 / fs) % 1.0)))
-            if kind in ("fm", "nfm"):
+            if kind == "fm_st":                            # 8.1 : stéréo (IEM, radio FM) : multiplex à 240 kHz
+                dev = float(s.get("dev") or 48000.0)
+                st = self.st.setdefault(s.get("key"), dict(acc=0.0))
+                sig_ = (repr(s.get("audio")), s.get("comp") or "", int(s.get("k", 0)))
+                if st.get("sig") != sig_:                    # autre son / compander : le son repart de zéro (pas la phase)
+                    st.update(sig=sig_, hist=None)
+                P = 64                                       # marge (échantillons à 48 kHz) pour le filtre : le son est
+                lo = int(math.floor(t0 * 48000.0)) - 2 * P   # RETARDÉ de P (1,3 ms) -> le compresseur (avec mémoire) ne
+                hi = int(math.ceil((n0 + n) / fs * 48000.0)) + 1   # traite chaque échantillon qu'une fois, dans l'ordre
+                if st.get("hist") is None or st["k1"] < lo or st["k0"] > lo:
+                    st.update(hist=np.zeros((0, 2), dtype=np.float32), k0=lo, k1=lo, cpl={}, cpr={})
+                if hi > st["k1"]:
+                    L_, R_ = demo_audio_st(s.get("audio", "voice"), np.arange(st["k1"], hi) / 48000.0, int(s.get("k", 0)))
+                    cp = COMPANDERS.get(s.get("comp") or "")
+                    if cp is not None and cp["ratio"] > 1.0:   # l'émetteur comprime chaque voie, comme un vrai pack
+                        kw_ = dict(ratio=cp["ratio"], attack=cp["attack"], release=cp["release"], detector=cp["det"])
+                        L_, R_ = compress2(L_, st["cpl"], **kw_), compress2(R_, st["cpr"], **kw_)
+                    st["hist"] = np.concatenate([st["hist"], np.stack([L_, R_], axis=1)])
+                    st["k1"] = hi
+                cut = lo - st["k0"]
+                if cut > 0:
+                    st["hist"], st["k0"] = st["hist"][cut:], lo
+                hh = st["hist"]
+                ts = (n0 + np.arange(n, dtype=np.float64)) / fs - P / 48000.0
+                sn_ = []
+                for fp_ in (MPX_PILOT, 2 * MPX_PILOT):     # sin(2π f t) par table × rotation de départ (rapide)
+                    e0_ = np.exp(2j * np.pi * ((fp_ * float(ts[0])) % 1.0)) if n else 1.0
+                    r_ = self._rot(fp_, n)
+                    sn_.append(np.float32(e0_.real) * r_.imag + np.float32(e0_.imag) * r_.real)
+                a = mpx_stereo(hh[:, 0], hh[:, 1], st["k0"], t_out=ts, sines=sn_)[1].astype(np.float32)
+                ph = np.cumsum(a * np.float32(2 * np.pi * dev / fs))
+                ph += np.float32(st["acc"])
+                st["acc"] = float(ph[-1]) % (2 * np.pi) if n else st["acc"]
+                buf.real = np.cos(ph)
+                buf.imag = np.sin(ph)
+                x += car * buf if msk is None else car * buf * msk
+            elif kind in ("fm", "nfm"):
                 dev = float(s.get("dev") or (30000.0 if kind == "fm" else 2500.0))
                 if ta is None:
                     ta = (n0 + np.arange(0, n, step, dtype=np.float64)) / fs
@@ -9883,6 +9999,14 @@ def demo_sdr_plan(mics):
         if kind == "digital":
             out.append(dict(key="num" + key, kind="noise", f=f, bw=0.2, lvl=-14.0))
             continue
+        if kind == "stereo":                          # 8.1 : IEM / FM stéréo, toujours là, sans pilote de squelch
+            h = sum(ord(c) for c in str(m.get("name", ""))) % 12
+            out.append(dict(key="st" + key, kind="fm_st", f=f, lvl=-6.0 - h, dev=float(m.get("dev") or 48000.0),
+                            comp=m.get("comp") or "",
+                            audio=audio_spec_norm(m["snd"]) if m.get("snd") else DEMO_SOUNDS[k % len(DEMO_SOUNDS)][0],
+                            k=k))
+            k += 1
+            continue
         if kind in ("fm", "intermittent"):
             m = dict(m, free=False, bw=0.0, digital=False)
         if m.get("free"):
@@ -9917,6 +10041,7 @@ def demo_sdr_plan(mics):
 
 
 DEMO_SIG_KINDS = (("auto", "Automatique (d'après le statut)"), ("fm", "Micro FM (avec son)"),
+                  ("stereo", "IEM / FM stéréo (avec son, pilote 19 kHz)"),
                   ("digital", "Micro numérique (bloc)"), ("intermittent", "Coupe de temps en temps"),
                   ("jam", "Brouilleur"), ("off", "Rien (éteint)"))
 
@@ -15224,6 +15349,10 @@ LAB_PLOT_HELP = {
         "Le spectre du son reçu et de la sortie de chaque modèle (FFT), de 20 Hz à 20 kHz en dBFS.",
         "Les fréquences présentes (un sinus 1 kHz = une raie à 1 kHz), les aigus retirés par un modèle, le souffle.",
         "Le niveau ressenti : c'est un spectre instantané, pas une mesure de sonie."),
+    "Stéréo reçue : gauche et droite": (
+        "Le niveau de la voie gauche et de la voie droite du son reçu, quand on écoute en FM stéréo (IEM, radio FM).",
+        "Si le son est envoyé d'un seul côté : l'écart entre les deux courbes = la séparation des voies du décodeur.",
+        "La qualité de la stéréo d'un vrai IEM : en simulation, la séparation dépend surtout du décodeur de l'appli."),
     "Spectre d'une modulation": (
         "Le spectre d'une façon d'émettre (FM, AM, numérique, TNT…) avec le même son, centré sur la porteuse.",
         "La largeur occupée, la forme du dessus (plat = numérique, pointu = porteuse), ce que l'appli en devine.",
