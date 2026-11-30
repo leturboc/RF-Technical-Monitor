@@ -258,6 +258,21 @@ win.simulate(False)
 wait(2500)
 win.space_btns["tiny"].click()
 wait(800)
+# 8.1 (Clément : « je suis en gauche puis droite et je ne l'ai pas à la démodulation ») : le type se règle depuis
+# « Son de ce micro… », et des voies autres que G + D font passer un micro mono en IEM / FM stéréo
+win._append_watch("MIC mono", 607.25)
+wm_ = win.watch[-1]
+wm_["demod"] = "senn_ana" if m.demod_preset("senn_ana") else next(k_ for k_, *_r in m.DEMOD_PRESETS if k_ != "iem")
+dp_ = m.AudioPickDialog(win, dict(src="tone", f=1000.0), mic=wm_)
+k0_ = dp_.kind()
+dp_.chan.setCurrentIndex(dp_.chan.findData("alt"))
+win.demo_sound(wm_, dp_.spec())
+win.set_demo_kind(wm_, dp_.kind())
+dp_.close()
+check("« Son de ce micro… » : le type de signal y est, « Gauche puis droite » passe le micro en IEM / FM stéréo, "
+      "l'écoute repasse en stéréo", k0_ == "auto" and dp_.kind() == "stereo" and win.demo_kind(wm_) == "stereo"
+      and win.mic_demod(wm_)[0] == "iem" and any(s_["kind"] == "fm_st" for s_ in m.demo_sdr_plan(win.demo_mics())),
+      f"{k0_} {dp_.kind()} {win.mic_demod(wm_)}")
 # 8.1 : démarrage précédent planté en rouvrant les autres écrans (crash.log de Clément 27/11) -> pas de 2ᵉ essai
 mk_ = m.CFG_PATH.parent / "ecrans_en_cours.txt"
 win.screens_cfg = {"on": True, "plan": {"dock_sdr_rx": 1, "dock_sdr_spec": 1}, "full": False, "hosts": {}}

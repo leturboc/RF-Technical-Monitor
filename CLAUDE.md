@@ -176,6 +176,11 @@ sont bloqués par le proxy. Sous Windows, **ne pas** lancer Qt en `offscreen` : 
     `_stereo_draw` (ligne `lv_stereo`, graphe « Stéréo reçue : gauche et droite » `p_lst`). Mesuré : séparation 29 dB
     (décodeur `ChannelDemod` wfm_st ; multiplex décodé idéalement > 100 dB), coût ≈ 2 × un micro mono. Testé : test_sdr,
     test_ecrans. **Jamais avec un vrai IEM ni un vrai HackRF en émission stéréo.**
+    Retour de Clément (« gauche puis droite, je ne l'ai pas à la démodulation » — il n'avait pas mis le micro en IEM
+    stéréo) : le type ne se réglait que dans le 🎵 Générateur seul. Maintenant aussi dans « Son de ce micro… »
+    (`AudioPickDialog(..., mic=w)` -> `sig`, `kind()`), `set_demo_kind` / `demo_kind` (MainWindow) ; voies ≠ « lr » sur un
+    micro mono -> passe en « stereo » tout seul (`_stereo_hint`, message) ; une écoute choisie à la main en mono est
+    oubliée ; `mic_demod` : micro marqué « stereo » -> « iem » même hors démo ; type affiché dans le bandeau du labo.
 - **FAIT (branche refonte-8.1, 8.1.0) : renommage + nouvelle DA.** Tous les textes (code, lang_en, manuels, README, CI,
   build.bat, kit Pi, kit SDR) : « RF Technical Monitor », exe `RF-Technical-Monitor.exe`, dossiers
   `%APPDATA%\RFTechnicalMonitor` / `Documents\RF Technical Monitor` (`DOCS_ROOT`). `migrate_legacy` (au chargement du

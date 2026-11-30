@@ -170,7 +170,7 @@ class SdrModeMixin:
         if k and (demod_preset(k) is not None or k == DEMOD_DIGITAL):
             return k, "manual"
         sc_ = getattr(self, "sdr_cfg", None) or {}
-        if sc_.get("demo") and (sc_.get("demo_kind") or {}).get(str(int(round(float(w.get("freq") or 0) * 1000)))) \
+        if (sc_.get("demo_kind") or {}).get(str(int(round(float(w.get("freq") or 0) * 1000)))) \
                 == "stereo":
             return "iem", "auto"                          # 8.1 : IEM stéréo simulé -> écouté en stéréo
         g = self.group_row(w.get("scene"), w.get("group")) if hasattr(self, "group_row") else None
@@ -904,9 +904,9 @@ class AudioPickDialog(QtWidgets.QDialog):
     bips de démo, sons de l'appli, ton fichier WAV ; ▶ pour l'écouter sur le PC. Seul (standalone) = 🎵 Générateur
     audio qui joue en boucle sur la sortie audio de l'appli."""
 
-    def __init__(self, owner, spec=None, standalone=False, title=None):
+    def __init__(self, owner, spec=None, standalone=False, title=None, mic=None):
         super().__init__(owner)
-        self.owner, self.standalone, self.fx, self._tmp = owner, standalone, None, None
+        self.owner, self.standalone, self.fx, self._tmp, self.mic = owner, standalone, None, None, mic
         self.setWindowTitle(title or ("🎵 Générateur audio (20 Hz – 20 kHz)" if standalone else "🎵 Choisir un son"))
         sp = audio_spec_norm(spec or dict(src="tone" if standalone else "voice"))
         lay = QtWidgets.QVBoxLayout(self)
@@ -1038,6 +1038,16 @@ class AudioPickDialog(QtWidgets.QDialog):
         self.msg.setWordWrap(True)
         lay.addLayout(owner._row(self.play_btn, "Volume :", self.vol, None))
         lay.addWidget(self.msg)
+        if mic is not None and not standalone:              # 8.1 : « Son de ce micro… » choisit AUSSI ce qu'il émet
+            self.sig = QtWidgets.QComboBox()                # (Clément : « je suis en gauche puis droite et je ne l'ai pas »)
+            for k_, t_ in DEMO_SIG_KINDS:
+                self.sig.addItem(TR(t_), k_)
+            self.sig.setCurrentIndex(max(0, self.sig.findData(owner.demo_kind(mic))))
+            self.sig.setToolTip(TR("Ce que ce micro émet dans les démos (tinySA et SDR) : micro FM (mono), IEM / FM stéréo, "
+                                   "numérique, coupures, brouilleur, rien. Les voies gauche / droite n'existent qu'en "
+                                   "« IEM / FM stéréo »."))
+            f.addRow(TR("Signal (démos) :"), self.sig)
+            self.sig.currentIndexChanged.connect(lambda *_: self._changed())
         if standalone:                                      # 8.0.3 : « le générateur sert à quoi ? » -> l'affecter
             box = QtWidgets.QGroupBox(TR("Utiliser ce son pour…"))
             bl = QtWidgets.QFormLayout(box)
@@ -1111,14 +1121,7 @@ class AudioPickDialog(QtWidgets.QDialog):
             if w is None:
                 return
             o.demo_sound(w, sp)
-            dk = dict(o.sdr_cfg.get("demo_kind") or {})
-            if self.sig.currentData() == "auto":
-                dk.pop(str(t[1]), None)
-            else:
-                dk[str(t[1])] = self.sig.currentData()
-            o.sdr_cfg["demo_kind"] = dk
-            for e_ in (getattr(o, "sdr_engs", None) or {}).values():
-                e_._t_demo = 0.0                            # le SDR démo prend le nouveau signal tout de suite
+            o.set_demo_kind(w, self.sig.currentData())
             self.msg.setText(TR("✔ {} : « {} », {} — lance le mode démo (tinySA ou 🧪 SDR démo) pour le voir et "
                                 "l'écouter.").format(w.get("name") or f"{w['freq']:.3f}", audio_text(sp, TR),
                                                      self.sig.currentText()))
@@ -1174,7 +1177,23 @@ class AudioPickDialog(QtWidgets.QDialog):
         except Exception as e:  # noqa: BLE001
             self.meter_txt.setText(str(e))
 
+    def kind(self):
+        return self.sig.currentData() if hasattr(self, "sig") else None
+
+    def _stereo_hint(self):
+        """Des voies autres que « gauche et droite » sur un micro mono : il passe en IEM / FM stéréo (sinon on
+        n'entendrait aucune différence : un micro mono émet toujours G + D)."""
+        if not hasattr(self, "sig") or not self.sig.isEnabled() or self.chan.currentData() == "lr":
+            return
+        if self.sig.currentData() in ("auto", "fm", "intermittent"):
+            self.sig.blockSignals(True)
+            self.sig.setCurrentIndex(max(0, self.sig.findData("stereo")))
+            self.sig.blockSignals(False)
+            self.msg.setText(TR("Les voies gauche / droite n'existent qu'en stéréo : ce micro passe en « IEM / FM stéréo » "
+                                "(écouté tout seul en stéréo)."))
+
     def _changed(self):
+        self._stereo_hint()
         src = self.src.currentData()
         show = {"tone": ("f",), "sweep": ("f1", "f2", "dur", "log"), "app": ("app",), "wav": ("wav",)}.get(src, ())
         lay = self.layout().itemAt(0).layout()
@@ -1546,9 +1565,32 @@ class SdrDemoMixin:
 
     def pick_demo_sound(self, w):
         cur = (self.sdr_cfg.get("demo_snd") or {}).get(str(int(round(w["freq"] * 1000))))
-        d = AudioPickDialog(self, cur, title=TR("🎵 Son de {} dans le SDR démo").format(w.get("name") or f"{w['freq']:.3f}"))
+        d = AudioPickDialog(self, cur, title=TR("🎵 Son de {} dans le SDR démo").format(w.get("name") or f"{w['freq']:.3f}"),
+                            mic=w)
         if d.exec() == QtWidgets.QDialog.DialogCode.Accepted:
             self.demo_sound(w, d.spec())
+            self.set_demo_kind(w, d.kind())
+
+    def demo_kind(self, w):
+        return (self.sdr_cfg.get("demo_kind") or {}).get(str(int(round(w["freq"] * 1000)))) or "auto"
+
+    def set_demo_kind(self, w, kind):
+        """8.1 : ce que ce micro émet dans les démos (DEMO_SIG_KINDS) ; « auto » = d'après son statut."""
+        if kind is None:
+            return
+        dk = dict(self.sdr_cfg.get("demo_kind") or {})
+        k = str(int(round(w["freq"] * 1000)))
+        if kind == "auto":
+            dk.pop(k, None)
+        else:
+            dk[k] = kind
+        self.sdr_cfg["demo_kind"] = dk
+        if kind == "stereo" and w.get("demod") and (demod_preset(w["demod"]) or {}).get("mode") != "wfm_st":
+            w.pop("demod", None)                            # écoute choisie à la main en mono : elle repasse en stéréo
+        for e_ in (getattr(self, "sdr_engs", None) or {}).values():
+            e_._t_demo = 0.0                                # le SDR démo prend le nouveau signal tout de suite
+            if kind == "stereo" and getattr(e_, "cur_mic", None) is w and e_.a is not None:
+                e_.set_a(e_.a)                              # micro écouté : l'écoute passe en stéréo tout de suite
 
     def demo_mics(self):
         """Micros que « reçoit » le SDR démo : ta liste (sauf les 💤 éteints et ceux hors de l'état 📸 actif)."""

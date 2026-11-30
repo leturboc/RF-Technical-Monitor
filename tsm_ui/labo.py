@@ -1029,6 +1029,9 @@ class SdrLab(QtCore.QObject):
                 if demo and mic is not None:
                     sp = (self.owner.sdr_cfg.get("demo_snd") or {}).get(str(int(round(mic["freq"] * 1000))))
                     son = audio_text(sp, TR) if sp else TR("son par défaut du micro")
+                    kd_ = self.owner.demo_kind(mic)               # 8.1 : ce que ce micro émet (mono / stéréo…)
+                    if kd_ != "auto":
+                        son += " · " + TR(dict(DEMO_SIG_KINDS).get(kd_, kd_))
                 else:
                     son = None
                 txt = ("<b>" + _hesc(TR("🎧 Tu écoutes")) + "</b> · " + _hesc(

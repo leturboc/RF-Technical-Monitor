@@ -2850,3 +2850,9 @@ EXACT.update({                                          # 8.1 : IEM / FM stéré
     "droite": "right",
 })
 SAME_TEMPLATES += ["<b>{} dB</b>", "<b>{} dBFS</b>"]
+EXACT.update({
+    "Ce que ce micro émet dans les démos (tinySA et SDR) : micro FM (mono), IEM / FM stéréo, numérique, coupures, brouilleur, rien. Les voies gauche / droite n'existent qu'en « IEM / FM stéréo ».":
+        "What this mic transmits in the demos (tinySA and SDR): FM mic (mono), IEM / stereo FM, digital, dropouts, jammer, nothing. Left / right channels only exist in “IEM / stereo FM”.",
+    "Les voies gauche / droite n'existent qu'en stéréo : ce micro passe en « IEM / FM stéréo » (écouté tout seul en stéréo).":
+        "Left / right channels only exist in stereo: this mic switches to “IEM / stereo FM” (listened to in stereo automatically).",
+})
