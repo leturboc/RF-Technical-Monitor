@@ -1339,5 +1339,77 @@ ok("SDR démo : un micro « IEM / FM stéréo » donne un signal stéréo (avec 
 tp_ = ns["tx_plan"]([dict(f=606.5, kind="fm_st", audio=dict(src="tone", chan="l"))])
 ok("émission HackRF : le type stéréo passe", isinstance(tp_, tuple) and tp_[2][0]["kind"] == "fm_st")
 
+# 8.2.1 (audit : « tester les transitions d'état du générateur ») : changements successifs, mono <-> stéréo, compresseur,
+# reprise, blocs irréguliers, reproductibilité, mémoire bornée sur la durée
+fsT, NT = 2.4e6, 24000
+fiT = lambda x: np.angle(x[1:] * np.conj(x[:-1])) * fsT / (2 * np.pi)
+
+
+def sgT(kind="fm", audio=None, comp="", key="a", dev=30000.0, pilot=0.0, on=None):
+    return dict(key=key, kind=kind, f=600.2, lvl=0.0, dev=dev, comp=comp, pilot=pilot, on=on,
+                audio=audio or dict(src="tone", f=1000.0))
+
+
+gT = ns["SigGen"](fsT, 600e6, [sgT()], noise=0.0)
+seqT = [sgT(), sgT(audio=dict(src="voice")), sgT("fm_st", dev=48000.0), sgT(audio=dict(src="sweep")),
+        sgT("fm_st", dict(src="tone", f=500.0, chan="l"), dev=48000.0), sgT(comp="x2"), sgT(pilot=32768.0), sgT()]
+xT = []
+for s_ in seqT:
+    gT.set_sigs([s_])
+    for _ in range(4):
+        xT.append(gT.block(NT))
+fT = np.abs(fiT(np.concatenate(xT)) - 200e3)
+ok("générateur : 8 changements à la suite (son, mono <-> stéréo, compresseur, pilote) sans saut de phase",
+   fT.max() < 60e3, f"{fT.max() / 1e3:.1f} kHz")
+for kd_, dv_ in (("fm", 30000.0), ("fm_st", 48000.0)):
+    g1T = ns["SigGen"](fsT, 600e6, [sgT(kd_, dict(src="voice"), "x2", dev=dv_)], noise=0.0)
+    for _ in range(8):
+        g1T.block(NT)
+    g1T.set_sigs([sgT(kd_, dict(src="melody"), "x2", dev=dv_)])
+    a1T = fiT(g1T.block(NT))
+    g2T = ns["SigGen"](fsT, 600e6, [sgT(kd_, dict(src="melody"), "x2", dev=dv_)], noise=0.0)
+    g2T.n0 = g1T.n0 - NT
+    a2T = fiT(g2T.block(NT))
+    ok(f"générateur {kd_} : après un changement de son, aucun reste de l'ancien (compresseur, son) = comme un neuf",
+       np.abs(a1T - a2T).max() < 50.0, f"{np.abs(a1T - a2T).max():.1f} Hz")
+gT = ns["SigGen"](fsT, 600e6, [sgT("fm_st", dict(src="voice"), "x2", dev=48000.0)], noise=0.0)
+xT = [gT.block(n_) for n_ in (24000, 7, 1, 13001, 240, 50000, 3)]
+fT = np.abs(fiT(np.concatenate(xT)) - 200e3)
+ok("générateur stéréo : blocs de taille irrégulière (1 à 50 000) sans saut", fT.max() < 60e3, f"{fT.max() / 1e3:.1f} kHz")
+gT.set_sigs([])
+eT = gT.block(NT)
+gT.set_sigs([sgT("fm_st", dict(src="voice"), "x2", dev=48000.0)])
+rT = fiT(gT.block(NT))
+ok("générateur : signal retiré puis remis (reprise) = repart proprement",
+   float(np.abs(eT).max()) < 1e-6 and np.abs(rT - 200e3).max() < 60e3)
+gT.set_sigs([sgT(on=(0.02, 0.01, 0.0))])
+xT = np.concatenate([gT.block(NT) for _ in range(4)])
+ok("générateur : programme allumé / éteint (coupures) respecté", np.mean(np.abs(xT) > 0.01) < 0.7
+   and np.mean(np.abs(xT) > 0.01) > 0.3)
+ra_ = [ns["SigGen"](fsT, 600e6, [sgT(), sgT("noise", key="b")], noise=0.01, seed=5) for _ in range(2)]
+ok("générateur : même graine, même suite = mêmes échantillons (reproductible)",
+   all(np.array_equal(ra_[0].block(NT), ra_[1].block(NT)) for _ in range(3)))
+gT = ns["SigGen"](fsT, 600e6, [sgT("fm_st", dict(src="voice"), "x2", dev=48000.0), sgT(key="b", pilot=32768.0)],
+                  noise=0.001)
+for i_ in range(400):
+    gT.block(NT if i_ % 3 else 9601)
+hl_ = len(gT.st["a"]["hist"])
+ok("générateur : 400 blocs (4 s) -> mémoire bornée (tables de rotations, historique stéréo)",
+   len(gT._rots) <= 65 and hl_ < 2000, f"rot {len(gT._rots)} hist {hl_}")
+
+# 8.2.1 (audit : distinguer calcul, observation, référence, incomplet, non valable)
+lv_ = ns["lab_validity"]
+ok("validité : simulation = complet", lv_("chain", "sim", dict(m=dict(out=-20.0, seconds=1.0)))[0] == "ok")
+ok("validité : signal réel = sans référence", lv_("chain", "obs", dict(real=True, m=dict(out=-20.0, seconds=1.0)))[0] == "ref")
+ok("validité : signal réel sans son = incomplet (avec la raison)",
+   lv_("chain", "obs", dict(real=True, m=dict(out=-70.0, seconds=1.0))) == ("partial", ["Presque pas de son démodulé."]))
+ok("validité : compandeurs sur son reçu de 1 s = incomplet", lv_("cmp_real", "obs", dict(meta=dict(seconds=1.0), rows=[]))[0]
+   == "partial")
+ok("validité : escalier terminé = complet, invalide = non valable",
+   lv_("stair", "obs", dict(state="done"))[0] == "ok" and lv_("stair", "obs", dict(state="invalid", why=["x"])) == ("invalid", ["x"]))
+dv_ = ns["lab_session_doc"]("chain", "obs", {}, {}, 1.0, "", "partial")
+ok("session : validité gardée (et ignorée si inconnue)", dv_["valid"] == "partial"
+   and ns["lab_session_doc"]("chain", "obs", {}, {}, 1.0, "", "zz")["valid"] is None and ns["lab_session_ok"](dv_))
+
 print("\nÉCHECS:", fails)
 sys.exit(1 if fails else 0)

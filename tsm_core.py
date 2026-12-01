@@ -15372,12 +15372,55 @@ LAB_SESSION_KINDS = {"cmp": "Comparaison de compandeurs", "stair": "Mesure d'un 
                      "chain": "Chaîne complète", "cmp_real": "Compandeurs sur un son reçu"}
 
 
-def lab_session_doc(kind, prov, params, metrics, t=None, note=""):
-    """Une session du labo (enregistrée en JSON) : quoi, provenance, conditions, résultats. Les courbes ne sont pas
-    gardées (taille) : les résultats chiffrés et les conditions suffisent à refaire et comparer."""
+# 8.2.1 (audit : « distinguer comparaison mathématique, observation, référence, résultat non validé, incomplet ») :
+# validité d'un résultat du labo, À CÔTÉ de sa provenance (🧪 simulé / 📡 observé / 🧮 calculé).
+LAB_VALIDITY = {
+    "ok": ("✔ complet", "Mesure complète dans son cadre : signal connu (simulation) ou critères de validité remplis."),
+    "ref": ("⚠ sans référence", "Signal réel : le son d'origine est inconnu. On voit ce qui arrive, pas l'écart à "
+                                "l'original (ni « erreur », ni « retard » mesurables)."),
+    "partial": ("⚠ incomplet", "Mesure faite sur trop peu de son, ou sur un signal abîmé : à refaire avant d'en "
+                               "tirer une conclusion."),
+    "invalid": ("✕ non valable", "Les critères de validité ne sont pas remplis : ne pas utiliser ce résultat."),
+}
+
+
+def lab_validity(kind, prov, res=None):
+    """Validité d'un résultat -> (état de LAB_VALIDITY, [raisons]). kind : chain | cmp | cmp_real | stair."""
+    res = res or {}
+    why = []
+    if kind == "stair":
+        st = (res.get("metrics") or res).get("state") if isinstance(res, dict) else None
+        if st == "done":
+            return "ok", []
+        return ("invalid" if st == "invalid" else "partial"), list((res.get("why") or [])) if isinstance(res, dict) else []
+    real = prov == "obs" or bool(res.get("real")) or kind == "cmp_real"
+    if not real:
+        return "ok", []
+    m = res.get("m") or {}
+    if kind == "chain":
+        if m.get("out") is not None and m["out"] < -50:
+            why.append("Presque pas de son démodulé.")
+        if m.get("seconds") is not None and m["seconds"] < 0.3:
+            why.append("Moins de 0,3 s de signal.")
+        if (res.get("ovf") or 0) > 0.001:
+            why.append("Saturation du récepteur.")
+    elif kind == "cmp_real":
+        sec = (res.get("meta") or {}).get("seconds")
+        if sec is not None and sec < 2.0:
+            why.append("Moins de 2 s de son reçu.")
+        rows = res.get("rows") or []
+        if rows and all((r_.get("m") or {}).get("out", 0) < -50 for r_ in rows):
+            why.append("Presque pas de son reçu.")
+    return ("partial" if why else "ref"), why
+
+
+def lab_session_doc(kind, prov, params, metrics, t=None, note="", valid=None):
+    """Une session du labo (enregistrée en JSON) : quoi, provenance, conditions, résultats, validité (8.2.1). Les
+    courbes ne sont pas gardées (taille) : les résultats chiffrés et les conditions suffisent à refaire et comparer."""
     return dict(fmt="rftm-lab", v=1, kind=kind if kind in LAB_SESSION_KINDS else "cmp",
                 prov=prov if prov in PROVENANCE else "sim", t=float(t or 0.0), params=dict(params or {}),
-                metrics=metrics, note=str(note)[:500], ver=CMP_MODEL_VER)
+                metrics=metrics, note=str(note)[:500], ver=CMP_MODEL_VER,
+                valid=valid if valid in LAB_VALIDITY else None)
 
 
 def lab_session_ok(d):

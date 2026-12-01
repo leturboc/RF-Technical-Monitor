@@ -164,6 +164,15 @@ check("labo : chaîne complète EN DIRECT sur le SDR démo (graphes mis à jour 
       lab.live_frames >= 3 and lab.res_chain.get("real") and lab.badges["chain"].property("prov") == "sim"
       and len(lab.p_const.getPlotItem().listDataItems()) > 0, f"images={lab.live_frames} {lab.ch_res.text()[:120]}")
 print("images en direct :", lab.live_frames, "en 7 s", flush=True)
+check("8.2.1 : badge de validité de la chaîne en direct (signal reçu : sans référence ou incomplet)",
+      lab.valids["chain"].isVisible() and lab.valids["chain"].property("valid") in ("ref", "partial"),
+      str(lab.valids["chain"].property("valid")))
+mb_ = getattr(lab.p_afft, "_tsm_more", None)
+if mb_ is not None:
+    mb_.menu().aboutToShow.emit()
+check("8.2.1 : bouton « ⋯ » dans le coin du graphe (agrandir, aide, exporter, détacher, masquer, graphes)",
+      mb_ is not None and mb_.isVisible() and len([a_ for a_ in mb_.menu().actions() if a_.text()]) >= 6
+      and mb_.x() > lab.p_afft.width() - 40, "" if mb_ is None else str([a_.text() for a_ in mb_.menu().actions()]))
 geo_ = lambda: [q.geometry().getRect() for q in lab.panels["chain"].findChildren(m.pg.PlotWidget)]
 g_, moved_ = geo_(), 0
 for _i in range(8):

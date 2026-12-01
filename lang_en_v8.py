@@ -2856,3 +2856,28 @@ EXACT.update({
     "Les voies gauche / droite n'existent qu'en stéréo : ce micro passe en « IEM / FM stéréo » (écouté tout seul en stéréo).":
         "Left / right channels only exist in stereo: this mic switches to “IEM / stereo FM” (listened to in stereo automatically).",
 })
+EXACT.update({                                          # 8.2.1 : validité des résultats du labo, bouton « ⋯ »
+    "Ce graphe : l'agrandir, l'exporter, savoir ce qu'il montre, choisir les graphes du panneau… (aussi : clic droit, double-clic = agrandir).":
+        "This graph: enlarge it, export it, see what it shows, choose the panel's graphs… (also: right-click, double-click = enlarge).",
+    "Les critères de validité ne sont pas remplis : ne pas utiliser ce résultat.":
+        "The validity criteria are not met: do not use this result.",
+    "Mesure complète dans son cadre : signal connu (simulation) ou critères de validité remplis.":
+        "Complete measurement within its scope: known signal (simulation) or validity criteria met.",
+    "Mesure faite sur trop peu de son, ou sur un signal abîmé : à refaire avant d'en tirer une conclusion.":
+        "Measured on too little audio, or on a damaged signal: redo it before drawing any conclusion.",
+    "Moins de 0,3 s de signal.": "Less than 0.3 s of signal.",
+    "Moins de 2 s de son reçu.": "Less than 2 s of received audio.",
+    "Presque pas de son démodulé.": "Almost no demodulated audio.",
+    "Presque pas de son reçu.": "Almost no received audio.",
+    "Saturation du récepteur.": "Receiver overload.",
+    "Signal réel : le son d'origine est inconnu. On voit ce qui arrive, pas l'écart à l'original (ni « erreur », ni « retard » mesurables).":
+        "Real signal: the original audio is unknown. We see what arrives, not the gap to the original (no measurable “error” or “delay”).",
+    "⚠ Au moins une des deux sessions est « {} » : l'écart peut venir de là.":
+        "⚠ At least one of the two sessions is “{}”: the gap may come from that.",
+    "⚠ incomplet": "⚠ incomplete",
+    "⚠ sans référence": "⚠ no reference",
+    "✔ complet": "✔ complete",
+    "✕ non valable": "✕ not valid",
+    "🔍 Revoir tous les graphes": "🔍 Show all graphs again",
+})
+SAME_TEMPLATES += ["QLabel {{ color: {}; border: 1px solid {}; border-radius: 6px; padding: 2px 6px; }}"]

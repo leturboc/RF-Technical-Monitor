@@ -16,6 +16,9 @@ class _LegendFit(QtCore.QObject):
 
     def eventFilter(self, obj, ev):
         if ev.type() == QtCore.QEvent.Type.Resize:
+            mb = getattr(obj, "_tsm_more", None)          # 8.2.1 : le « ⋯ » reste dans le coin en haut à droite
+            if mb is not None:
+                mb.move(max(0, obj.width() - mb.width() - 4), 3)
             big = obj.height() >= LEGEND_MIN_H and obj.width() >= LEGEND_MIN_W
             leg = getattr(obj, "_tsm_leg", None)
             if leg is not None:
@@ -41,7 +44,7 @@ def _lab_plot(title, xl, yl):
     sdr_light_axes(p)
     pi_ = p.getPlotItem()
     pi_.layout.setContentsMargins(2, 0, 4, 2)          # 8.2 : moins de bord perdu autour de la courbe
-    p._tsm_leg = p.addLegend(offset=(-4, 4), labelTextSize="7pt", verSpacing=-6, horSpacing=4,
+    p._tsm_leg = p.addLegend(offset=(-4, 24), labelTextSize="7pt", verSpacing=-6, horSpacing=4,
                              brush=pg.mkBrush(20, 20, 24, 200), pen=pg.mkPen(255, 255, 255, 40))
     if _LEGEND_FIT is None:
         _LEGEND_FIT = _LegendFit()
@@ -250,7 +253,7 @@ class SdrLab(QtCore.QObject):
         self._tmp, self.fx, self._job, self.res_cmp, self.observed = None, None, None, None, None
         self._focus, self._detail, self._sess_win, self._help_box, self.res_real = {}, None, None, None, None
         self._grab, self._st_res, self._md_order, self.res_mod = None, None, [], None
-        self.restore_btns, self.badges, self.src_bars = {}, {}, {}
+        self.restore_btns, self.badges, self.src_bars, self.valids = {}, {}, {}, {}
         self._grids, self.graph_btns, self._grid_base = {}, {}, {}               # 8.1 : grilles dont l'utilisateur choisit les graphes et la place
         self.panels = {}
         for key, build in (("chain", self._tab_chain), ("cmp", self._tab_cmp), ("live", self._tab_live),
@@ -694,6 +697,7 @@ class SdrLab(QtCore.QObject):
             return
         self.res_chain = r
         self.set_prov("chain", "sim")
+        self.set_validity("chain", "ok")
         self._chain_draw(r, sim=True, live=False)
         m = r["m"]
         rows = [(TR("Niveau entrée / sortie"), f"{m['src']:.1f} / {m['out']:.1f} dBFS ({m['diff']:+.1f} dB)"),
@@ -867,8 +871,9 @@ class SdrLab(QtCore.QObject):
         self.cm_msg.setText(TR("{} · {} modèle(s) · mêmes signaux et mêmes mesures pour tous. Les modèles « approchés » "
                                "ne sont PAS les vrais traitements des marques.").format(TR(PROVENANCE["sim"]), len(r["rows"])))
         a = self.cmp_args()
+        self.set_validity("cmp", "ok")
         self.session_save("cmp", "sim", dict(tx=a["tx_key"], deemph=a["deemph_us"], audio=audio_text(a["audio"])),
-                          cmp_metrics(r))
+                          cmp_metrics(r), valid="ok")
 
     def _cmp_play(self):
         r = self.res_cmp
@@ -1308,9 +1313,11 @@ class SdrLab(QtCore.QObject):
             self.lv_fit.setText("⚠ " + TR(r["why"]))
         self.stair_status()
         if len(x):
+            vs_ = lab_validity("stair", prov, dict(state=st, why=why))
+            self.set_validity("live", *vs_)
             self.session_save("stair", prov, dict(seconds=round(secs, 1)),
                               dict(ratio=r.get("ratio"), slope=r.get("slope"), r2=r.get("r2"), state=st),
-                              " ".join(why))
+                              " ".join(why), valid=vs_[0])
         return r
 
     # ------------------------------------------------------------------ ④ modulations
@@ -1516,6 +1523,15 @@ class SdrLab(QtCore.QObject):
                             "📡 observé (reçu par un vrai SDR) ou 🧮 calculé (formule). Un résultat simulé n'est jamais "
                             "une mesure."))
             self.badges[key] = b
+            vl = QtWidgets.QLabel("")                     # 8.2.1 : validité du résultat, à côté de sa provenance
+            vl.hide()
+            self.valids[key] = vl
+            bw = QtWidgets.QWidget()
+            bh = QtWidgets.QHBoxLayout(bw)
+            bh.setContentsMargins(0, 0, 0, 0)
+            bh.setSpacing(4)
+            bh.addWidget(b)
+            bh.addWidget(vl)
             w = self.panels[key]
             rb = QtWidgets.QPushButton("")
             rb.setToolTip(TR("Remet dans ce panneau les graphes que tu as masqués (clic droit sur un graphe › ✕ Masquer)."))
@@ -1531,16 +1547,16 @@ class SdrLab(QtCore.QObject):
                 self.graph_btns[key] = gb
             try:
                 if key == "chain":
-                    self._top.insertWidget(0, b)
+                    self._top.insertWidget(0, bw)
                     self._top.insertWidget(1, rb)
                     self._top.insertWidget(2, gb)
                 elif key in ("cmp", "live"):
                     lay_ = w.findChild(QtWidgets.QSplitter).widget(0).layout()
-                    lay_.insertWidget(0, b)
+                    lay_.insertWidget(0, bw)
                     lay_.insertWidget(1, rb)
                     lay_.insertWidget(2, gb)
                 else:
-                    w.layout().insertWidget(0, b)
+                    w.layout().insertWidget(0, bw)
                     w.layout().insertWidget(1, rb)
             except Exception:  # noqa: BLE001
                 pass
@@ -1555,6 +1571,25 @@ class SdrLab(QtCore.QObject):
         b.setStyleSheet(f"QLabel {{ color: {c}; background: {bg}; border: 1px solid {c}; border-radius: 6px; "
                         f"padding: 2px 8px; font-weight: 600; }}")
         b.setProperty("prov", prov)
+
+    VALID_STYLE = {"ok": "#30d158", "ref": "#ffd60a", "partial": "#ff9f0a", "invalid": "#ff453a"}
+
+    def set_validity(self, key, state, why=()):
+        """8.2.1 : « ✔ complet », « ⚠ sans référence », « ⚠ incomplet » ou « ✕ non valable », raisons en bulle."""
+        vl = getattr(self, "valids", {}).get(key)
+        if vl is None:
+            return
+        if state not in LAB_VALIDITY:
+            vl.hide()
+            vl.setProperty("valid", None)
+            return
+        lab, tip = LAB_VALIDITY[state]
+        c = self.VALID_STYLE[state]
+        vl.setText(TR(lab))
+        vl.setToolTip(TR(tip) + ("\n\n" + "\n".join("• " + TR(x) for x in why) if why else ""))
+        vl.setStyleSheet(f"QLabel {{ color: {c}; border: 1px solid {c}; border-radius: 6px; padding: 2px 6px; }}")
+        vl.setProperty("valid", state)
+        vl.show()
 
     # ---- aide, focus et export de chaque graphe
     def _plot_title(self, p):
@@ -1596,6 +1631,43 @@ class SdrLab(QtCore.QObject):
                 p.scene().sigMouseClicked.connect(lambda ev, p=p: ev.double() and self.plot_focus(p))
             except Exception:  # noqa: BLE001
                 pass
+            self._more_btn(p)
+
+    def _more_btn(self, p):
+        """8.2.1 (audit : « que le focus, l'export et l'aide restent découvrables ») : un petit « ⋯ » dans le coin de
+        chaque graphe, le même menu que le clic droit (qu'on ne devine pas)."""
+        b = QtWidgets.QToolButton(p)
+        b.setText("⋯")
+        b.setAutoRaise(True)
+        b.setFixedSize(22, 18)
+        b.setCursor(Qt.CursorShape.PointingHandCursor)
+        b.setToolTip(TR("Ce graphe : l'agrandir, l'exporter, savoir ce qu'il montre, choisir les graphes du panneau… "
+                        "(aussi : clic droit, double-clic = agrandir)."))
+        b.setStyleSheet("QToolButton { color: #c7c7cc; background: rgba(20,20,24,170); border: 1px solid "
+                        "rgba(255,255,255,40); border-radius: 4px; padding: 0; } QToolButton:hover { color: white; "
+                        "background: #0a84ff; } QToolButton::menu-indicator { image: none; width: 0; }")
+        m = QtWidgets.QMenu(b)
+
+        def fill(m=m, p=p):
+            m.clear()
+            focused = any(v[0] is p for v in self._focus.values())
+            m.addAction(TR("🔍 Revoir tous les graphes") if focused else TR("🔍 Agrandir ce graphe (focus)")).triggered.connect(
+                lambda *_: self.plot_focus(p))
+            m.addAction(TR("❓ Que montre ce graphe ?")).triggered.connect(lambda *_: self.plot_help(p))
+            m.addAction(TR("💾 Exporter ce graphe (PNG)")).triggered.connect(lambda *_: self.plot_export(p))
+            m.addSeparator()
+            m.addAction(TR("⧉ Détacher ce graphe (fenêtre)")).triggered.connect(lambda *_: self.plot_detach(p))
+            m.addAction(TR("✕ Masquer ce graphe")).triggered.connect(lambda *_: self.plot_hide(p))
+            if self._panel_of(p) in self._grids:
+                m.addAction(TR("📊 Choisir les graphes et leur place…")).triggered.connect(
+                    lambda *_: self.open_graphs(self._panel_of(p)))
+        m.aboutToShow.connect(fill)
+        b.setMenu(m)
+        b.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
+        p._tsm_more = b
+        b.move(max(0, p.width() - b.width() - 4), 3)
+        b.show()
+        return b
 
     def _grid_stretch(self, panel):
         """Parts égales pour les lignes / colonnes qui ont un graphe visible, 0 pour les autres : un focus agrandit le
@@ -1651,8 +1723,8 @@ class SdrLab(QtCore.QObject):
     def _sess_dir(self):
         return Path(self.owner.log_dir) / "labo"
 
-    def session_save(self, kind, prov, params, metrics, note=""):
-        doc = lab_session_doc(kind, prov, params, metrics, time.time(), note)
+    def session_save(self, kind, prov, params, metrics, note="", valid=None):
+        doc = lab_session_doc(kind, prov, params, metrics, time.time(), note, valid)
         try:
             d = self._sess_dir()
             d.mkdir(parents=True, exist_ok=True)
@@ -1686,6 +1758,9 @@ class SdrLab(QtCore.QObject):
             extra = (f" · {m.get('ratio'):.2f}:1" if m.get("ratio") else "") + " · " + TR(STAIR_STATES.get(m.get("state"), ""))
         elif isinstance(m, dict):
             extra = " · " + TR("{} modèle(s)").format(len(m))
+        vd_ = doc.get("valid")
+        if vd_ in LAB_VALIDITY and vd_ != "ok":                 # 8.2.1 : validité dans la liste des sessions
+            extra += " · " + TR(LAB_VALIDITY[vd_][0])
         return f"{t:%d/%m %H:%M:%S} · {TR(LAB_SESSION_KINDS[doc['kind']])} · {TR(PROVENANCE[doc['prov']])}{extra}" + (
             f" · {doc['note'][:60]}" if doc.get("note") else "")
 
@@ -1783,6 +1858,10 @@ class SdrLab(QtCore.QObject):
                     TR(PROVENANCE[a["prov"]]), TR(PROVENANCE[b["prov"]]))] if a["prov"] != b["prov"] else []
                 if a.get("ver") != b.get("ver"):
                     notes.append(TR("⚠ Versions des modèles différentes ({} / {}).").format(a.get("ver"), b.get("ver")))
+                bad_ = [d_ for d_ in (a, b) if d_.get("valid") in ("partial", "invalid")]
+                if bad_:                                    # 8.2.1 : une session incomplète / non valable
+                    notes.append(TR("⚠ Au moins une des deux sessions est « {} » : l'écart peut venir de là.").format(
+                        TR(LAB_VALIDITY[bad_[0]["valid"]][0])))
                 self.ss_msg.setText(" ".join(notes) or TR("Un écart dit seulement ce qui a changé, pas lequel est « juste »."))
         return rows
 
@@ -2190,6 +2269,8 @@ class SdrLab(QtCore.QObject):
         self.res_chain = r
         prov = getattr(self, "_real_prov", "obs")
         self.set_prov("chain", prov)
+        vst_, vwhy_ = lab_validity("chain", prov, r)
+        self.set_validity("chain", vst_, vwhy_)
         self.ch_help.setText(TR("Signal réel : les réglages Son, Émetteur, C/N et Panne ne s'appliquent pas ici (ils servent "
                                 "à la simulation, ▶ Calculer). Vues RF prises au moment où le son est le plus fort."))
         self._chain_draw(r, sim=False, live=live)
@@ -2205,7 +2286,8 @@ class SdrLab(QtCore.QObject):
             self.live_frames = getattr(self, "live_frames", 0) + 1
             return r
         mm = {k: (None if v_ is None or not np.isfinite(v_) else round(float(v_), 3)) for k, v_ in m.items()}
-        self.session_save("chain", prov, dict(source=getattr(self, "_real_src", ""), mode=r["mode"], dev=r["dev"]), mm)
+        self.session_save("chain", prov, dict(source=getattr(self, "_real_src", ""), mode=r["mode"], dev=r["dev"]), mm,
+                          valid=vst_)
         return r
 
     # ---- compandeurs sur le vrai son reçu : figer quelques secondes et comparer en grand
@@ -2227,9 +2309,11 @@ class SdrLab(QtCore.QObject):
                 return
             r["meta"]["prov"] = prov
             self.res_real = r
+            vs_ = lab_validity("cmp_real", prov, r)
+            self.set_validity("live", *vs_)
             self.session_save("cmp_real", prov, dict(seconds=round(len(x) / 48000.0, 2), deemph=de),
                               {row["key"]: {k: (None if v_ is None else round(float(v_), 3)) for k, v_ in row["m"].items()}
-                               for row in r["rows"]})
+                               for row in r["rows"]}, valid=vs_[0])
             self.cmp_detail(r)
         if wait:
             done(comp_compare_real(keys, x, de), None)

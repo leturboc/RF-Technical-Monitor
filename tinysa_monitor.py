@@ -89,7 +89,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 from PySide6.QtCore import Qt, Signal
 
 APP_NAME = "RF Technical Monitor"
-APP_VER = "8.2.0"
+APP_VER = "8.2.1"
 POINTS_CHOICES = [101, 145, 290, 500, 1000, 3000, 5000, 10000, 30000]
 SEG_CHOICES = [None, 145, 290, 450]     # points max par commande scan (None = auto)
 WF_ROWS = 150                # profondeur du waterfall
@@ -365,7 +365,7 @@ from tsm_core import (  # noqa: F401
     unit_to_dbfs, unknown_bursts, user_apply, user_doc, user_filename, user_presets_merge, user_presets_norm,
     vfo_center, vfo_inside, vrx_auto, wall_grid, wall_visible, watch_diff, watch_rows, web_link, web_page_lang,
     web_spectrum, web_state, web_views_norm, what_is, what_is_text, wizard_status, wr_pick_ddc,
-    wr_snapshot_spectrum, wsm_to_wwb_text, wwb_scan_text, xfer_spectrum, xfer_spectrum_many, zoom_points, audio_fft_db, log_pick, lab_layout_norm,
+    wr_snapshot_spectrum, wsm_to_wwb_text, wwb_scan_text, xfer_spectrum, xfer_spectrum_many, LAB_VALIDITY, lab_validity, zoom_points, audio_fft_db, log_pick, lab_layout_norm,
 )
 
 

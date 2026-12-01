@@ -1,7 +1,7 @@
 # TinySA Monitor — contexte pour Claude Code
 
 Application Windows (`tinysa_monitor.py` + `tsm_core.py` + dossier `tsm_ui/`, ~53 000 lignes en tout) pour tinySA Ultra : spectre en direct +
-monitoring de 100+ fréquences, pensée pour la coordination HF en festival. Version courante : **8.2.0 « RF Technical Monitor »** (publiée le 30/11/2026 sur main à la demande de Clément, release v8.2.0 : refonte en modules, labo plus léger et graphes au choix, IEM / FM stéréo, barre Surveillance · SDR · Combiné · Labo, démarrage sûr). 8.1.0 publiée le 26/11/2026.
+monitoring de 100+ fréquences, pensée pour la coordination HF en festival. Version courante : **8.2.1 « RF Technical Monitor »** (publiée le 30/11/2026 sur main à la demande de Clément, release v8.2.0 : refonte en modules, labo plus léger et graphes au choix, IEM / FM stéréo, barre Surveillance · SDR · Combiné · Labo, démarrage sûr). 8.1.0 publiée le 26/11/2026.
 Stack : Python 3.12/3.13, PySide6, pyqtgraph, numpy, pyserial. Compilée en .exe avec PyInstaller (`build.bat` ou le
 workflow GitHub Actions `.github/workflows/build-exe.yml`).
 
@@ -186,6 +186,15 @@ sont bloqués par le proxy. Sous Windows, **ne pas** lancer Qt en `offscreen` : 
     fait moins de `LEGEND_MIN_H` × `LEGEND_MIN_W` (230 × 330 px, filtre `_LegendFit`) ; En direct : minuteur 100 ms,
     graphes légers 5 images / s, EQ / phase / tableau toutes les 0,6 s (`heavy`), FFT lissée (`_smooth`), historiques
     200 points ; tableau en ResizeToContents. Mesuré (même scénario) : ~93 % de processeur, interface 26 ms en moyenne.
+    **8.2.1 (audit externe du Full Lab, 01/12/2026 : pas de bug, pas de refonte ; 3 pistes retenues par Clément)** :
+    1. tests de transitions du générateur (test_sdr : 8 changements à la suite sans saut de phase, aucun état gardé après
+    un changement de son — mono et stéréo, blocs de 1 à 50 000, reprise, programme, même graine = mêmes échantillons,
+    mémoire bornée) : aucun bug trouvé ; 2. bouton **⋯** dans le coin de chaque graphe (`_more_btn`, `p._tsm_more`, placé
+    par `_LegendFit`, même menu que le clic droit ; légende décalée de 24 px) ; 3. validité à côté de la provenance :
+    PURE `LAB_VALIDITY` (ok « ✔ complet » / ref « ⚠ sans référence » / partial « ⚠ incomplet » / invalid « ✕ non
+    valable »), `lab_validity(kind, prov, res)` -> (état, raisons) ; `set_validity`, `self.valids` (label à côté du
+    badge), sessions : `lab_session_doc(..., valid)`, `session_save(..., valid=)`, affichée dans la liste, avertissement
+    dans la comparaison si l'une est incomplète / non valable. Non fait (facultatif) : quiz des modulations.
 - **FAIT (branche refonte-8.1, 8.1.0) : renommage + nouvelle DA.** Tous les textes (code, lang_en, manuels, README, CI,
   build.bat, kit Pi, kit SDR) : « RF Technical Monitor », exe `RF-Technical-Monitor.exe`, dossiers
   `%APPDATA%\RFTechnicalMonitor` / `Documents\RF Technical Monitor` (`DOCS_ROOT`). `migrate_legacy` (au chargement du
