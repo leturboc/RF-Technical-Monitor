@@ -431,7 +431,7 @@ class FenConstruction:
             self.__dict__.setdefault("_step_acts", {})[key] = tb.insertWidget(self._more_act, b)
             self.step_btns[key] = b
             self.step_menus[key] = m_
-        self.find_btn = QtWidgets.QPushButton("🔎")
+        self.find_btn = QtWidgets.QPushButton("🔎 Chercher")    # 8.2.1 (audit UX : la loupe seule ne se devine pas)
         self.find_btn.setToolTip("Chercher une fonction par un mot (secours, relais, RBW, rapport…)  Ctrl+K")
         self.find_btn.clicked.connect(lambda *_: self.open_feature_search())
         tb.insertWidget(self._more_act, self.find_btn)

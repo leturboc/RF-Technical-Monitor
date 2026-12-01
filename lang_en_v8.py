@@ -3292,3 +3292,4 @@ EXACT["aide à la lecture"] = "reading help"
 for _k in ("Calcul : {}", "Niveau du pic : {} dBm (plus faible que ses « parents », comme une vraie intermod).",
            "Émetteurs en cause (les pics forts) : {} MHz", "⚡ Intermodulation PROBABLE à {} MHz ({})"):
     EXACT[_k] = TEMPLATES.pop(_k)
+EXACT["🔎 Chercher"] = "🔎 Search"

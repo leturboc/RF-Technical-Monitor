@@ -288,6 +288,12 @@ sont bloqués par le proxy. Sous Windows, **ne pas** lancer Qt en `offscreen` : 
       `guide_btn` dans la barre du spectre. Manuel : chapitre « Lire le spectre » (docs/manuel.html et manual_en.html,
       chapitre de référence édité directement). **Seuils et tolérances = choix de Claude, testés sur spectre fabriqué et en
       démo seulement.**
+    Puis audit UX externe (sur l'archive ui-validation, sans pyqtgraph : test_ecrans non lancé de son côté) : bouton
+    « 🔎 Chercher » (avant : la loupe seule) ; **mesure DPI** (script de session : écran simulé + `QT_SCALE_FACTOR`, 1366 ×
+    768 à 100 / 125 %, 1920 × 1080 à 125 / 150 / 200 %, 2560 × 1440 à 200 %, les 4 espaces + 6 fenêtres) : la fenêtre
+    principale tient partout (mini 906 × 581 en SDR) ; à 200 % sur 1920 × 1080 (960 × 540 logiques) « ⚙ Réglages » et
+    « Prêt pour le show ? » dépassaient -> `fit_dialog` + rubriques des Réglages dans un `QScrollArea`. **Pas vu sur un
+    vrai Windows mis à l'échelle** (offscreen Linux), ni navigation clavier complète, ni lecteur d'écran.
 - **FAIT (branche refonte-8.1, 8.1.0) : renommage + nouvelle DA.** Tous les textes (code, lang_en, manuels, README, CI,
   build.bat, kit Pi, kit SDR) : « RF Technical Monitor », exe `RF-Technical-Monitor.exe`, dossiers
   `%APPDATA%\RFTechnicalMonitor` / `Documents\RF Technical Monitor` (`DOCS_ROOT`). `migrate_legacy` (au chargement du

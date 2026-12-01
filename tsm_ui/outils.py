@@ -2459,7 +2459,7 @@ class SettingsDialog(QtWidgets.QDialog):
         super().__init__(owner)
         self.owner = o = owner
         self.setWindowTitle("Réglages")
-        self.resize(860, 600)
+        fit_dialog(self, 860, 600)                       # 8.2.1 (mesure DPI 200 % : 600 px sur un écran de 540)
         lay = QtWidgets.QVBoxLayout(self)
         body = QtWidgets.QHBoxLayout()
         lay.addLayout(body, 1)
@@ -2470,7 +2470,11 @@ class SettingsDialog(QtWidgets.QDialog):
         tabs = QtWidgets.QTabWidget()
         tabs.tabBar().hide()
         body.addWidget(self.nav)
-        body.addWidget(tabs, 1)
+        sa_ = QtWidgets.QScrollArea()                   # 8.2.1 : une rubrique trop haute pour l'écran DÉFILE (Windows à
+        sa_.setWidgetResizable(True)                    # 150 / 200 % : la rubrique « Seuils » faisait 539 px de haut mini)
+        sa_.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        sa_.setWidget(tabs)
+        body.addWidget(sa_, 1)
         self.tabs = tabs
         # pages empruntées à la fenêtre principale (seuils, bandes, mesure, 2ᵉ tinySA, pays), rendues à la fermeture
         self.keys, self._borrowed = [], []

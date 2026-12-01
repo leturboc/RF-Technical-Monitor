@@ -1529,7 +1529,7 @@ class ReadyDialog(QtWidgets.QDialog):
         self.owner = owner
         self.setWindowTitle("Prêt pour le show ?")
         self.setModal(False)
-        self.resize(640, 560)
+        fit_dialog(self, 640, 560)                       # 8.2.1 : bornée à l'écran (Windows à 200 %)
         lay = QtWidgets.QVBoxLayout(self)
         self.head = QtWidgets.QLabel("")
         self.head.setStyleSheet("font-size:18px; font-weight:bold; padding:6px")
