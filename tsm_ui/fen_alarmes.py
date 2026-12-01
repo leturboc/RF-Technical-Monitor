@@ -269,7 +269,20 @@ class FenAlarmes:
         m = self.panel_menu
         m.clear()
         scrs = QtGui.QGuiApplication.screens()
-        for d in self.panel_docks():
+        fams = {}                                     # 8.2.1 (test d'ergonomie : 16 panneaux × 4 choix à plat) : rangés
+        for d in self.panel_docks():                  # par famille, tinySA d'abord ; SDR et Labo dans leur sous-menu
+            n_ = d.objectName()
+            fams.setdefault("sdr" if n_.startswith("dock_sdr") else "lab" if n_.startswith("dock_lab") else "", []).append(d)
+        for fam, ds in (("", fams.get("", [])), ("sdr", fams.get("sdr", [])), ("lab", fams.get("lab", []))):
+            if not ds:
+                continue
+            pm = m if not fam else m.addMenu(TR("📡 Panneaux SDR") if fam == "sdr" else TR("🧪 Panneaux du labo"))
+            self._fill_panel_family(pm, ds, scrs)
+        m.addSeparator()
+        m.addAction("📌 Tout raccrocher").triggered.connect(lambda *_: self.panel_attach_all())
+
+    def _fill_panel_family(self, m, ds, scrs):
+        for d in ds:
             sub = m.addMenu(("🗗 " if d.objectName() in self.panel_wins else "") + d.windowTitle())
             a = sub.addAction("Dans la fenêtre principale")
             a.setCheckable(True)
@@ -283,8 +296,6 @@ class FenAlarmes:
                     lambda *_, d=d, sc=sc: self.panel_window(d, True, sc, "max"))
                 sub.addAction(f"{nm} : plein écran").triggered.connect(
                     lambda *_, d=d, sc=sc: self.panel_window(d, True, sc, "full"))
-        m.addSeparator()
-        m.addAction("📌 Tout raccrocher").triggered.connect(lambda *_: self.panel_attach_all())
 
     def panel_attach_all(self):
         for d in self.panel_docks():

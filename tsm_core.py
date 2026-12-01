@@ -7672,6 +7672,8 @@ def sdr_cfg_extra(sd):
         out["lab_hidden"] = [str(x)[:80] for x in sd["lab_hidden"] if isinstance(x, str)][:60]
     if isinstance(sd.get("lab_layout"), dict):          # 8.1 : graphes de chaque panneau du labo : ordre, colonnes
         out["lab_layout"] = lab_layout_norm(sd["lab_layout"])
+    if isinstance(sd.get("lab_filters"), dict):         # 8.2.1 : lissage / moyenne choisis par graphe
+        out["lab_filters"] = trace_filter_norm(sd["lab_filters"])
     if "sdr_session" in sd:
         out["sdr_session"] = bool(sd.get("sdr_session"))
     if "demo" in sd:                                   # étape 21 : SDR démo (sans matériel)
@@ -14899,6 +14901,51 @@ def lab_layout_norm(d):
             order = [str(x)[:80] for x in (v.get("order") or []) if isinstance(x, str)][:40]
             out[k[:20]] = dict(order=order, cols=cols)
     return out
+
+
+# 8.2.1 (Clément : « choisir le lissage des courbes, moyenner, sur chaque graphe ? trop gourmand ? ») : deux réglages par
+# graphe, quelques opérations numpy par courbe (rien à côté du calcul des FFT) :
+# - LISSAGE = moyenne glissante le long de l'axe (enlève le « poil » d'une courbe, aplatit un peu les pics étroits) ;
+# - MOYENNE = moyenne d'une image à l'autre (la courbe bouge en douceur ; un signal bref compte moins). Seulement quand
+#   l'axe ne bouge pas (spectre, EQ, phase) : une courbe qui défile dans le temps la remet à zéro à chaque image.
+TRACE_SMOOTH = (("0", 0, "Aucun"), ("3", 3, "Léger (3 points)"), ("7", 7, "Moyen (7 points)"), ("15", 15, "Fort (15 points)"))
+TRACE_AVG = (("0", 0.0, "Aucune (direct)"), ("4", 0.6, "Sur ~4 images"), ("10", 0.82, "Sur ~10 images"),
+             ("30", 0.94, "Sur ~30 images"))
+
+
+def trace_filter_norm(d):
+    """{titre du graphe: [lissage, moyenne]} propre (config) ; clés de TRACE_SMOOTH / TRACE_AVG."""
+    sm, av = {k for k, _v, _t in TRACE_SMOOTH}, {k for k, _v, _t in TRACE_AVG}
+    out = {}
+    for k, v in (d or {}).items() if isinstance(d, dict) else ():
+        if isinstance(k, str) and isinstance(v, (list, tuple)) and len(v) == 2 and len(out) < 80:
+            a, b = str(v[0]), str(v[1])
+            if (a in sm and b in av) and (a, b) != ("0", "0"):
+                out[k[:80]] = [a, b]
+    return out
+
+
+def trace_filter(x, y, state, smooth="0", avg="0"):
+    """Une courbe filtrée -> (y, état à garder). state = (x, y moyenné) de l'image précédente ou None. Les trous (NaN) restent
+    des trous ; une moyenne ne mélange pas deux courbes dont l'axe a changé."""
+    y = np.asarray(y, dtype=float)
+    n = dict((k, v) for k, v, _t in TRACE_SMOOTH).get(str(smooth), 0)
+    a = dict((k, v) for k, v, _t in TRACE_AVG).get(str(avg), 0.0)
+    if n > 1 and len(y) > n:
+        ok = np.isfinite(y)
+        k = np.ones(n) / n
+        num = np.convolve(np.where(ok, y, 0.0), k, mode="same")
+        den = np.convolve(ok.astype(float), k, mode="same")
+        with np.errstate(invalid="ignore", divide="ignore"):
+            y = np.where(ok & (den > 0), num / np.maximum(den, 1e-12), np.nan)
+    if a > 0:
+        x = np.asarray(x, dtype=float)
+        if state is not None and len(state[0]) == len(x) and np.array_equal(state[0], x):
+            prev = state[1]
+            both = np.isfinite(prev) & np.isfinite(y)
+            y = np.where(both, a * prev + (1 - a) * y, y)
+        return y, (x.copy(), y.copy())
+    return y, None
 
 
 def log_pick(f, lo=20.0, hi=20000.0, n=320):

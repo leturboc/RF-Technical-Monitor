@@ -172,8 +172,6 @@ class SdrPostsMixin:
         eng = self.sdr_engs[pid] = SdrEngine(self, pid)
         docks = self.post_docks[pid] = {}
         B = Qt.DockWidgetArea.BottomDockWidgetArea
-        acts = self.win_menu.actions()
-        sep = next((x for x in acts if x.isSeparator()), None)
         for key, title, name, cls in SDR_DOCKS:
             nm = name if pid == 1 else name.replace("dock_sdr_", f"dock_sdr{pid}_")
             pw = globals()[cls](self, eng)
@@ -184,11 +182,23 @@ class SdrPostsMixin:
             d.hide()
             docks[key] = d
             self.docks.append(d)
-            if sep is not None:
-                self.win_menu.insertAction(sep, d.toggleViewAction())
-            else:
-                self.win_menu.addAction(d.toggleViewAction())
+            self.win_family_menu("sdr").addAction(d.toggleViewAction())   # 8.2.1 : dans leur sous-menu
         return eng
+
+    def win_family_menu(self, fam):
+        """8.2.1 : sous-menu de 🪟 Fenêtres pour les panneaux SDR (« sdr ») ou du labo (« lab »), créé une fois, placé
+        avant la 1re séparation (après les panneaux tinySA)."""
+        menus = self.__dict__.setdefault("_winfam", {})
+        m = menus.get(fam)
+        if m is None:
+            m = menus[fam] = QtWidgets.QMenu(TR("📡 Panneaux SDR") if fam == "sdr" else TR("🧪 Panneaux du labo"),
+                                             self.win_menu)
+            sep = next((x for x in self.win_menu.actions() if x.isSeparator()), None)
+            if sep is not None:
+                self.win_menu.insertMenu(sep, m)
+            else:
+                self.win_menu.addMenu(m)
+        return m
 
     def _post_title(self, pid, title):
         if pid == 1:
@@ -447,7 +457,7 @@ class SdrModeMixin:
     def _update_mode_btn(self):
         b = getattr(self, "mode_btn", None)
         if b is not None:
-            b.setText(TR("Options") + " ▾")
+            b.setText(TR("📡 SDR") + " ▾")
             b.setToolTip(TR("Mode actuel : {}").format(TR(dict(RF_MODES).get(self.rf_mode, "📟 tinySA"))) + "\n\n"
                          + getattr(self, "_mode_tip", ""))
         self._update_space()
@@ -539,59 +549,76 @@ class SdrModeMixin:
             except RuntimeError:
                 pass
 
-    def _build_mode_menu(self):
-        m = self.mode_btn.menu()
+    # 8.2.1 (test d'ergonomie, Clément : « ranger les outils en plus, c'est le fouillis ») : UNE liste du menu SDR, rangée
+    # par usage, pour le bouton « 📡 SDR ▾ » de la barre du haut et pour 🔌 Matériel › SDR (avant : deux listes différentes,
+    # 19 entrées à plat). Les modes sont sur la barre d'espaces (Surveillance / SDR / Combiné / Labo).
+    SDR_MENU = (
+        ("§Essayer sans matériel", None),
+        ("🧪 Tout simuler (tinySA + SDR démo, avec du son)", "?simulate"),
+        ("🧪 SDR démo seul (sans matériel, avec du son)", "?sdr_demo"),
+        ("§Mon SDR", None),
+        ("🔌 Premier branchement SDR (assistant)…", "open_sdr_setup"),
+        ("📡 Mes SDR (plusieurs, scènes, carte)…", "open_sdr_posts"),
+        ("📡 Réglages SDR (mon SDR, sensibilité)…", "open_sdr"),
+        ("📏 Caler les niveaux du SDR sur le tinySA…", "open_sdr_calib"),
+        ("📋 SDR pris en charge (tableau)…", "open_sdr_compat"),
+        ("§Écouter et surveiller", None),
+        ("🎧 Écouter un micro…", "open_listen"),
+        ("📡 Moniteur multicanal (tous mes micros d'un coup)…", "open_multimon"),
+        ("⏱ Temps réel (un bout de bande, sans trou)…", "open_realtime"),
+        ("⏪ Remonter le temps (dernières minutes)…", "open_rewind"),
+        ("📶 Récepteurs en réseau (Shure, Sennheiser…)…", "open_receivers"),
+        ("📦 Rejouer un incident…", "open_incidents"),
+        ("§Tester et mesurer", None),
+        ("🧪 Labo SDR (RF Compander Lab)…", "open_sdr_lab"),
+        ("⛶ Affichage Labo", "+lab"),
+        ("🎵 Générateur audio (20 Hz – 20 kHz)…", "open_audio_gen"),
+        ("📡 Émettre avec un HackRF (en câble)…", "open_sdr_tx"),
+        ("§Disposition", None),
+        ("Pré-affichages SDR", "+layouts"),
+        ("↺ Disposition de base du mode", "?base"),
+        ("🖥 Plusieurs écrans (tinySA sur l'un, SDR sur l'autre…)", "open_screens"),
+        ("📖 Manuel SDR", "open_sdr_manual"),
+    )
+
+    def fill_sdr_menu(self, m):
+        """Remplit un menu avec SDR_MENU (cases à jour à chaque ouverture)."""
         m.clear()
-        m.addSection(TR("Essayer sans matériel"))
-        a_ = m.addAction(TR("🧪 Tout simuler (tinySA + SDR démo, avec du son)"))
-        a_.setCheckable(True)
-        a_.setChecked(self.simulating())
-        a_.setToolTip(TR("Un clic : tinySA démo + SDR démo, mode combiné, surveillance lancée. Tout est marqué SIMULÉ."))
-        a_.triggered.connect(lambda *_, a_=a_: self.simulate(a_.isChecked()))
-        m.addSection(TR("Mode"))
         m.setToolTipsVisible(True)
-        for k, t in RF_MODES:
-            a_ = m.addAction(TR(t))
-            a_.setToolTip(TR(DEVICE_HELP[k]))                   # 8.0 : c'est quoi un tinySA / un SDR
-            a_.setCheckable(True)
-            a_.setChecked(k == self.rf_mode)
-            a_.triggered.connect(lambda *_, k=k: self.set_rf_mode(k))
-        m.addSection(TR("Pré-affichages SDR (ensuite, bouge tout comme tu veux)"))
-        for k, t in SDR_LAYOUTS:
-            a_ = m.addAction(TR(t))
-            a_.triggered.connect(lambda *_, k=k: self.set_rf_mode("both" if self.rf_mode == "both" else "sdr", k))
-        m.addSeparator()
-        m.addAction(TR("📡 Mes SDR (plusieurs, scènes, carte)…")).triggered.connect(lambda *_: self.open_sdr_posts())
-        a_ = m.addAction(TR("🧪 SDR démo (sans matériel, avec du son)"))          # étape 21
-        a_.setCheckable(True)
-        a_.setChecked(bool(self.sdr_cfg.get("demo")))
-        a_.triggered.connect(lambda *_, a=a_: self.set_sdr_demo(a.isChecked()))
-        m.addAction(TR("📡 Émettre avec un HackRF (en câble)…")).triggered.connect(lambda *_: self.open_sdr_tx())
-        m.addAction(TR("🎵 Générateur audio (20 Hz – 20 kHz)…")).triggered.connect(lambda *_: self.open_audio_gen())
-        m.addAction(TR("🧪 Labo SDR (RF Compander Lab)…")).triggered.connect(lambda *_: self.open_sdr_lab())
-        lm = m.addMenu(TR("⛶ Affichage Labo"))
-        lm.setToolTip(TR("La fenêtre ne montre plus que le labo : rangé, en grille ou sur 2 écrans."))
-        for k_, t_ in LAB_VIEWS:
-            lm.addAction(TR(t_)).triggered.connect(lambda *_, k_=k_: self.lab_view(True, k_))
-        if self.lab_view_on:
-            lm.addAction(TR("↩ Quitter l'affichage Labo")).triggered.connect(lambda *_: self.lab_view(False))
-        m.addSeparator()
-        m.addAction(TR("🔌 Premier branchement SDR (assistant)…")).triggered.connect(lambda *_: self.open_sdr_setup())
-        m.addAction(TR("📏 Caler les niveaux du SDR sur le tinySA…")).triggered.connect(lambda *_: self.open_sdr_calib())
-        m.addAction(TR("⏪ Remonter le temps (dernières minutes)…")).triggered.connect(lambda *_: self.open_rewind())
-        m.addAction(TR("📖 Manuel SDR")).triggered.connect(lambda *_: self.open_sdr_manual())
-        m.addAction(TR("↺ Disposition de base du mode")).triggered.connect(lambda *_: self.set_rf_mode(self.rf_mode))
-        m.addAction(TR("📡 Réglages SDR…")).triggered.connect(lambda *_: self.open_sdr())
-        acts = m.actions()                                   # 8.0.2 : plusieurs écrans, avant la 1re séparation
-        a_ = QtGui.QAction(TR("🖥 Plusieurs écrans (tinySA sur l'un, SDR sur l'autre…)"), m)
-        a_.setToolTip(TR("Choisis quel panneau va sur quel écran : tinySA complet sur l'un, SDR complet sur l'autre, ou "
-                         "ton mélange."))
-        a_.triggered.connect(lambda *_: self.open_screens())
-        sec = next((x for x in acts if x.isSeparator()), None)
-        if sec is not None:
-            m.insertAction(sec, a_)
-        else:
-            m.addAction(a_)
+        for txt, key in self.SDR_MENU:
+            if key is None:
+                m.addSection(TR(txt[1:]))
+            elif key == "+lab":
+                lm = m.addMenu(TR(txt))
+                lm.setToolTip(TR("La fenêtre ne montre plus que le labo : rangé, en grille ou sur 2 écrans."))
+                for k_, t_ in LAB_VIEWS:
+                    lm.addAction(TR(t_)).triggered.connect(lambda *_, k_=k_: self.lab_view(True, k_))
+                if self.lab_view_on:
+                    lm.addAction(TR("↩ Quitter l'affichage Labo")).triggered.connect(lambda *_: self.lab_view(False))
+            elif key == "+layouts":
+                lm = m.addMenu(TR(txt))
+                lm.setToolTip(TR("Une disposition de départ des panneaux SDR ; ensuite, bouge tout comme tu veux."))
+                for k_, t_ in SDR_LAYOUTS:
+                    lm.addAction(TR(t_)).triggered.connect(
+                        lambda *_, k_=k_: self.set_rf_mode("both" if self.rf_mode == "both" else "sdr", k_))
+            elif key == "?simulate":
+                a_ = m.addAction(TR(txt))
+                a_.setCheckable(True)
+                a_.setChecked(self.simulating())
+                a_.setToolTip(TR("Un clic : tinySA démo + SDR démo, mode combiné, surveillance lancée. Tout est marqué SIMULÉ."))
+                a_.triggered.connect(lambda *_, a_=a_: self.simulate(a_.isChecked()))
+            elif key == "?sdr_demo":
+                a_ = m.addAction(TR(txt))
+                a_.setCheckable(True)
+                a_.setChecked(bool(self.sdr_cfg.get("demo")))
+                a_.triggered.connect(lambda *_, a=a_: self.set_sdr_demo(a.isChecked()))
+            elif key == "?base":
+                m.addAction(TR(txt)).triggered.connect(lambda *_: self.set_rf_mode(self.rf_mode))
+            else:
+                m.addAction(TR(txt)).triggered.connect(lambda *_, n=key: getattr(self, n)())
+
+    def _build_mode_menu(self):
+        self.fill_sdr_menu(self.mode_btn.menu())
 
     def mode_setup(self):
         """Bouton de mode dans la barre du haut (créé une fois), réglages du poste relus de la config."""

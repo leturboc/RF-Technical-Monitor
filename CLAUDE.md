@@ -235,6 +235,23 @@ sont bloqués par le proxy. Sous Windows, **ne pas** lancer Qt en `offscreen` : 
     de la page, éviter « >texte< » hors HTML (`test_i18n` le prend pour du texte : écrire `a<b` plutôt que `b>a`).
     Testé : test_sdr (PURE), Chromium (3 vues en démo, anglais), gui_reel (routes, PIN refusé, scan coord lancé / annulé).
     **Pas essayé sur un vrai téléphone.**
+    Puis test d'ergonomie « comme un utilisateur » (Clément : « ranger les outils, c'est le fouillis », « en direct du labo
+    plus explicite, le générateur facile d'accès », « les canaux TNT à côté de l'engrenage », « choisir le lissage / la
+    moyenne de chaque graphe ? ») : bouton « Options ▾ » -> **« 📡 SDR ▾ »** = `MainWindow.SDR_MENU` (UNE liste rangée en
+    rubriques « §… » : essayer sans matériel, mon SDR, écouter et surveiller, tester et mesurer, disposition ; clés
+    spéciales « ?simulate », « ?sdr_demo », « ?base », « +lab », « +layouts ») remplie par `fill_sdr_menu(m)`, aussi pour
+    🔌 Matériel › SDR (`EXTRA_MENUS` accepte maintenant (titre, nom de méthode qui remplit le menu)) ; plus de modes dans
+    ce menu (barre d'espaces). Bouton **`tnt_btn` « 📺 TNT »** dans `cmd_bar` à côté de ⚙. 🪟 Fenêtres : panneaux SDR / labo
+    dans des sous-menus (`win_family_menu("sdr"|"lab")`, aussi « Vraies fenêtres » : `_fill_panel_family`). Labo : bandeau
+    `lv_head` / `lv_live` du panneau En direct (`_live_head` : ● EN DIRECT vert si du son est arrivé il y a < 1,5 s
+    (`_lv_got`), ⏳ en attente orange, ⏸ pas de direct gris + `lv_go` « Simuler »), bouton 🎵 Générateur audio dans le
+    bandeau et dans la rangée du haut du labo ; l'accueil (`home_bar`) est caché pendant l'affichage Labo. **Lissage /
+    moyenne** : PURE `TRACE_SMOOTH` (0/3/7/15 points), `TRACE_AVG` (0 / ~4 / ~10 / ~30 images, α 0,6 / 0,82 / 0,94),
+    `trace_filter(x, y, état, lissage, moyenne)` (NaN gardés ; moyenne remise à zéro si l'axe change : sans effet sur les
+    courbes qui défilent), `trace_filter_norm` ; `sdr_cfg["lab_filters"]` {titre du graphe | « spec:tiny » | « spec:sdr »:
+    [lissage, moyenne]} (gardé par `sdr_cfg_extra`). Labo : appliqué dans `_curve` (`p._tsm_filt`, `p._tsm_title`), menu ⋯
+    de chaque graphe, `plot_filter`, `apply_filters` ; spectres : `filter_button` / `filter_apply` (bouton « 〰 Lissage »
+    dans ⋯ du spectre tinySA et dans la barre du spectre SDR). AFFICHAGE seulement (détection, alarmes, exports = brut).
 - **FAIT (branche refonte-8.1, 8.1.0) : renommage + nouvelle DA.** Tous les textes (code, lang_en, manuels, README, CI,
   build.bat, kit Pi, kit SDR) : « RF Technical Monitor », exe `RF-Technical-Monitor.exe`, dossiers
   `%APPDATA%\RFTechnicalMonitor` / `Documents\RF Technical Monitor` (`DOCS_ROOT`). `migrate_legacy` (au chargement du

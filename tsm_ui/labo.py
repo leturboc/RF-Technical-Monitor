@@ -92,6 +92,7 @@ _LEGEND_FIT = None
 def _lab_plot(title, xl, yl):
     global _LEGEND_FIT
     p = pg.PlotWidget()
+    p._tsm_title = title                                 # 8.2.1 : clé du lissage / de la moyenne choisis pour ce graphe
     p.setTitle(TR(title), size="8pt")
     p.setLabel("bottom", TR(xl))
     p.setLabel("left", TR(yl))
@@ -126,6 +127,10 @@ def _curve(p, key, x, y, color, width=1.2, name=None, **kw):
     (setData) au lieu de tout effacer et redessiner à chaque image (légende comprise : c'était le plus cher)."""
     pi = p.getPlotItem()
     cache = pi.__dict__.setdefault("_tsm_cv", {})
+    filt = getattr(p, "_tsm_filt", None)                 # 8.2.1 : lissage / moyenne de ce graphe (menu « ⋯ »)
+    if filt and kw.get("symbol") is None and y is not None and len(y):
+        st_ = pi.__dict__.setdefault("_tsm_fst", {})
+        y, st_[key] = trace_filter(x, y, st_.get(key), filt[0], filt[1])
     it = cache.get(key)
     if it is None or it not in pi.items:
         it = pi.plot(x, y, pen=pg.mkPen(color, width=width) if kw.get("symbol") is None else None,
@@ -138,6 +143,67 @@ def _curve(p, key, x, y, color, width=1.2, name=None, **kw):
     else:
         it.setData(x, y)
     return it
+
+
+def filter_get(owner, key):
+    """8.2.1 : (lissage, moyenne) choisis pour un graphe (clé « spec:tiny », « spec:sdr », titre d'un graphe du labo)."""
+    v = trace_filter_norm((getattr(owner, "sdr_cfg", None) or {}).get("lab_filters")).get(key)
+    return tuple(v) if v else None
+
+
+def filter_apply(owner, key, x, y, holder):
+    """Courbe filtrée pour l'AFFICHAGE seulement (la détection, les alarmes et les exports gardent la mesure brute).
+    holder = objet qui garde l'état de la moyenne (attribut _tsm_fst)."""
+    f = filter_get(owner, key)
+    if not f or y is None or not len(y):
+        return y
+    y2, holder._tsm_fst = trace_filter(x, y, getattr(holder, "_tsm_fst", None), f[0], f[1])
+    return y2
+
+
+def filter_button(owner, key, holder=None):
+    """Bouton « 〰 Lissage » (menu : lissage le long de l'axe + moyenne d'une image à l'autre), choix retenu."""
+    b = QtWidgets.QToolButton()
+    b.setText(TR("〰 Lissage"))
+    b.setToolTip(TR("Lissage et moyenne de la courbe, pour l'AFFICHAGE seulement : la détection, les alarmes et les "
+                    "exports gardent la mesure brute.\nLissage = moyenne glissante le long de l'axe (enlève le « poil ») ; "
+                    "moyenne = d'une image à l'autre (la courbe bouge en douceur, un signal bref compte moins)."))
+    b.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
+    m = QtWidgets.QMenu(b)
+
+    def set_(sm=None, av=None):
+        cur = list(filter_get(owner, key) or ("0", "0"))
+        if sm is not None:
+            cur[0] = sm
+        if av is not None:
+            cur[1] = av
+        d = dict(owner.sdr_cfg.get("lab_filters") or {})
+        d[key] = cur
+        owner.sdr_cfg["lab_filters"] = trace_filter_norm(d)
+        if holder is not None:
+            holder._tsm_fst = None
+        b.setText(TR("〰 Lissage") + (" ●" if filter_get(owner, key) else ""))
+
+    def fill():
+        m.clear()
+        cur = filter_get(owner, key) or ("0", "0")
+        m.addSection(TR("〰 Lissage de la courbe"))
+        for k_, _v, t_ in TRACE_SMOOTH:
+            a_ = m.addAction(TR(t_))
+            a_.setCheckable(True)
+            a_.setChecked(cur[0] == k_)
+            a_.triggered.connect(lambda *_, k_=k_: set_(sm=k_))
+        m.addSection(TR("≈ Moyenne d'une image à l'autre"))
+        for k_, _v, t_ in TRACE_AVG:
+            a_ = m.addAction(TR(t_))
+            a_.setCheckable(True)
+            a_.setChecked(cur[1] == k_)
+            a_.triggered.connect(lambda *_, k_=k_: set_(av=k_))
+    m.aboutToShow.connect(fill)
+    b.setMenu(m)
+    if filter_get(owner, key):
+        b.setText(TR("〰 Lissage") + " ●")
+    return b
 
 
 def _curves_keep(p, keys):
@@ -385,6 +451,11 @@ class SdrLab(QtCore.QObject):
                                    "« Pannes » et « Signal de A » aient quelque chose à recevoir."))
         self.sim_btn.clicked.connect(lambda *_: owner.simulate(True))
         top.addWidget(self.sim_btn)
+        gen = QtWidgets.QPushButton(TR("🎵 Générateur audio"))      # 8.2.1 : à portée de main dans le labo
+        gen.setToolTip(TR("Le générateur audio : un son (sinus, balayage, voix, escalier de niveaux, WAV…) pour un micro du "
+                          "SDR démo, pour l'émission HackRF ou pour un vrai pack (sortie audio du PC -> entrée du pack)."))
+        gen.clicked.connect(lambda *_: owner.open_audio_gen())
+        top.addWidget(gen)
         top.addWidget(self.ses_btn)
         top.addWidget(self.view_btn)
         top.addWidget(man)
@@ -1033,7 +1104,35 @@ class SdrLab(QtCore.QObject):
     # ------------------------------------------------------------------ ③ en direct
     def _tab_live(self):
         w = QtWidgets.QWidget()
-        h = QtWidgets.QHBoxLayout(w)
+        outer = QtWidgets.QVBoxLayout(w)
+        outer.setContentsMargins(0, 0, 0, 0)
+        # 8.2.1 (Clément : « que le en direct du lab soit plus explicite ») : un bandeau qui dit tout de suite si le son
+        # arrive, d'où, et ce qu'on en fait ; les deux boutons utiles à côté
+        self.lv_head = QtWidgets.QFrame()
+        self.lv_head.setObjectName("lv_head")
+        hh = QtWidgets.QHBoxLayout(self.lv_head)
+        hh.setContentsMargins(10, 6, 10, 6)
+        self.lv_live = QtWidgets.QLabel("")
+        self.lv_live.setTextFormat(Qt.TextFormat.RichText)
+        self.lv_live.setWordWrap(True)
+        self.lv_live.setToolTip(TR("En direct = le son que le SDR démodule en ce moment sur le récepteur A (un vrai SDR, ou le "
+                                   "SDR démo), recopié dans chaque modèle coché à gauche, sans rien enregistrer."))
+        hh.addWidget(self.lv_live, 1)
+        self.lv_go = QtWidgets.QPushButton(TR("🧪 Simuler (sans matériel)"))
+        self.lv_go.setToolTip(TR("Pas de poste SDR en marche : allume le SDR démo (tes micros simulés, avec du son)."))
+        self.lv_go.clicked.connect(lambda *_: self.owner.simulate(True))
+        hh.addWidget(self.lv_go)
+        gen = QtWidgets.QPushButton(TR("🎵 Générateur audio"))
+        gen.setToolTip(TR("Choisir le son du micro écouté (SDR démo) ou envoyer un signal de test dans un vrai pack."))
+        gen.clicked.connect(lambda *_: self.owner.open_audio_gen())
+        hh.addWidget(gen)
+        outer.addWidget(self.lv_head)
+        self._lv_head_k = None
+        self._lv_got = 0.0
+        hw_ = QtWidgets.QWidget()
+        outer.addWidget(hw_, 1)
+        h = QtWidgets.QHBoxLayout(hw_)
+        h.setContentsMargins(0, 0, 0, 0)
         left = QtWidgets.QVBoxLayout()
         self.lv_src = QtWidgets.QLabel("")
         self.lv_src.setWordWrap(True)
@@ -1254,6 +1353,7 @@ class SdrLab(QtCore.QObject):
                 self._live_on(False)
             return
         e = self._eng()
+        self._live_head(e)
         if e is None or e.worker is None:
             self.lv_src.setText(TR("Démarre un poste SDR (▶ dans le Récepteur) et écoute un micro FM en A : le son reçu "
                                    "passe ici dans chaque modèle. Pas de SDR ? 🧪 SDR démo."))
@@ -1277,6 +1377,7 @@ class SdrLab(QtCore.QObject):
         if not new:
             return
         x = np.concatenate(new).astype(np.float32)
+        self._lv_got = time.time()
         self.lv_in.append(x)
         de = float(dem.get("deemph") or 50.0)
         for k in self.lv_keys:
@@ -1292,6 +1393,35 @@ class SdrLab(QtCore.QObject):
         if heavy:
             self._lv_heavy = now
         self._live_draw(now, heavy)
+
+    LV_HEAD = {"off": ("#8e8e93", "rgba(142,142,147,0.12)"), "wait": ("#ff9f0a", "rgba(255,159,10,0.12)"),
+               "on": ("#30d158", "rgba(48,209,88,0.12)")}
+
+    def _live_head(self, e):
+        """Bandeau du panneau « En direct » : ● EN DIRECT (son reçu il y a moins de 1,5 s), ⏳ en attente, ⏸ pas de SDR."""
+        if not hasattr(self, "lv_live"):
+            return
+        if e is None or e.worker is None:
+            k, t = "off", ("<b>" + _hesc(TR("⏸ PAS DE DIRECT")) + "</b> · " + _hesc(TR(
+                "aucun poste SDR en marche. Démarre-le (▶ dans le Récepteur) ou essaie sans matériel.")))
+        elif time.time() - self._lv_got > 1.5:
+            k, t = "wait", ("<b>" + _hesc(TR("⏳ EN ATTENTE DU SON")) + "</b> · " + _hesc(TR(
+                "le poste SDR tourne mais aucun son n'arrive encore (récepteur A sur un micro FM ? squelch fermé ?).")))
+        else:
+            mic = e.mic_at(e.a) if e.a is not None else None
+            n = len(self.lv_keys)
+            k, t = "on", ("<b>" + _hesc(TR("● EN DIRECT")) + "</b> · " + _hesc(TR(
+                "ce que reçoit le SDR sur {} ({} MHz), passé à l'instant dans {} modèle(s) coché(s) à gauche").format(
+                (mic.get("name") or "?") if mic else TR("A"), f"{e.a:.3f}", n)) + " · " + _hesc(
+                TR("🧪 simulé (SDR démo)") if e.kind() == "demo" else TR("📡 vrai SDR")))
+        key = (k, t)
+        if key == self._lv_head_k:
+            return
+        self._lv_head_k = key
+        fg, bg = self.LV_HEAD[k]
+        self.lv_head.setStyleSheet(f"QFrame#lv_head {{ border: 1px solid {fg}; border-radius: 8px; background: {bg}; }}")
+        self.lv_live.setText(f"<span style='color:{fg}; font-size: 15px'>{t}</span>")
+        self.lv_go.setVisible(k == "off")
 
     def _smooth(self, key, f, db, a=0.45):
         """FFT lissée d'une image à l'autre (moyenne glissante en dB) : la courbe bouge en douceur au lieu de sauter."""
@@ -1840,6 +1970,24 @@ class SdrLab(QtCore.QObject):
                 lambda *_: self.plot_focus(p))
             m.addAction(TR("❓ Que montre ce graphe ?")).triggered.connect(lambda *_: self.plot_help(p))
             m.addAction(TR("💾 Exporter ce graphe (PNG)")).triggered.connect(lambda *_: self.plot_export(p))
+            cur = getattr(p, "_tsm_filt", None) or ("0", "0")
+            sm_ = m.addMenu(TR("〰 Lissage de la courbe"))
+            sm_.setToolTipsVisible(True)
+            for k_, _v, t_ in TRACE_SMOOTH:
+                a_ = sm_.addAction(TR(t_))
+                a_.setCheckable(True)
+                a_.setChecked(cur[0] == k_)
+                a_.setToolTip(TR("Moyenne glissante le long de l'axe : enlève le « poil », aplatit un peu les pics étroits."))
+                a_.triggered.connect(lambda *_, k_=k_: self.plot_filter(p, k_, None))
+            av_ = m.addMenu(TR("≈ Moyenne d'une image à l'autre"))
+            av_.setToolTipsVisible(True)
+            for k_, _v, t_ in TRACE_AVG:
+                a_ = av_.addAction(TR(t_))
+                a_.setCheckable(True)
+                a_.setChecked(cur[1] == k_)
+                a_.setToolTip(TR("La courbe bouge en douceur ; un signal bref compte moins. Sans effet sur une courbe qui "
+                                 "défile dans le temps."))
+                a_.triggered.connect(lambda *_, k_=k_: self.plot_filter(p, None, k_))
             m.addSeparator()
             m.addAction(TR("⧉ Détacher ce graphe (fenêtre)")).triggered.connect(lambda *_: self.plot_detach(p))
             m.addAction(TR("✕ Masquer ce graphe")).triggered.connect(lambda *_: self.plot_hide(p))
@@ -1853,6 +2001,30 @@ class SdrLab(QtCore.QObject):
         b.move(max(0, p.width() - b.width() - 4), 3)
         b.show()
         return b
+
+    def plot_filter(self, p, smooth=None, avg=None):
+        """8.2.1 : lissage / moyenne d'un graphe, retenus dans la config (sdr_cfg « lab_filters », par titre de graphe)."""
+        cur = list(getattr(p, "_tsm_filt", None) or ("0", "0"))
+        if smooth is not None:
+            cur[0] = smooth
+        if avg is not None:
+            cur[1] = avg
+        p._tsm_filt = tuple(cur) if tuple(cur) != ("0", "0") else None
+        p.getPlotItem().__dict__.pop("_tsm_fst", None)
+        d = dict(self.owner.sdr_cfg.get("lab_filters") or {})
+        key = getattr(p, "_tsm_title", "")
+        if p._tsm_filt:
+            d[key] = list(p._tsm_filt)
+        else:
+            d.pop(key, None)
+        self.owner.sdr_cfg["lab_filters"] = trace_filter_norm(d)
+
+    def apply_filters(self):
+        """Relit les lissages / moyennes retenus (au démarrage du labo)."""
+        d = trace_filter_norm(self.owner.sdr_cfg.get("lab_filters"))
+        for p in [p for w in self.panels.values() for p in w.findChildren(pg.PlotWidget)]:
+            v = d.get(getattr(p, "_tsm_title", ""))
+            p._tsm_filt = tuple(v) if v else None
 
     def _grid_stretch(self, panel):
         """Parts égales pour les lignes / colonnes qui ont un graphe visible, 0 pour les autres : un focus agrandit le
@@ -2684,6 +2856,7 @@ class LabMixin:
         if not getattr(self, "_lab_hid_done", False):        # graphes masqués (config lue après la création du labo)
             self._lab_hid_done = True
             self._sdrlab.apply_hidden()
+            self._sdrlab.apply_filters()
         if not any(d.isVisible() or d.objectName() in self.panel_wins for d in docks.values()):
             first = None
             for k in LAB_KEYS:
@@ -2722,6 +2895,7 @@ class LabMixin:
         if on and not getattr(self, "_lab_hid_done", False):
             self._lab_hid_done = True
             self._sdrlab.apply_hidden()
+            self._sdrlab.apply_filters()
         docks = {k: d for k, d in self.lab_docks.items() if d.objectName() not in self.panel_wins}
         if on:
             how = how if how in dict(LAB_VIEWS) else "tabs"
@@ -2759,11 +2933,15 @@ class LabMixin:
             else:
                 lab_grid(self, docks)
             self.lab_view_on = True
+            if getattr(self, "home_bar", None) is not None:   # 8.2.1 : l'accueil (tinySA, micros, surveiller) ne sert
+                self.home_bar.setVisible(False)               # pas dans le labo : la place va aux graphes
             QtCore.QTimer.singleShot(0, self._fit_screen)
             self.set_status(TR("🧪 Affichage Labo : bouge les panneaux comme tu veux ; « ↩ Quitter l'affichage Labo » "
                                "(menu du mode ou panneau Chaîne) pour revenir."))
         else:
             self.lab_view_on = False
+            if getattr(self, "home_bar", None) is not None:
+                self.home_bar.setVisible(bool(getattr(self, "home_on", True)))
             for d in docks.values():
                 d.hide()
             self._sdrlab.stop()
@@ -2783,8 +2961,6 @@ class LabMixin:
         self._sdrlab = SdrLab(self)
         self.lab_docks = {}
         B = Qt.DockWidgetArea.BottomDockWidgetArea
-        acts = self.win_menu.actions()
-        sep = next((x for x in acts if x.isSeparator()), None)
         for key, title, name in LAB_DOCKS:
             sa = LabScroll(self._sdrlab.panels[key])        # 8.2.1 (captures de Clément : « tout à l'écran » et 2 écrans,
                                                             # panneaux coupés en bas, contenus l'un sur l'autre) : un
@@ -2794,10 +2970,7 @@ class LabMixin:
             d.hide()
             self.lab_docks[key] = d
             self.docks.append(d)
-            if sep is not None:
-                self.win_menu.insertAction(sep, d.toggleViewAction())
-            else:
-                self.win_menu.addAction(d.toggleViewAction())
+            self.win_family_menu("lab").addAction(d.toggleViewAction())   # 8.2.1 : dans leur sous-menu
 
     def all_lab_docks(self):
         return list((getattr(self, "lab_docks", None) or {}).values())

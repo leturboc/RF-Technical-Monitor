@@ -132,7 +132,7 @@ class FenSpectre:
         x, y = np.concatenate(xs), np.concatenate(ys)
         mx, my = np.concatenate(mxs), np.concatenate(mys)
         self._last_xy = (x, y)
-        self.curve.setData(x, y)
+        self.curve.setData(x, filter_apply(self, "spec:tiny", x, y, self.curve))   # 8.2.1 : lissage choisi (affichage)
         if self.hold_chk.isChecked():
             self.maxcurve.setData(mx, my)
         else:

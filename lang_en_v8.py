@@ -3158,3 +3158,51 @@ WEB += [
     (' · écart au son reçu ${', ' · gap to received sound ${'),
     ('<div class="empty">Aucun modèle coché dans le labo</div>', '<div class="empty">No model ticked in the lab</div>'),
 ]
+EXACT.update({
+    "📺 TNT": "📺 DTT", "TNT": "DTT",
+    "Canaux TNT du lieu : lesquels sont occupés ici (mesurés, ou grisés à la main),\nmarqués sur le spectre ; émetteurs TNT proches (base ANFR, facultatif).":
+        "DTT channels at the venue: which ones are busy here (measured, or greyed by hand),\nmarked on the spectrum; nearby DTT transmitters (ANFR database, optional).",
+    "📡 SDR": "📡 SDR",
+    "Essayer sans matériel": "Try without hardware", "Mon SDR": "My SDR", "Écouter et surveiller": "Listen and monitor",
+    "Tester et mesurer": "Test and measure", "Disposition": "Layout",
+    "🧪 SDR démo seul (sans matériel, avec du son)": "🧪 SDR demo only (no hardware, with sound)",
+    "Pré-affichages SDR": "SDR presets",
+    "Une disposition de départ des panneaux SDR ; ensuite, bouge tout comme tu veux.":
+        "A starting layout of the SDR panels; then move everything as you like.",
+})
+EXACT.update({"📡 Panneaux SDR": "📡 SDR panels", "🧪 Panneaux du labo": "🧪 Lab panels"})
+EXACT.update({
+    "Choisir le son du micro écouté (SDR démo) ou envoyer un signal de test dans un vrai pack.":
+        "Choose the sound of the mic being listened to (SDR demo) or send a test signal into a real pack.",
+    "En direct = le son que le SDR démodule en ce moment sur le récepteur A (un vrai SDR, ou le SDR démo), recopié dans chaque modèle coché à gauche, sans rien enregistrer.":
+        "Live = the sound the SDR is demodulating right now on receiver A (a real SDR, or the SDR demo), copied into each model ticked on the left, without recording anything.",
+    "Le générateur audio : un son (sinus, balayage, voix, escalier de niveaux, WAV…) pour un micro du SDR démo, pour l'émission HackRF ou pour un vrai pack (sortie audio du PC -> entrée du pack).":
+        "The audio generator: a sound (sine, sweep, voice, level staircase, WAV…) for an SDR demo mic, for HackRF transmission or for a real pack (PC audio output -> pack input).",
+    "Pas de poste SDR en marche : allume le SDR démo (tes micros simulés, avec du son).":
+        "No SDR station running: turns on the SDR demo (your mics simulated, with sound).",
+    "aucun poste SDR en marche. Démarre-le (▶ dans le Récepteur) ou essaie sans matériel.":
+        "no SDR station running. Start it (▶ in the Receiver) or try without hardware.",
+    "ce que reçoit le SDR sur {} ({} MHz), passé à l'instant dans {} modèle(s) coché(s) à gauche":
+        "what the SDR receives on {} ({} MHz), just passed through {} model(s) ticked on the left",
+    "le poste SDR tourne mais aucun son n'arrive encore (récepteur A sur un micro FM ? squelch fermé ?).":
+        "the SDR station is running but no sound is arriving yet (receiver A on an FM mic? squelch closed?).",
+    "§Disposition": "§Layout", "§Essayer sans matériel": "§Try without hardware", "§Mon SDR": "§My SDR",
+    "§Tester et mesurer": "§Test and measure", "§Écouter et surveiller": "§Listen and monitor",
+    "⏳ EN ATTENTE DU SON": "⏳ WAITING FOR SOUND", "⏸ PAS DE DIRECT": "⏸ NOT LIVE", "● EN DIRECT": "● LIVE",
+    "🧪 simulé (SDR démo)": "🧪 simulated (SDR demo)",
+})
+SAME_TEMPLATES += ["<span style='color:{}; font-size: 15px'>{}</span>",
+                   "QFrame#lv_head {{ border: 1px solid {}; border-radius: 8px; background: {}; }}"]
+EXACT.update({
+    "Aucune (direct)": "None (live)", "Fort (15 points)": "Strong (15 points)", "Léger (3 points)": "Light (3 points)",
+    "Moyen (7 points)": "Medium (7 points)", "Sur ~10 images": "Over ~10 frames", "Sur ~30 images": "Over ~30 frames",
+    "Sur ~4 images": "Over ~4 frames", "≈ Moyenne d'une image à l'autre": "≈ Frame-to-frame average",
+    "〰 Lissage": "〰 Smoothing", "〰 Lissage de la courbe": "〰 Curve smoothing",
+    "La courbe bouge en douceur ; un signal bref compte moins. Sans effet sur une courbe qui défile dans le temps.":
+        "The curve moves smoothly; a brief signal counts less. No effect on a curve that scrolls in time.",
+    "Lissage et moyenne de la courbe, pour l'AFFICHAGE seulement : la détection, les alarmes et les exports gardent la mesure brute.\nLissage = moyenne glissante le long de l'axe (enlève le « poil ») ; moyenne = d'une image à l'autre (la courbe bouge en douceur, un signal bref compte moins).":
+        "Curve smoothing and averaging, for DISPLAY only: detection, alarms and exports keep the raw measurement.\nSmoothing = moving average along the axis (removes the « fuzz »); average = from one frame to the next (the curve moves smoothly, a brief signal counts less).",
+    "Moyenne glissante le long de l'axe : enlève le « poil », aplatit un peu les pics étroits.":
+        "Moving average along the axis: removes the « fuzz », slightly flattens narrow peaks.",
+    "Aucun": "None",
+})

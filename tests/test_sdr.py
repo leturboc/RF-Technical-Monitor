@@ -1464,5 +1464,18 @@ ok("web_series : ≤ 500 points, le pic reste", len(X_) <= 500 and max(v for v i
 F_ = np.array([470.0, 470.025]); L_ = np.array([-104.53, -99.0])
 ok("export EazyRF = texte WWB", ns["scan_write"](F_, L_, "eazyrf") == ns["scan_write"](F_, L_, "wwb"))
 
+# 8.2.1 : lissage / moyenne des courbes (affichage)
+tf_ = ns["trace_filter"]
+x_ = np.arange(200.0); y_ = np.where(np.arange(200) % 2 == 0, -80.0, -90.0); y_[50] = np.nan
+ys_, st_ = tf_(x_, y_, None, "7", "0")
+ok("lissage : le « poil » disparaît, les trous restent", np.nanstd(ys_[10:40]) < 1.0 and np.isnan(ys_[50]) and st_ is None)
+y1_, st1_ = tf_(x_, np.full(200, -100.0), None, "0", "10")
+y2_, st2_ = tf_(x_, np.full(200, -50.0), st1_, "0", "10")
+ok("moyenne : un saut est amorti", -100 < y2_[0] < -85, str(y2_[0]))
+y3_, _ = tf_(x_ + 1, np.full(200, -50.0), st2_, "0", "10")
+ok("moyenne : axe changé = repart du direct", y3_[0] == -50.0)
+ok("réglages lus / bancals écartés", ns["trace_filter_norm"]({"A": ["7", "10"], "B": ["9", "0"], "C": ["0", "0"], 3: ["3", "0"]})
+   == {"A": ["7", "10"]})
+
 print("\nÉCHECS:", fails)
 sys.exit(1 if fails else 0)

@@ -314,6 +314,25 @@ win.screens_cfg = {"on": True, "plan": {"dock_sdr_rx": 1, "dock_sdr_spec": 1}, "
 win.screens_restore(); wait(300)
 check("sans témoin : les écrans sont rouverts et le témoin retiré à la fin", bool(win.screen_hosts) and not mk_.exists())
 win.screens_off(); wait(200)
+# 8.2.1 : menus rangés, TNT dans la barre, en direct du labo explicite, lissage
+win.mode_btn.menu().aboutToShow.emit()
+_ts = [a.text() for a in win.mode_btn.menu().actions() if a.isSeparator() and a.text()]
+check("menu 📡 SDR rangé en rubriques", len(_ts) >= 4 and "SDR" in win.mode_btn.text(), str(_ts))
+check("bouton TNT dans la barre du haut", win.tnt_btn.isVisible() and "TNT" in win.tnt_btn.text())
+check("Fenêtres : panneaux SDR et labo dans leur sous-menu", all(d.toggleViewAction() in win.win_family_menu("lab").actions()
+      for d in win.lab_docks.values()))
+win.lab_view(True, "tabs"); wait(300)
+win.lab_docks["live"].raise_(); wait(400)
+win._sdrlab._tick(); wait(100)
+check("labo : bandeau « en direct » (état affiché, accueil masqué)", bool(win._sdrlab.lv_live.text())
+      and not win.home_bar.isVisible(), win._sdrlab.lv_live.text()[:80])
+_p = win._sdrlab.p_lfft
+win._sdrlab.plot_filter(_p, "7", "10")
+check("lissage d'un graphe du labo retenu", win.sdr_cfg.get("lab_filters", {}).get(_p._tsm_title) == ["7", "10"])
+win._sdrlab.plot_filter(_p, "0", "0")
+check("lissage retiré = rien gardé", _p._tsm_title not in (win.sdr_cfg.get("lab_filters") or {}))
+win.lab_view(False); wait(200)
+check("hors du labo : l'accueil revient", win.home_bar.isVisible() == bool(getattr(win, "home_on", True)))
 check("aucune exception", not errs, errs[:1])
 win._closing = True
 try:

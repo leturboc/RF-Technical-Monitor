@@ -3,7 +3,7 @@
 quelques MHz d'un seul coup, sans trou, et peut <b>démoduler</b> : tu entends ce qui passe sur une fréquence. Le tinySA,
 lui, balaye toute une bande mais n'écoute rien. Les deux se complètent.</p>
 <h3>Trois modes</h3>
-<p>Dans la barre du haut, <b>quatre boutons côte à côte : Surveillance · SDR · Combiné · Labo</b>. Un clic change tout l'espace de travail : « Surveillance » remet la disposition de surveillance du tinySA et range le SDR et le labo en entier (leurs panneaux, leurs vraies fenêtres et les graphes détachés) ; « Labo » affiche le labo seul. Le bouton « Options ▾ » à côté garde les réglages du mode (simuler, pré-affichages, plusieurs écrans…).</p>
+<p>Dans la barre du haut, <b>quatre boutons côte à côte : Surveillance · SDR · Combiné · Labo</b>. Un clic change tout l'espace de travail : « Surveillance » remet la disposition de surveillance du tinySA et range le SDR et le labo en entier (leurs panneaux, leurs vraies fenêtres et les graphes détachés) ; « Labo » affiche le labo seul. Le bouton « 📡 SDR ▾ » à côté range tous les outils du SDR par usage : essayer sans matériel, mon SDR, écouter et surveiller, tester et mesurer (labo, générateur audio, émission), disposition. Le même menu est dans 🔌 Matériel › SDR. Les canaux TNT ont leur bouton « 📺 TNT » à côté de ⚙.</p>
 <table>
   <tr><th>Mode</th><th>À l'écran</th></tr>
   <tr><td><b>📟 tinySA</b></td><td>L'appli comme avant : spectre, waterfall, mur, liste.</td></tr>
@@ -207,6 +207,12 @@ masqué(s) » le remet). <b>📊 Graphes…</b> : choisir les graphes d'un panne
 « ↺ Disposition d'origine »). Un graphe caché n'est pas calculé. En direct, les graphes légers (niveaux, spectre du son,
 stéréo) bougent 5 fois par seconde, l'EQ et la phase toutes les 0,6 s (il leur faut du son accumulé). Le <b>spectre du
 son</b> va de 20 Hz à 20 kHz en dBFS ; dans un petit graphe, la légende se cache pour laisser la place à la courbe.</p>
+<p><b>Lissage et moyenne</b> (menu ⋯ de chaque graphe, et bouton « 〰 Lissage » des spectres tinySA et SDR) :
+<b>lissage</b> = moyenne glissante le long de l'axe (3, 7 ou 15 points : enlève le « poil », aplatit un peu les pics
+étroits) ; <b>moyenne</b> = d'une image à l'autre (~4, ~10 ou ~30 images : la courbe bouge en douceur, un signal bref
+compte moins ; sans effet sur une courbe qui défile dans le temps). C'est pour l'<b>affichage</b> seulement : la
+détection, les alarmes et les exports gardent la mesure brute. Le choix est retenu par graphe ; ça ne coûte presque
+rien en calcul.</p>
 <h3>Peut-on se fier à un résultat ?</h3>
 <p>Deux badges en haut de chaque panneau. <b>D'où il vient</b> : 🧪 simulé (signal fabriqué), 📡 observé (vrai SDR), 🧮
 calculé (formule). <b>S'il est valable</b> : ✔ complet, ⚠ sans référence (vrai signal : son d'origine inconnu, donc ni
@@ -231,7 +237,10 @@ Un écart entre deux sessions dit ce qui a changé, pas lequel est « juste ».<
     documentation, implémentation, fidélité, limites, version. <b>📄 Rapport comparatif</b> écrit tout ça en HTML :
     conditions, sources, modèles et versions, indicateurs, différences, limites de validité.</li>
   <li><b>③ En direct (SDR)</b> : pendant que le poste SDR écoute un micro FM en A, le son reçu <b>avant l'expanseur</b>
-    passe dans chaque modèle coché, en parallèle : niveau, EQ et phase de chacun en direct. <b>🎧 Écouter avec le modèle
+    passe dans chaque modèle coché, en parallèle : niveau, EQ et phase de chacun en direct. Le bandeau du haut dit
+    tout de suite où on en est : <b>● EN DIRECT</b> (vert : le son arrive, de quel micro, simulé ou vrai SDR),
+    <b>⏳ en attente du son</b> (orange : le poste tourne mais rien n'arrive), <b>⏸ pas de direct</b> (gris : aucun poste
+    SDR, avec un bouton pour simuler) ; <b>🎵 Générateur audio</b> est juste à côté (aussi dans la rangée du haut du labo). <b>🎧 Écouter avec le modèle
     choisi</b> bascule l'écoute de A sur ce compandeur (comparaison à l'oreille, A/B). L'EQ et la phase ne sont tracées que
     là où le son reçu permet de mesurer (une voix ne contient pas toutes les fréquences).</li>
   <li><b>④ Modulations</b> : le même son en FM large, FM étroite, porteuse pure, AM, bloc numérique et TNT : à quoi

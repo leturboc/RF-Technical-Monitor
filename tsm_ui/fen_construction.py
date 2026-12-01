@@ -418,6 +418,13 @@ class FenConstruction:
             if key == "hw":
                 for title, its in self.EXTRA_MENUS:       # sous-menus ajoutés par une autre version (V8 : SDR)
                     sm = m_.addMenu(title)
+                    if isinstance(its, str):              # 8.2.1 : nom d'une méthode qui remplit le menu
+                        try:
+                            getattr(self, its)(sm)
+                        except Exception:  # noqa: BLE001  (rempli de toute façon à l'ouverture)
+                            pass
+                        sm.aboutToShow.connect(lambda sm=sm, n=its: getattr(self, n)(sm))
+                        continue
                     for t_, n_ in its:
                         sm.addAction(t_).triggered.connect(lambda *_, n=n_: getattr(self, n)())
             b.setMenu(m_)
@@ -811,6 +818,10 @@ class FenConstruction:
         self.settings_btn.setToolTip("Réglages : seuils et alarmes, bandes à balayer, mesure, 2ᵉ tinySA, pays,\n"
                                      "langue, son et sortie audio, dossiers, connexions (Ctrl+,).")
         self.settings_btn.clicked.connect(lambda *_: self.open_settings())
+        self.tnt_btn = QtWidgets.QPushButton("📺 TNT")       # 8.2.1 (Clément : « les canaux TNT à côté de l'engrenage »)
+        self.tnt_btn.setToolTip("Canaux TNT du lieu : lesquels sont occupés ici (mesurés, ou grisés à la main),\n"
+                                "marqués sur le spectre ; émetteurs TNT proches (base ANFR, facultatif).")
+        self.tnt_btn.clicked.connect(lambda *_: self.open_tnt())
         more_btn = QtWidgets.QPushButton("☰ Plus")
         self.more_btn = more_btn
         more_btn.setToolTip("Pendant le show (appel des micros, mur, relecture), préparer le plan, après le show,\n"
@@ -876,7 +887,7 @@ class FenConstruction:
             ph.addWidget(wd)
         self._port_act = tb.addWidget(port_box)
         self._dup_acts = [self._port_act]          # en double avec l'accueil : cachés quand il est affiché (hors expert)
-        for wd in (self.start_btn, prof_btn, self.alarm_btn, more_btn, self.settings_btn):
+        for wd in (self.start_btn, prof_btn, self.alarm_btn, more_btn, self.tnt_btn, self.settings_btn):
             a_ = tb.addWidget(wd)
             if wd is more_btn:
                 self._more_act = a_                # les 4 familles (STEPS) se glissent juste avant ☰ Plus
@@ -1369,8 +1380,9 @@ class FenConstruction:
         rl.setContentsMargins(0, 0, 0, 0)
         self.ref_row.setLayout(rl)
         self.spec_more = QtWidgets.QWidget()
-        sml = self._flow(self.mk_btn, self.mkr_btn, self.persist_combo, cap_btn, self.sites_btn, self.legend_btn,
-                         self.ref_row)
+        self.filt_btn = filter_button(self, "spec:tiny", self.curve)     # 8.2.1 : lissage / moyenne (affichage)
+        sml = self._flow(self.mk_btn, self.mkr_btn, self.persist_combo, self.filt_btn, cap_btn, self.sites_btn,
+                         self.legend_btn, self.ref_row)
         sml.setContentsMargins(0, 0, 0, 0)
         self.spec_more.setLayout(sml)
         self.spec_more.setVisible(False)

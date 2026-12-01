@@ -365,7 +365,7 @@ from tsm_core import (  # noqa: F401
     unit_to_dbfs, unknown_bursts, user_apply, user_doc, user_filename, user_presets_merge, user_presets_norm,
     vfo_center, vfo_inside, vrx_auto, wall_grid, wall_visible, watch_diff, watch_rows, web_link, web_page_lang,
     web_spectrum, web_state, web_views_norm, what_is, what_is_text, wizard_status, wr_pick_ddc,
-    wr_snapshot_spectrum, wsm_to_wwb_text, wwb_scan_text, xfer_spectrum, xfer_spectrum_many, LAB_VALIDITY, lab_validity, CSCAN_RBWS, sdr_web_request, web_series, PANEL_HELP, panel_help_html, panel_help_tip, zoom_points, audio_fft_db, log_pick, lab_layout_norm,
+    wr_snapshot_spectrum, wsm_to_wwb_text, wwb_scan_text, xfer_spectrum, xfer_spectrum_many, LAB_VALIDITY, lab_validity, CSCAN_RBWS, sdr_web_request, web_series, PANEL_HELP, panel_help_html, panel_help_tip, zoom_points, audio_fft_db, log_pick, lab_layout_norm, TRACE_SMOOTH, TRACE_AVG, trace_filter_norm, trace_filter,
 )
 
 
@@ -593,26 +593,7 @@ class MainWindow(FenConstruction, FenConfig, FenAppareils, FenScenes, FenListe, 
 
 
 # Ce qui complète la classe une fois créée (sous-menus, actions, raccourcis des modes)
-MainWindow.EXTRA_MENUS.append(("📡 SDR (bêta : écoute et moniteur)", [   # V8 : sous-menu (sans toucher au menu V7), ordre d'usage
-    ("📡 Mode SDR (panneaux SDR à l'écran)", "rf_mode_sdr"),
-    ("📟+📡 Mode combiné (tinySA + SDR)", "rf_mode_both"),
-    ("📟 Mode tinySA seul", "rf_mode_tiny"),
-    ("📡 Mes SDR (plusieurs, scènes, carte)…", "open_sdr_posts"),
-    ("🔌 Premier branchement SDR (assistant)…", "open_sdr_setup"),
-    ("🧪 SDR démo (allumer / éteindre)", "toggle_sdr_demo"),
-    ("📏 Caler les niveaux du SDR sur le tinySA…", "open_sdr_calib"),
-    ("⏪ Remonter le temps (dernières minutes)…", "open_rewind"),
-    ("📖 Manuel SDR", "open_sdr_manual"),
-    ("📡 Émettre avec un HackRF (en câble)…", "open_sdr_tx"),
-    ("🎵 Générateur audio (20 Hz – 20 kHz)…", "open_audio_gen"),
-    ("🧪 Labo SDR (RF Compander Lab)…", "open_sdr_lab"),
-    ("📋 SDR pris en charge (tableau)…", "open_sdr_compat"),
-    ("📡 Moniteur multicanal (tous mes micros d'un coup)…", "open_multimon"),
-    ("🎧 Écouter un micro…", "open_listen"),
-    ("⏱ Temps réel (un bout de bande, sans trou)…", "open_realtime"),
-    ("📦 Rejouer un incident…", "open_incidents"),
-    ("📶 Récepteurs en réseau (Shure, Sennheiser…)…", "open_receivers"),
-    ("📡 Réglages SDR (mon SDR, sensibilité)…", "open_sdr")]))
+MainWindow.EXTRA_MENUS.append(("📡 SDR (bêta : écoute et moniteur)", "fill_sdr_menu"))   # 8.2.1 : même menu que « 📡 SDR ▾ »
 MainWindow.TIPS_MENU.update({
         "🧪 Labo SDR": "8.2 : le banc de mesure du SDR : chaîne complète d'un micro HF (son -> compresseur -> FM -> SDR ->\n"
                        "expanseur), comparaison des compandeurs (transfert, transitoires, EQ, phase, rapport), en direct sur\n"

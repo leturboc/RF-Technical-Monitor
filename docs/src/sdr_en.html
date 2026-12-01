@@ -3,7 +3,7 @@
 few MHz at once, without gaps, and can <b>demodulate</b>: you hear what is on a frequency. The tinySA sweeps a whole
 band but listens to nothing. The two complement each other.</p>
 <h3>Three modes</h3>
-<p>In the top bar, <b>four buttons side by side: Monitoring · SDR · Combined · Lab</b>. One click changes the whole workspace: “Monitoring” brings back the tinySA monitoring layout and puts the SDR and the lab away entirely (their panels, their real windows and pulled-out graphs); “Lab” shows the lab alone. The “Options ▾” button next to them keeps the mode settings (simulate, presets, several screens…).</p>
+<p>In the top bar, <b>four buttons side by side: Monitoring · SDR · Combined · Lab</b>. One click changes the whole workspace: “Monitoring” brings back the tinySA monitoring layout and puts the SDR and the lab away entirely (their panels, their real windows and pulled-out graphs); “Lab” shows the lab alone. The “📡 SDR ▾” button next to them sorts all the SDR tools by use: try without hardware, my SDR, listen and monitor, test and measure (lab, audio generator, transmission), layout. The same menu is in 🔌 Hardware › SDR. DTT channels have their own “📺 DTT” button next to ⚙.</p>
 <table>
   <tr><th>Mode</th><th>On screen</th></tr>
   <tr><td><b>📟 tinySA</b></td><td>The app as before: spectrum, waterfall, wall, list.</td></tr>
@@ -203,6 +203,11 @@ in the app.</p>
 hidden graph is not computed. Live, the light graphs (levels, audio spectrum, stereo) move 5 times a second, EQ and phase
 every 0.6 s (they need accumulated audio). The <b>audio spectrum</b> goes from 20 Hz to 20 kHz in dBFS; in a small graph
 the legend hides to leave room for the curve.</p>
+<p><b>Smoothing and averaging</b> (⋯ menu of each graph, and the “〰 Smoothing” button of the tinySA and SDR spectra):
+<b>smoothing</b> = moving average along the axis (3, 7 or 15 points: removes the “fuzz”, slightly flattens narrow
+peaks); <b>average</b> = from one frame to the next (~4, ~10 or ~30 frames: the curve moves smoothly, a brief signal
+counts less; no effect on a curve that scrolls in time). It is for <b>display</b> only: detection, alarms and exports
+keep the raw measurement. The choice is remembered per graph; it costs almost nothing to compute.</p>
 <h3>Can a result be trusted?</h3>
 <p>Two badges at the top of each panel. <b>Where it comes from</b>: 🧪 simulated (made-up signal), 📡 observed (real SDR),
 🧮 computed (formula). <b>Whether it is valid</b>: ✔ complete, ⚠ no reference (real signal: original audio unknown, so no
@@ -227,7 +232,10 @@ not which one is “right”.</p>
     version. <b>📄 Comparison report</b> writes all of it as HTML: conditions, sources, models and versions, indicators,
     differences, limits of validity.</li>
   <li><b>③ Live (SDR)</b>: while the SDR station listens to an FM mic on A, the received audio <b>before the expander</b>
-    goes through each ticked model in parallel: level, EQ and phase of each, live. <b>🎧 Listen with the chosen model</b>
+    goes through each ticked model in parallel: level, EQ and phase of each, live. The banner at the top says straight away
+    where things stand: <b>● LIVE</b> (green: audio is arriving, from which mic, simulated or real SDR), <b>⏳ waiting
+    for sound</b> (orange: the station runs but nothing arrives), <b>⏸ not live</b> (grey: no SDR station, with a button
+    to simulate); <b>🎵 Audio generator</b> is right next to it (also in the lab's top row). <b>🎧 Listen with the chosen model</b>
     switches A's listening to that compander (comparison by ear, A/B). EQ and phase are only drawn where the received
     audio allows a measurement (a voice doesn't contain every frequency).</li>
   <li><b>④ Modulations</b>: the same audio as wide FM, narrow FM, pure carrier, AM, digital block and DTT: what each

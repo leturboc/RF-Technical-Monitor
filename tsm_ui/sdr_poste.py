@@ -2089,8 +2089,9 @@ class SdrSpectrumPanel(SdrPanelBase):
                                 "« Notable » seulement s'il dépasse la variation normale du spectre (6 dB ou 3 écarts-types) :\n"
                                 "une différence n'est pas forcément une anomalie.")
         self.bar = QtWidgets.QWidget()
+        self.filt_btn = filter_button(owner, "spec:sdr", self)
         bl = self._wrap(self.prev_btn, self.next_btn, self.zin, self.zout, self.zall, self.mh_chk, self.pers_chk,
-                        self.ref_btn, self.ref_lbl, self.span_lbl, self.hint)
+                        self.filt_btn, self.ref_btn, self.ref_lbl, self.span_lbl, self.hint)
         bl.setContentsMargins(0, 0, 0, 0)
         self.bar.setLayout(bl)
         lay.addWidget(self.bar)
@@ -2298,7 +2299,7 @@ class SdrSpectrumPanel(SdrPanelBase):
         F, avg, mx = fr["F"], fr["avg"], fr["mx"]
         if len(F) != len(avg):
             F = np.linspace(F[0], F[-1], len(avg))
-        self.curve.setData(F, avg)
+        self.curve.setData(F, filter_apply(self.owner, "spec:sdr", F, avg, self))   # 8.2.1 : lissage (affichage)
         if self.pers_chk.isChecked() and self.lvl() != "simple":
             self._pers_draw(F, avg)
         if self._ref is not None and self.lvl() != "simple":
