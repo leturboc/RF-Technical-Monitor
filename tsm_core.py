@@ -6902,6 +6902,14 @@ class ChannelDemod:
         if not m_.any():
             return
         band, fb = sp[m_], fr[m_]
+        if self.mode == "wfm_st":                           # 8.2.1 : en stéréo, on regarde le 19 kHz lui-même (avec de la
+            m19 = np.abs(fb - 19000.0) < 300.0              # musique, une bande latérale G − D vers 38 kHz est souvent plus
+            if m19.any():                                   # forte que le pilote et « gagnait »)
+                k19 = int(np.argmax(np.where(m19, band, 0.0)))
+                snr19 = 10.0 * math.log10(band[k19] / (np.median(band) + 1e-20) + 1e-20)
+                if snr19 > 20.0:
+                    self.pilot = (float(fb[k19]), snr19)
+                    return
         k = int(np.argmax(band))
         snr = 10.0 * math.log10(band[k] / (np.median(band) + 1e-20) + 1e-20)
         self.pilot = (float(fb[k]), snr) if snr > 20.0 else None
@@ -6954,6 +6962,8 @@ class ChannelDemod:
                     self.dbuf, self.dskip = self.dbuf[k_:], self.dskip - k_
                 n_ = len(p)
                 da, self.dbuf = self.dbuf[:n_], self.dbuf[n_:]
+                if self.pil > 0.02 and len(pf) == len(da) + 2:   # 8.2.1 (Clément : « l'IEM souffle ») : le pilote
+                    da = da - pf[1:-1]                           # 19 kHz retiré du composite (il fuyait à −51 dBFS)
                 m0 = self.f2(da).astype(np.float32)
                 self.pre_raw = m0
                 mono = self._deemph(m0, 0)
@@ -10001,7 +10011,7 @@ def demo_sdr_plan(mics):
             continue
         if kind == "stereo":                          # 8.1 : IEM / FM stéréo, toujours là, sans pilote de squelch
             h = sum(ord(c) for c in str(m.get("name", ""))) % 12
-            out.append(dict(key="st" + key, kind="fm_st", f=f, lvl=-6.0 - h, dev=float(m.get("dev") or 48000.0),
+            out.append(dict(key="st" + key, kind="fm_st", f=f, lvl=-2.0 - h % 4, dev=float(m.get("dev") or 48000.0),
                             comp=m.get("comp") or "",
                             audio=audio_spec_norm(m["snd"]) if m.get("snd") else DEMO_SOUNDS[k % len(DEMO_SOUNDS)][0],
                             k=k))

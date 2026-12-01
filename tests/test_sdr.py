@@ -1421,5 +1421,23 @@ hh_ = ns["panel_help_html"]("lab:live")
 ok("fiche en HTML : titre, 4 rubriques, étapes numérotées", hh_.count("<b>") >= 4 and "<ol>" in hh_ and "&lt;" not in hh_[:5])
 ok("fiche : résumé pour la bulle", ns["panel_help_tip"]("sdr:rx").startswith(ph_["sdr:rx"][1]))
 
+# 8.2.1 (Clément : « l'IEM souffle beaucoup », « la démodulation ne trouve pas le pilote à 19 kHz »)
+def stT(audio, noise, n=40):
+    g_ = ns["SigGen"](2.4e6, 600e6, [dict(key="a", kind="fm_st", f=600.2, lvl=-2.0, dev=48000.0, audio=audio)], noise=noise)
+    d_ = ns["ChannelDemod"](2.4e6, 200e3, mode="wfm_st", deemph_us=50.0, dev=48000.0, cut=100000, audio=15000)
+    o_ = [d_.process(g_.block(60000))[0] for _ in range(n)]
+    return d_, np.concatenate([x for x in o_ if len(x)])[24000:]
+
+
+dT, aT = stT(dict(src="silence"), 0.0)
+ok("IEM stéréo : le pilote 19 kHz ne fuit plus dans le son (silence décodé < −100 dBFS)",
+   10 * np.log10(np.mean(aT[:, 0].astype(float) ** 2) + 1e-20) < -100)
+dT, aT = stT(dict(src="melody", chan="lr"), 0.01, 60)
+ok("IEM stéréo : pilote 19 kHz trouvé même avec de la musique", dT.pilot is not None and abs(dT.pilot[0] - 19000) < 300,
+   str(dT.pilot))
+ok("IEM simulé reçu fort (niveau −2 à −5 dB : la stéréo souffle moins)",
+   all(-6 < s_["lvl"] <= -2 for s_ in ns["demo_sdr_plan"]([dict(f=606.0 + i_, name=f"IEM {i_}", kind="stereo")
+                                                           for i_ in range(4)]) if s_["kind"] == "fm_st"))
+
 print("\nÉCHECS:", fails)
 sys.exit(1 if fails else 0)

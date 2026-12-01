@@ -210,6 +210,14 @@ sont bloqués par le proxy. Sous Windows, **ne pas** lancer Qt en `offscreen` : 
     `<!--PANELS lab-->` / `<!--PANELS sdr-->` dans docs/src/sdr_*.html, remplacés par `make_manual.py` (`panel_sheets`,
     anglais via lang_en + lang_en_v8). Chapitre Labo réécrit en sous-parties (en deux mots, l'afficher, les graphes, peut-on
     se fier à un résultat, les cinq panneaux, dans le détail). Bulles ajoutées partout où il en manquait (labo).
+    Puis (Clément : « le preset IEM souffle beaucoup », « la démodulation ne trouve pas le pilote à 19 kHz ») : mesuré, le
+    pilote 19 kHz FUYAIT dans le son décodé (−51 dBFS même sans bruit) -> `ChannelDemod` wfm_st retire le pilote filtré
+    (`pf`) du composite avant décodage (−145 dBFS ; séparation 29 -> 33 dB). Le reste du souffle = surcoût normal de la
+    stéréo FM (~20 dB de plus que le mono à même niveau) : IEM du SDR démo reçu plus fort (`lvl` −2…−5 dB au lieu de
+    −6…−17). Pilote : le Récepteur écartait volontairement le 19 kHz (pas un pilote de micro) et disait « pas de pilote » ;
+    les trames ont `stereo` (wfm_st : pilote suivi par le décodeur) -> `pil_v` « stéréo : pilote 19 kHz reçu, gauche /
+    droite décodés » ou « pas de pilote 19 kHz : son en MONO » ; `_watch_pilot` en wfm_st regarde le 19 kHz lui-même
+    (avec de la musique, une bande latérale G − D vers 38 kHz gagnait). **Pas écouté par Claude.**
 - **FAIT (branche refonte-8.1, 8.1.0) : renommage + nouvelle DA.** Tous les textes (code, lang_en, manuels, README, CI,
   build.bat, kit Pi, kit SDR) : « RF Technical Monitor », exe `RF-Technical-Monitor.exe`, dossiers
   `%APPDATA%\RFTechnicalMonitor` / `Documents\RF Technical Monitor` (`DOCS_ROOT`). `migrate_legacy` (au chargement du

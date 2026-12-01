@@ -282,6 +282,8 @@ check("IEM stéréo simulé : écouté en stéréo, son à gauche seulement -> s
       win.mic_demod(wi_)[0] == "iem" and "pilote 19 kHz" in st_txt and "séparation" in st_txt
       and len(lab.p_lst.getPlotItem().listDataItems()) == 2,
       f"{win.mic_demod(wi_)} {len(lab.p_lst.getPlotItem().listDataItems())} {st_txt[:160]}")
+check("IEM stéréo : le Récepteur dit « stéréo : pilote 19 kHz reçu »", (win.sdr_eng.pil_v or ("",))[0] == "stereo",
+      str(win.sdr_eng.pil_v))
 win.simulate(False)
 wait(2500)
 win.space_btns["tiny"].click()

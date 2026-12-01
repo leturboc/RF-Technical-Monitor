@@ -1069,6 +1069,12 @@ class SdrEngine(QtCore.QObject):
             self.pil_v, self._pil_hist, self._pil_miss = None, None, None
             return
         carrier = sdr_carrier(fr["F"], fr["avg"], self.a)  # jugé sur le spectre du SDR lui-même
+        if fr.get("stereo") is not None:                   # 8.2.1 (Clément : « la démodulation ne trouve pas le pilote à
+            self._pil_hist, self._pil_miss = None, None    # 19 kHz ») : écoute en FM stéréo -> on dit si la stéréo est là
+            self.pil_v = (("stereo", TR("stéréo : pilote 19 kHz reçu, gauche / droite décodés"), "ok") if fr["stereo"]
+                          else ("mono", TR("pas de pilote 19 kHz : son en MONO (G = D)"), "warn")) if carrier else \
+                ("off", TR("pas de porteuse : pilote non jugé"), "none")
+            return
         pilot = fr.get("pilot") if carrier else None
         if pilot is not None and abs(pilot[0] - 19000.0) < 400:     # pilote stéréo : pas un pilote de micro
             pilot = None
@@ -3263,6 +3269,7 @@ class RealtimeWorker(QtCore.QThread):
                                      dprof=dict(getattr(dem, "prof", None) or {}),
                                      dur=total / self.rate if fh is not None else 0.0,
                                      pilot=None if dem is None else dem.pilot, lv_a=lv_a, lv_b=lv_b,
+                                     stereo=None if dem is None or dem.mode != "wfm_st" else bool((dem.pil or 0) > 0.02),
                                      bb=None if dem is None or getattr(dem, "last_bb", None) is None
                                      else dem.last_bb.copy(), bb_fs=None if dem is None else dem.fs1,
                                      health=None if dem is None else dem.health,

@@ -3084,3 +3084,7 @@ EXACT.update({                                          # 8.2.1 : fiches « ❓ 
         "Sets up the full chain, puts the scenario's fault in the demo SDR and says what to look at.",
 })
 SAME_TEMPLATES += ['<h3>{}</h3><p><b>{}</b> {}</p><p><b>{}</b> {}</p><p><b>{}</b></p><ol>{}</ol><p><b>{}</b> {}</p>']
+EXACT.update({
+    "pas de pilote 19 kHz : son en MONO (G = D)": "no 19 kHz pilot: MONO audio (L = R)",
+    "stéréo : pilote 19 kHz reçu, gauche / droite décodés": "stereo: 19 kHz pilot received, left / right decoded",
+})
