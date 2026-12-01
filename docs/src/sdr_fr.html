@@ -3,7 +3,7 @@
 quelques MHz d'un seul coup, sans trou, et peut <b>démoduler</b> : tu entends ce qui passe sur une fréquence. Le tinySA,
 lui, balaye toute une bande mais n'écoute rien. Les deux se complètent.</p>
 <h3>Trois modes</h3>
-<p>Dans la barre du haut, <b>quatre boutons côte à côte : Surveillance · SDR · Combiné · Labo</b>. Un clic change tout l'espace de travail : « Surveillance » remet la disposition de surveillance du tinySA et range le SDR et le labo en entier (leurs panneaux, leurs vraies fenêtres et les graphes détachés) ; « Labo » affiche le labo seul. Le bouton « 📡 SDR ▾ » à côté range tous les outils du SDR par usage : essayer sans matériel, mon SDR, écouter et surveiller, tester et mesurer (labo, générateur audio, émission), disposition. Le même menu est dans 🔌 Matériel › SDR. Les canaux TNT ont leur bouton « 📺 TNT » à côté de ⚙.</p>
+<p>Dans la barre du haut, <b>quatre boutons côte à côte : Surveillance · SDR · Combiné · Labo</b>. Un clic change tout l'espace de travail : « Surveillance » remet la disposition de surveillance du tinySA et range le SDR et le labo en entier (leurs panneaux, leurs vraies fenêtres et les graphes détachés) ; « Labo » affiche le labo seul. Le bouton « 📡 SDR ▾ » à côté range tous les outils du SDR par usage : essayer sans matériel, mon SDR, écouter et surveiller, tester et mesurer (labo, générateur audio, émission), disposition. Le même menu est dans 🔌 Matériel › SDR. Les canaux TNT ont leur bouton « 📺 TNT » à côté de ⚙. Dès qu'un SDR tourne, deux boutons apparaissent à côté : <b>🔊 / 🔇</b> coupe ou remet le son du SDR <b>partout</b> (récepteur, labo, tous les postes ; le volume choisi est gardé, le SDR continue de mesurer) et <b>■ Arrêter le SDR</b> arrête tous les postes SDR (le tinySA continue de surveiller). Les mêmes boutons sont dans le bandeau « En direct » du labo.</p>
 <table>
   <tr><th>Mode</th><th>À l'écran</th></tr>
   <tr><td><b>📟 tinySA</b></td><td>L'appli comme avant : spectre, waterfall, mur, liste.</td></tr>
@@ -224,7 +224,7 @@ Un écart entre deux sessions dit ce qui a changé, pas lequel est « juste ».<
 <!--PANELS lab-->
 <h3>Dans le détail</h3>
 <ul>
-  <li><b>① Chaîne complète</b> : un micro HF pas à pas. Son de départ → compresseur de l'émetteur → modulation FM (IQ,
+  <li><b>① Chaîne complète</b> (calculée toute seule à la première ouverture, avec les réglages proposés) : un micro HF pas à pas. Son de départ → compresseur de l'émetteur → modulation FM (IQ,
     bruit, panne) → démodulation → expanseur → son de sortie. Six vues synchronisées (son entrée / sortie, niveau dans le
     temps, I et Q, constellation, spectre de l'IQ, fréquence instantanée) et les mesures : niveaux, écart, erreur
     résiduelle, retard, pompage. Choisis une <b>panne</b> (blocs perdus, saturation, brouilleur à côté, pilote qui

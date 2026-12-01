@@ -497,8 +497,74 @@ class SdrModeMixin:
             grp.addButton(b)
             h.addWidget(b)
             self.space_btns[k] = b
+        self._sdr_ctl(h)
         self._update_space()
         return w
+
+    # ---- 8.2.1 (Clément : « il faudrait pouvoir éteindre le SDR, et le son de sortie du SDR même dans le labo, ça peut
+    # faire paniquer des gens ») : 🔇 et ■ toujours dans la barre du haut quand un SDR tourne, et dans le labo
+    sdr_muted = False
+
+    def sdr_running_any(self):
+        return any(e.running() for e in (getattr(self, "sdr_engs", None) or {}).values())
+
+    def sdr_set_mute(self, on):
+        """Coupe / remet le son de TOUS les postes SDR (le volume choisi est gardé)."""
+        self.sdr_muted = bool(on)
+        for e in (getattr(self, "sdr_engs", None) or {}).values():
+            if e.worker is not None:
+                e._push()
+        for b in self.findChildren(QtWidgets.QToolButton, "sdr_rx_mute") + [getattr(self, "sdr_mute_btn", None)]:
+            if b is not None and b.isChecked() != self.sdr_muted:
+                b.blockSignals(True)
+                b.setChecked(self.sdr_muted)
+                b.blockSignals(False)
+        for b in self.findChildren(QtWidgets.QToolButton, "sdr_rx_mute"):
+            b.setText("🔇" if self.sdr_muted else "🔊")
+        self._update_sdr_ctl()
+        self.set_status(TR("🔇 Son du SDR coupé (partout).") if on else TR("🔊 Son du SDR remis."))
+
+    def sdr_stop_all(self):
+        """■ Arrête tous les postes SDR (le tinySA continue)."""
+        n = 0
+        for e in (getattr(self, "sdr_engs", None) or {}).values():
+            if e.running():
+                e.stop()
+                n += 1
+        self._update_sdr_ctl()
+        self.set_status(TR("■ SDR arrêté ({} poste(s)) : le tinySA continue de surveiller.").format(n) if n else
+                        TR("Aucun SDR en marche."))
+
+    def _sdr_ctl(self, h):
+        """Les deux boutons de la barre du haut (montrés seulement quand un SDR tourne)."""
+        m = self.sdr_mute_btn = QtWidgets.QToolButton()
+        m.setCheckable(True)
+        m.setText("🔊")
+        m.setToolTip(TR("Couper / remettre le son du SDR, partout (récepteur, labo, tous les postes). Le SDR continue de "
+                        "mesurer."))
+        m.toggled.connect(lambda on: self.sdr_set_mute(on))
+        s = self.sdr_stop_btn = QtWidgets.QToolButton()
+        s.setText(TR("■ Arrêter le SDR"))
+        s.setToolTip(TR("Arrête tous les postes SDR (plus de son, plus de mesure SDR). Le tinySA continue de surveiller."))
+        s.clicked.connect(lambda *_: self.sdr_stop_all())
+        s.setStyleSheet("QToolButton { color: #ff453a; padding: 3px 8px; }")
+        h.addSpacing(6)
+        h.addWidget(m)
+        h.addWidget(s)
+        t = QtCore.QTimer(self)
+        t.timeout.connect(self._update_sdr_ctl)
+        t.start(700)
+        self._sdr_ctl_tm = t
+        self._update_sdr_ctl()
+
+    def _update_sdr_ctl(self):
+        on = self.sdr_running_any()
+        for b in (getattr(self, "sdr_mute_btn", None), getattr(self, "sdr_stop_btn", None)):
+            if b is not None and b.isVisible() != on:
+                b.setVisible(on)
+        b = getattr(self, "sdr_mute_btn", None)
+        if b is not None:
+            b.setText("🔇" if self.sdr_muted else "🔊")
 
     def space_now(self):
         return "lab" if self.lab_view_on else self.rf_mode

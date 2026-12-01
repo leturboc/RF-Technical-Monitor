@@ -11120,7 +11120,6 @@ STEPS = (
       ("📡 Relais réseau : partager le tinySA de CE PC…", "open_relay"),
       ("§Mesure et dépannage", None),
       ("🎛 Réglages de mesure (finesse, préampli, atténuateur)…", "open_measure"),
-      ("🩺 Diagnostic RF automatique (bruit, saturation, seuils)…", "open_rf_diag"),
       ("📡 Mode émission (générateur : tester un récepteur)…", "open_emit"),
       ("🩺 Diagnostic tinySA (fichier pour le support)…", "open_diag"),
       ("📦 Tout envoyer pour un dépannage (ZIP)…", "export_bundle"))),
@@ -13917,11 +13916,11 @@ SCREEN_PANELS = (
     ("dock_sdr_wf", "sdr", "📡 SDR · Waterfall"),
     ("dock_sdr_mics", "sdr", "📡 SDR · Mes micros"),
     ("dock_sdr_diag", "sdr", "📡 SDR · Diagnostic"),
-    ("dock_lab_chain", "lab", "🧪 Labo · Chaîne complète"),        # 8.2 : labo SDR en panneaux
-    ("dock_lab_cmp", "lab", "🧪 Labo · Compandeurs"),
-    ("dock_lab_live", "lab", "🧪 Labo · En direct (SDR)"),
-    ("dock_lab_mod", "lab", "🧪 Labo · Modulations"),
-    ("dock_lab_fault", "lab", "🧪 Labo · Pannes simulées"),
+    ("dock_lab_chain", "lab", "🧪 ① Chaîne complète"),        # 8.2 : labo SDR en panneaux
+    ("dock_lab_cmp", "lab", "🧪 ② Compandeurs"),
+    ("dock_lab_live", "lab", "🧪 ③ En direct (son reçu)"),
+    ("dock_lab_mod", "lab", "🧪 ④ Modulations"),
+    ("dock_lab_fault", "lab", "🧪 ⑤ Pannes simulées"),
 )
 SCREEN_PRESETS = (
     ("tiny_sdr", "📟 tinySA ici · 📡 SDR sur l'autre écran"),
@@ -15474,7 +15473,7 @@ LAB_PLOT_HELP = {
 # panneau, pour quelqu'un qui découvre : c'est quoi, à quoi ça sert, comment faire (pas à pas), ce qu'il ne dit pas.
 PANEL_HELP = {
     "lab:chain": (
-        "🧪 Labo · Chaîne complète",
+        "🧪 ① Chaîne complète",
         "Le trajet complet d'un micro HF, de la voix au haut-parleur : compresseur de l'émetteur, modulation FM, passage "
         "dans l'air (bruit, panne), démodulation, expanseur du récepteur. Chaque graphe montre une étape du trajet "
         "(les numéros des titres suivent l'ordre du trajet).",
@@ -15490,7 +15489,7 @@ PANEL_HELP = {
         "Les compandeurs des marques sont des MODÈLES approchés (pas leurs vrais circuits). Sur un vrai signal, le son "
         "d'origine est inconnu : pas d'« erreur » ni de « retard » mesurables (badge « ⚠ sans référence »)."),
     "lab:cmp": (
-        "🧪 Labo · Compandeurs",
+        "🧪 ② Compandeurs",
         "Un banc d'essai : plusieurs expanseurs de récepteur reçoivent EXACTEMENT les mêmes signaux de test (escalier de "
         "niveaux, saut de niveau, bruit rose, ton son) et sont mesurés de la même façon.",
         "Voir, en chiffres et en courbes, comment chaque compandeur traite la dynamique (pente, pompage, temps de montée "
@@ -15505,7 +15504,7 @@ PANEL_HELP = {
         "Toujours 🧪 simulé : ce sont des modèles approchés d'après la documentation des marques, jamais validés sur le "
         "vrai matériel (voir la fiche de chaque modèle)."),
     "lab:live": (
-        "🧪 Labo · En direct (SDR)",
+        "🧪 ③ En direct (son reçu)",
         "Le vrai son reçu par le poste SDR (récepteur A), pris AVANT l'expanseur, et passé en même temps dans chaque "
         "modèle de compandeur coché : niveaux, EQ, phase, spectre du son et stéréo, en direct.",
         "Choisir (à l'oreille et à la mesure) le réglage d'écoute qui rend le mieux un micro, mesurer le vrai taux de "
@@ -15520,7 +15519,7 @@ PANEL_HELP = {
         "Le son d'origine est inconnu : on voit ce que chaque modèle FAIT du son reçu, pas lequel est « juste ». Avec le "
         "SDR démo, tout est 🧪 simulé."),
     "lab:mod": (
-        "🧪 Labo · Modulations",
+        "🧪 ④ Modulations",
         "Le même son émis de six façons (FM large de micro, FM étroite de talkie, porteuse pure, AM, numérique, TNT) et "
         "à quoi chacune ressemble sur un spectre.",
         "Apprendre à reconnaître un signal sur un analyseur (largeur, forme du dessus, porteuse) et voir ce que devine "
@@ -15531,7 +15530,7 @@ PANEL_HELP = {
          "« Ajouter le signal de A » : le vrai micro écouté par le poste SDR, à côté, pour comparer."),
         "Des signaux simplifiés : deux appareils d'une même famille se ressemblent beaucoup sur un spectre."),
     "lab:fault": (
-        "🧪 Labo · Pannes simulées",
+        "🧪 ⑤ Pannes simulées",
         "Des pannes jouées dans le 🧪 SDR démo, en direct (coupure, brouilleur, saturation, dérive, pilote perdu…), et "
         "des scénarios guidés qui règlent tout d'un clic.",
         "S'entraîner à reconnaître une panne et voir comment l'appli la signale (alarmes, diagnostic, écoute) sans "

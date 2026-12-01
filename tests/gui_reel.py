@@ -474,7 +474,10 @@ wait(600)
 check("raccroché : le spectre est revenu", "dock_spectre" not in win.panel_wins and win.spec.window() is win
       and win.dock_spec.isVisible())
 step("menu 🗗 Vraies fenêtres", win._fill_panel_menu)
-check("menu : un sous-menu par panneau", len([a for a in win.panel_menu.actions() if a.menu()]) == len(win.panel_docks()))
+_fam = [a.menu() for a in win.panel_menu.actions() if a.menu() and a.text() in (m.TR("📡 Panneaux SDR"), m.TR("🧪 Panneaux du labo"))]
+_pm = [a for a in win.panel_menu.actions() if a.menu() and a.menu() not in _fam] + [a for m_ in _fam for a in m_.actions() if a.menu()]
+check("menu : un sous-menu par panneau (SDR et labo rangés à part)", len(_pm) == len(win.panel_docks()) and len(_fam) >= 1,
+      f"{len(_pm)} / {len(win.panel_docks())}")
 
 # unités : saisie d'un seuil en % / dBµV dans la vraie case Qt, axe du spectre
 win.thr_spin.setValue(-80.0)

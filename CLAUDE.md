@@ -252,6 +252,15 @@ sont bloqués par le proxy. Sous Windows, **ne pas** lancer Qt en `offscreen` : 
     [lissage, moyenne]} (gardé par `sdr_cfg_extra`). Labo : appliqué dans `_curve` (`p._tsm_filt`, `p._tsm_title`), menu ⋯
     de chaque graphe, `plot_filter`, `apply_filters` ; spectres : `filter_button` / `filter_apply` (bouton « 〰 Lissage »
     dans ⋯ du spectre tinySA et dans la barre du spectre SDR). AFFICHAGE seulement (détection, alarmes, exports = brut).
+    Puis (Clément : « pouvoir éteindre le SDR, et le son de sortie du SDR même dans le labo, ça peut faire paniquer ») :
+    `MainWindow.sdr_muted` (coupe TOUS les postes : `SdrEngine._listen` envoie volume 0, le volume choisi `e.vol` est gardé ;
+    avant, le 🔊 du Récepteur faisait `set_opts(vol=0)` = volume 0 retenu), `sdr_set_mute`, `sdr_stop_all`,
+    `sdr_running_any` ; boutons `sdr_mute_btn` / `sdr_stop_btn` dans la barre d'espaces (`_sdr_ctl`, `_update_sdr_ctl`
+    toutes les 0,7 s : visibles seulement si un SDR tourne), `lv_mute` / `lv_stop` dans le bandeau du labo ; 🔊 du
+    Récepteur = `sdr_set_mute` (objectName « sdr_rx_mute », synchronisés). Chaîne complète : 1er calcul tout seul
+    (`_chain_auto` dans `_tick`), jeton `_chain_tok` (un calcul ancien qui finit après ne remplace pas un plus récent).
+    Onglets du labo « 🧪 ① Chaîne complète » … « 🧪 ⑤ Pannes simulées » (« ③ En direct (son reçu) »). « 🩺 Diagnostic RF »
+    retiré du menu 🔌 Matériel (reste dans 🎚 Surveiller › Avant d'ouvrir). Bug corrigé : `terrain_state` avec le faux Qt.
 - **FAIT (branche refonte-8.1, 8.1.0) : renommage + nouvelle DA.** Tous les textes (code, lang_en, manuels, README, CI,
   build.bat, kit Pi, kit SDR) : « RF Technical Monitor », exe `RF-Technical-Monitor.exe`, dossiers
   `%APPDATA%\RFTechnicalMonitor` / `Documents\RF Technical Monitor` (`DOCS_ROOT`). `migrate_legacy` (au chargement du

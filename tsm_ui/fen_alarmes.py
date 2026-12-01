@@ -1004,11 +1004,15 @@ class FenAlarmes:
                       auto="scene" not in d and d["name"] in assigned) for d in sorted(self.site_scans, key=lambda d: (site_doc_scene(d), -d["t"]))]
         d_ = getattr(self, "_cscan", None)                    # 8.2.1 : scan pour la coordination en cours (ou fini)
         st_ = getattr(d_, "_state", None) if d_ is not None else None
-        if st_ is not None:
+        if isinstance(st_, dict):
             tot = st_["dur"] + st_["extra"]
             cs = dict(on=True, place=st_["scene"], rbw=st_["rbw_v"], left=int(max(0, tot - (now - st_["t0"]))), tot=int(tot))
         else:
-            cs = dict(on=False, msg=d_.msg.text() if d_ is not None else "")
+            try:
+                m_ = d_.msg.text() if d_ is not None else ""
+            except Exception:  # noqa: BLE001
+                m_ = ""
+            cs = dict(on=False, msg=m_ if isinstance(m_, str) else "")
         return dict(devs=devs, scenes=names, live=live, saved=saved, msg=self._terrain_msg, cscan=cs)
 
     def coord_scan_remote(self, place, rbw, minutes, label=""):

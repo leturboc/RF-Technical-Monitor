@@ -2315,11 +2315,11 @@ SAME_TEMPLATES += [
 ]
 EXACT.update({                                      # 8.2 : labo SDR en panneaux
     "Le chapitre du manuel sur le labo SDR.": "The manual chapter about the SDR lab.",
-    "🧪 Labo · Chaîne complète": "🧪 Lab · Full chain",
-    "🧪 Labo · Compandeurs": "🧪 Lab · Companders",
-    "🧪 Labo · En direct (SDR)": "🧪 Lab · Live (SDR)",
-    "🧪 Labo · Modulations": "🧪 Lab · Modulations",
-    "🧪 Labo · Pannes simulées": "🧪 Lab · Simulated faults",
+    "🧪 ① Chaîne complète": "🧪 ① Full chain",
+    "🧪 ② Compandeurs": "🧪 ② Companders",
+    "🧪 ③ En direct (son reçu)": "🧪 ③ Live (received sound)",
+    "🧪 ④ Modulations": "🧪 ④ Modulations",
+    "🧪 ⑤ Pannes simulées": "🧪 ⑤ Simulated faults",
 })
 EXACT.update({                                      # 8.2 : affichage Labo
     "La fenêtre ne montre plus que le labo, ses 5 panneaux en grille (re-clic : retour). Chaque panneau se déplace, se sort en vraie fenêtre ou part sur un autre écran.":
@@ -2882,8 +2882,8 @@ EXACT.update({                                          # 8.2.1 : validité des 
 })
 SAME_TEMPLATES += ["QLabel {{ color: {}; border: 1px solid {}; border-radius: 6px; padding: 2px 6px; }}"]
 EXACT.update({                                          # 8.2.1 : fiches « ❓ C'est quoi ? » des panneaux, bulles
-    '🧪 Labo · Chaîne complète':
-        '🧪 Lab · Full chain',
+    '🧪 ① Chaîne complète':
+        '🧪 ① Full chain',
     "Le trajet complet d'un micro HF, de la voix au haut-parleur : compresseur de l'émetteur, modulation FM, passage dans l'air (bruit, panne), démodulation, expanseur du récepteur. Chaque graphe montre une étape du trajet (les numéros des titres suivent l'ordre du trajet).":
         "The full path of a wireless mic, from the voice to the speaker: the transmitter's compressor, FM modulation, the trip through the air (noise, fault), demodulation, the receiver's expander. Each graph shows one step of the path (the numbers in the titles follow the order of the path).",
     "Comprendre ce que chaque étape fait au son, et voir ce qui change quand l'émetteur et le récepteur n'ont pas le même compandeur, quand le signal est faible ou quand une panne arrive.":
@@ -2898,8 +2898,8 @@ EXACT.update({                                          # 8.2.1 : fiches « ❓ 
         'Real signal: “📡 Signal of A” takes 1 s of the mic listened to by the SDR station (receiver A); “⏯ Live” follows that mic continuously; “📂 Recorded IQ…” replays a recording.',
     "Lis les graphes dans l'ordre du trajet : 3 et 4 = la radio (I/Q, constellation), 5 = son spectre, 6 = la démodulation, 1, 2 et 7 = le son. « ⋯ » sur un graphe : l'agrandir, savoir ce qu'il montre, l'exporter.":
         'Read the graphs in the order of the path: 3 and 4 = the radio (I/Q, constellation), 5 = its spectrum, 6 = demodulation, 1, 2 and 7 = the sound. “⋯” on a graph: enlarge it, see what it shows, export it.',
-    '🧪 Labo · Compandeurs':
-        '🧪 Lab · Companders',
+    '🧪 ② Compandeurs':
+        '🧪 ② Companders',
     "Un banc d'essai : plusieurs expanseurs de récepteur reçoivent EXACTEMENT les mêmes signaux de test (escalier de niveaux, saut de niveau, bruit rose, ton son) et sont mesurés de la même façon.":
         'A test bench: several receiver expanders get EXACTLY the same test signals (level staircase, level step, pink noise, your sound) and are measured the same way.',
     "Voir, en chiffres et en courbes, comment chaque compandeur traite la dynamique (pente, pompage, temps de montée et de descente) et la couleur du son (EQ, phase), et ce qui se passe quand l'émetteur et le récepteur ne vont pas ensemble.":
@@ -2914,8 +2914,8 @@ EXACT.update({                                          # 8.2.1 : fiches « ❓ 
         'The table: slope 2.00 = a working 2:1; error = gap to the original sound (lower is better); pumping = the level breathing; attack / release = reaction speed; delay.',
     '« Comparaison détaillée » en grand, « Écouter le modèle choisi », « Rapport comparatif » (page HTML à garder ou envoyer). Chaque comparaison est gardée dans 🗂 Sessions du labo.':
         '“Detailed comparison” full size, “Listen to the chosen model”, “Comparison report” (HTML page to keep or send). Each comparison is kept in 🗂 Lab sessions.',
-    '🧪 Labo · En direct (SDR)':
-        '🧪 Lab · Live (SDR)',
+    '🧪 ③ En direct (son reçu)':
+        '🧪 ③ Live (received sound)',
     "Le vrai son reçu par le poste SDR (récepteur A), pris AVANT l'expanseur, et passé en même temps dans chaque modèle de compandeur coché : niveaux, EQ, phase, spectre du son et stéréo, en direct.":
         'The real sound received by the SDR station (receiver A), taken BEFORE the expander, and fed at the same time into each ticked compander model: levels, EQ, phase, audio spectrum and stereo, live.',
     "Choisir (à l'oreille et à la mesure) le réglage d'écoute qui rend le mieux un micro, mesurer le vrai taux de compression d'un émetteur, voir la séparation gauche / droite d'un IEM stéréo.":
@@ -2932,8 +2932,8 @@ EXACT.update({                                          # 8.2.1 : fiches « ❓ 
         '“Freeze 4 s and compare in detail”: the last 4 seconds go through each model, full size.',
     "Mesurer un vrai émetteur : 🎵 Générateur audio › « Signal de test : escalier de niveaux » dans l'entrée du pack (câble), écoute-le en A, attends 20 s, « Mesurer maintenant ».":
         "Measure a real transmitter: 🎵 Audio generator › “Test signal: level staircase” into the pack's input (cable), listen to it on A, wait 20 s, “Measure now”.",
-    '🧪 Labo · Modulations':
-        '🧪 Lab · Modulations',
+    '🧪 ④ Modulations':
+        '🧪 ④ Modulations',
     'Le même son émis de six façons (FM large de micro, FM étroite de talkie, porteuse pure, AM, numérique, TNT) et à quoi chacune ressemble sur un spectre.':
         'The same sound transmitted six ways (wide FM of a mic, narrow FM of a walkie-talkie, pure carrier, AM, digital, DTV) and what each looks like on a spectrum.',
     "Apprendre à reconnaître un signal sur un analyseur (largeur, forme du dessus, porteuse) et voir ce que devine « C'est quoi ce signal ? ».":
@@ -2948,8 +2948,8 @@ EXACT.update({                                          # 8.2.1 : fiches « ❓ 
         'Quiz: choose your answer under each graph, then check your score.',
     '« Ajouter le signal de A » : le vrai micro écouté par le poste SDR, à côté, pour comparer.':
         '“Add the signal of A”: the real mic listened to by the SDR station, alongside, to compare.',
-    '🧪 Labo · Pannes simulées':
-        '🧪 Lab · Simulated faults',
+    '🧪 ⑤ Pannes simulées':
+        '🧪 ⑤ Simulated faults',
     "Des pannes jouées dans le 🧪 SDR démo, en direct (coupure, brouilleur, saturation, dérive, pilote perdu…), et des scénarios guidés qui règlent tout d'un clic.":
         'Faults played in the 🧪 demo SDR, live (dropout, jammer, overload, drift, lost pilot…), and guided scenarios that set everything up in one click.',
     "S'entraîner à reconnaître une panne et voir comment l'appli la signale (alarmes, diagnostic, écoute) sans toucher au vrai matériel.":
@@ -3206,3 +3206,22 @@ EXACT.update({
         "Moving average along the axis: removes the « fuzz », slightly flattens narrow peaks.",
     "Aucun": "None",
 })
+EXACT.update({
+    "Arrête tous les postes SDR (plus de son, plus de mesure SDR). Le tinySA continue de surveiller.":
+        "Stops all SDR stations (no more sound, no more SDR measurement). The tinySA keeps monitoring.",
+    "Arrête tous les postes SDR : plus de son, plus de direct. Le tinySA continue.":
+        "Stops all SDR stations: no more sound, no more live. The tinySA carries on.",
+    "Aucun SDR en marche.": "No SDR running.",
+    "Coupe le son du SDR partout (les mesures du labo continuent).": "Mutes the SDR sound everywhere (lab measurements carry on).",
+    "Couper / remettre le son du SDR (partout : récepteur, labo, tous les postes).":
+        "Mute / unmute the SDR sound (everywhere: receiver, lab, all stations).",
+    "Couper / remettre le son du SDR, partout (récepteur, labo, tous les postes). Le SDR continue de mesurer.":
+        "Mute / unmute the SDR sound, everywhere (receiver, lab, all stations). The SDR keeps measuring.",
+    "⏳ Premier calcul en cours avec les réglages proposés… Ensuite, change le son, les compandeurs ou la panne, puis ▶ Calculer.":
+        "⏳ First calculation running with the suggested settings… Then change the sound, the companders or the fault, and ▶ Calculate.",
+    "■ SDR arrêté ({} poste(s)) : le tinySA continue de surveiller.": "■ SDR stopped ({} station(s)): the tinySA keeps monitoring.",
+    "🔇 Couper le son": "🔇 Mute", "🔊 Remettre le son": "🔊 Unmute",
+    "🔇 Son du SDR coupé (partout).": "🔇 SDR sound muted (everywhere).", "🔊 Son du SDR remis.": "🔊 SDR sound back on.",
+    "■ Arrêter le SDR": "■ Stop the SDR",
+})
+SAME_TEMPLATES += ["1er calcul de la chaîne : {}"]

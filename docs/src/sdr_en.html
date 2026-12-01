@@ -3,7 +3,7 @@
 few MHz at once, without gaps, and can <b>demodulate</b>: you hear what is on a frequency. The tinySA sweeps a whole
 band but listens to nothing. The two complement each other.</p>
 <h3>Three modes</h3>
-<p>In the top bar, <b>four buttons side by side: Monitoring · SDR · Combined · Lab</b>. One click changes the whole workspace: “Monitoring” brings back the tinySA monitoring layout and puts the SDR and the lab away entirely (their panels, their real windows and pulled-out graphs); “Lab” shows the lab alone. The “📡 SDR ▾” button next to them sorts all the SDR tools by use: try without hardware, my SDR, listen and monitor, test and measure (lab, audio generator, transmission), layout. The same menu is in 🔌 Hardware › SDR. DTT channels have their own “📺 DTT” button next to ⚙.</p>
+<p>In the top bar, <b>four buttons side by side: Monitoring · SDR · Combined · Lab</b>. One click changes the whole workspace: “Monitoring” brings back the tinySA monitoring layout and puts the SDR and the lab away entirely (their panels, their real windows and pulled-out graphs); “Lab” shows the lab alone. The “📡 SDR ▾” button next to them sorts all the SDR tools by use: try without hardware, my SDR, listen and monitor, test and measure (lab, audio generator, transmission), layout. The same menu is in 🔌 Hardware › SDR. DTT channels have their own “📺 DTT” button next to ⚙. As soon as an SDR is running, two buttons appear next to them: <b>🔊 / 🔇</b> mutes or unmutes the SDR sound <b>everywhere</b> (receiver, lab, all stations; the chosen volume is kept, the SDR keeps measuring) and <b>■ Stop the SDR</b> stops all SDR stations (the tinySA keeps monitoring). The same buttons are in the lab's “Live” banner.</p>
 <table>
   <tr><th>Mode</th><th>On screen</th></tr>
   <tr><td><b>📟 tinySA</b></td><td>The app as before: spectrum, waterfall, wall, list.</td></tr>
@@ -219,7 +219,7 @@ not which one is “right”.</p>
 <!--PANELS lab-->
 <h3>In detail</h3>
 <ul>
-  <li><b>① Full chain</b>: a wireless mic step by step. Source audio → transmitter compressor → FM modulation (IQ, noise,
+  <li><b>① Full chain</b> (calculated by itself the first time it opens, with the suggested settings): a wireless mic step by step. Source audio → transmitter compressor → FM modulation (IQ, noise,
     fault) → demodulation → expander → output audio. Six synchronised views (audio in / out, level over time, I and Q,
     constellation, IQ spectrum, instantaneous frequency) and the measurements: levels, difference, residual error, delay,
     pumping. Pick a <b>fault</b> (lost blocks, saturation, interferer next door, pilot disappearing, weak signal, drifting

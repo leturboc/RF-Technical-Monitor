@@ -331,6 +331,22 @@ win._sdrlab.plot_filter(_p, "7", "10")
 check("lissage d'un graphe du labo retenu", win.sdr_cfg.get("lab_filters", {}).get(_p._tsm_title) == ["7", "10"])
 win._sdrlab.plot_filter(_p, "0", "0")
 check("lissage retiré = rien gardé", _p._tsm_title not in (win.sdr_cfg.get("lab_filters") or {}))
+# 8.2.1 : couper le son / arrêter le SDR de partout
+_e = win.sdr_eng
+if not _e.running():
+    win.set_sdr_demo(True); _e.start(); wait(1500)
+win._sdrlab._tick(); wait(100)
+check("SDR en marche : 🔇 et ■ visibles dans la barre du haut et le labo", win.sdr_mute_btn.isVisible()
+      and win.sdr_stop_btn.isVisible() and win._sdrlab.lv_stop.isVisible(),
+      f"{win.sdr_running_any()} {win.sdr_mute_btn.isVisible()} {win.sdr_stop_btn.isVisible()} {win._sdrlab.lv_stop.isVisible()}")
+_vol0 = _e.vol
+win.sdr_set_mute(True)
+check("🔇 son coupé partout, volume choisi gardé", _e._listen("a") is None or (_e._listen("a")["volume"] == 0.0
+      and _e.vol == _vol0))
+win.sdr_set_mute(False)
+check("🔊 son remis", _e._listen("a") is None or _e._listen("a")["volume"] == float(_vol0))
+win.sdr_stop_all(); wait(600); win._update_sdr_ctl()
+check("■ SDR arrêté : plus aucun poste, boutons cachés", not win.sdr_running_any() and not win.sdr_mute_btn.isVisible())
 win.lab_view(False); wait(200)
 check("hors du labo : l'accueil revient", win.home_bar.isVisible() == bool(getattr(win, "home_on", True)))
 check("aucune exception", not errs, errs[:1])

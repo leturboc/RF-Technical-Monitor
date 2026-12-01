@@ -260,11 +260,11 @@ def _checked(lw):
             if lw.item(i).checkState() == Qt.CheckState.Checked]
 
 
-LAB_DOCKS = (("chain", "🧪 Labo · Chaîne complète", "dock_lab_chain"),
-             ("cmp", "🧪 Labo · Compandeurs", "dock_lab_cmp"),
-             ("live", "🧪 Labo · En direct (SDR)", "dock_lab_live"),
-             ("mod", "🧪 Labo · Modulations", "dock_lab_mod"),
-             ("fault", "🧪 Labo · Pannes simulées", "dock_lab_fault"))
+LAB_DOCKS = (("chain", "🧪 ① Chaîne complète", "dock_lab_chain"),
+             ("cmp", "🧪 ② Compandeurs", "dock_lab_cmp"),
+             ("live", "🧪 ③ En direct (son reçu)", "dock_lab_live"),
+             ("mod", "🧪 ④ Modulations", "dock_lab_mod"),
+             ("fault", "🧪 ⑤ Pannes simulées", "dock_lab_fault"))
 LAB_KEYS = [k for k, _t, _n in LAB_DOCKS]
 
 
@@ -849,7 +849,8 @@ class SdrLab(QtCore.QObject):
             grid.addWidget(p, i // 3, i % 3)
         self._grids["chain"] = grid
         v.addLayout(grid, 1)
-        self.ch_res = QtWidgets.QLabel(TR("Choisis un son, des compandeurs, une panne, puis ▶ Calculer."))
+        self.ch_res = QtWidgets.QLabel(TR("⏳ Premier calcul en cours avec les réglages proposés… Ensuite, change le son, "
+                                          "les compandeurs ou la panne, puis ▶ Calculer."))
         self.ch_res.setWordWrap(True)
         self.ch_res.setTextFormat(Qt.TextFormat.RichText)
         self.ch_res.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
@@ -874,11 +875,13 @@ class SdrLab(QtCore.QObject):
         a = self.chain_args()
         if a["audio"].get("src") == "wav":
             wav_load(a["audio"]["path"])
-        if wait:
+        self._chain_tok = tok = getattr(self, "_chain_tok", 0) + 1   # 8.2.1 : un calcul plus ancien qui finit après
+        if wait:                                                       # ne remplace pas le résultat d'un plus récent
             self._chain_done(lab_chain(**a), None)
             return
         self._busy(True, self.ch_go, "▶ Calculer")
-        self.owner.run_heavy(lambda: lab_chain(**a), self._chain_done, what="Labo SDR")
+        self.owner.run_heavy(lambda: lab_chain(**a), lambda r, err, tok=tok: (
+            self._chain_done(r, err) if tok == self._chain_tok else None), what="Labo SDR")
 
     def _chain_done(self, r, err):
         self._busy(False, self.ch_go, "▶ Calculer")
@@ -1126,6 +1129,14 @@ class SdrLab(QtCore.QObject):
         gen.setToolTip(TR("Choisir le son du micro écouté (SDR démo) ou envoyer un signal de test dans un vrai pack."))
         gen.clicked.connect(lambda *_: self.owner.open_audio_gen())
         hh.addWidget(gen)
+        self.lv_mute = QtWidgets.QPushButton(TR("🔇 Couper le son"))      # 8.2.1 : couper / arrêter sans chercher
+        self.lv_mute.setToolTip(TR("Coupe le son du SDR partout (les mesures du labo continuent)."))
+        self.lv_mute.clicked.connect(lambda *_: self.owner.sdr_set_mute(not self.owner.sdr_muted))
+        hh.addWidget(self.lv_mute)
+        self.lv_stop = QtWidgets.QPushButton(TR("■ Arrêter le SDR"))
+        self.lv_stop.setToolTip(TR("Arrête tous les postes SDR : plus de son, plus de direct. Le tinySA continue."))
+        self.lv_stop.clicked.connect(lambda *_: self.owner.sdr_stop_all())
+        hh.addWidget(self.lv_stop)
         outer.addWidget(self.lv_head)
         self._lv_head_k = None
         self._lv_got = 0.0
@@ -1344,6 +1355,13 @@ class SdrLab(QtCore.QObject):
     web_on = False                                       # 8.2.1 : quelqu'un regarde la vue web 🧪 Labo
 
     def _tick(self):
+        if (not getattr(self, "_chain_auto", False) and getattr(self, "res_chain", None) is None
+                and self._shown("chain")):              # 8.2.1 (test d'ergonomie : 7 graphes vides à l'ouverture) :
+            self._chain_auto = True                     # un 1er calcul avec les réglages proposés, tout seul
+            try:
+                self.chain_run()
+            except Exception as e_:  # noqa: BLE001
+                log_crash("labo", f"1er calcul de la chaîne : {e_!r}")
         if self._shown("chain") or self._shown("live") or self.web_on:
             self.src_refresh(force=self.web_on)
         if self._shown("fault"):
@@ -1414,6 +1432,9 @@ class SdrLab(QtCore.QObject):
                 "ce que reçoit le SDR sur {} ({} MHz), passé à l'instant dans {} modèle(s) coché(s) à gauche").format(
                 (mic.get("name") or "?") if mic else TR("A"), f"{e.a:.3f}", n)) + " · " + _hesc(
                 TR("🧪 simulé (SDR démo)") if e.kind() == "demo" else TR("📡 vrai SDR")))
+        mt = TR("🔊 Remettre le son") if getattr(self.owner, "sdr_muted", False) else TR("🔇 Couper le son")
+        if self.lv_mute.text() != mt:
+            self.lv_mute.setText(mt)
         key = (k, t)
         if key == self._lv_head_k:
             return
@@ -1422,6 +1443,8 @@ class SdrLab(QtCore.QObject):
         self.lv_head.setStyleSheet(f"QFrame#lv_head {{ border: 1px solid {fg}; border-radius: 8px; background: {bg}; }}")
         self.lv_live.setText(f"<span style='color:{fg}; font-size: 15px'>{t}</span>")
         self.lv_go.setVisible(k == "off")
+        self.lv_stop.setVisible(k != "off")
+        self.lv_mute.setVisible(k != "off")
 
     def _smooth(self, key, f, db, a=0.45):
         """FFT lissée d'une image à l'autre (moyenne glissante en dB) : la courbe bouge en douceur au lieu de sauter."""

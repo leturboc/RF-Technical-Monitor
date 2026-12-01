@@ -652,7 +652,8 @@ class SdrEngine(QtCore.QObject):
         f = self.a if slot == "a" else (self.b if self.b_on else None)
         if f is None:
             return None
-        return dict(f=float(f), volume=float(self.vol), sq=self.sq, **self.demod)
+        vol = 0.0 if getattr(self.owner, "sdr_muted", False) else float(self.vol)   # 8.2.1 : 🔇 son SDR coupé partout
+        return dict(f=float(f), volume=vol, sq=self.sq, **self.demod)
 
     def _push(self):
         w = self.worker
@@ -1379,11 +1380,12 @@ class SdrReceiverPanel(SdrPanelBase):
         self.go_btn.setToolTip("Lance / arrête le SDR : spectre sans trou, écoute de A (et B), surveillance de la fenêtre.")
         self.go_btn.clicked.connect(lambda *_: self.toggle())
         self.mute = QtWidgets.QToolButton()
+        self.mute.setObjectName("sdr_rx_mute")
         self.mute.setCheckable(True)
-        self.mute.setText("🔊")
-        self.mute.setToolTip("Couper / remettre le son.")
-        self.mute.toggled.connect(lambda on: (self.mute.setText("🔇" if on else "🔊"),
-                                              e.set_opts(vol=0.0 if on else self.vol.value() / 100.0)))
+        self.mute.setChecked(bool(getattr(o, "sdr_muted", False)))
+        self.mute.setText("🔇" if self.mute.isChecked() else "🔊")
+        self.mute.setToolTip("Couper / remettre le son du SDR (partout : récepteur, labo, tous les postes).")
+        self.mute.toggled.connect(lambda on: o.sdr_set_mute(on))   # 8.2.1 : avant, le volume était mis à 0 ET retenu
         self.vol = QtWidgets.QSlider(Qt.Orientation.Horizontal)
         self.vol.setRange(0, 200)
         self.vol.setValue(int((e.vol or 0.8) * 100))
@@ -1392,7 +1394,7 @@ class SdrReceiverPanel(SdrPanelBase):
         self.vol.setTickInterval(50)
         self.vol.setPageStep(10)
         self.vol.setToolTip("Volume.")
-        self.vol.valueChanged.connect(lambda v: None if self.mute.isChecked() else e.set_opts(vol=v / 100.0))
+        self.vol.valueChanged.connect(lambda v: e.set_opts(vol=v / 100.0))
         self.vol_lbl = QtWidgets.QLabel("")              # 8.1 : la valeur du volume (le vu-mètre, lui, ne la compte pas)
         self.vol_lbl.setMinimumWidth(78)
         self.vol_lbl.setToolTip(TR("Volume de l'écoute sur ton PC (100 % = 0 dB). N'influence PAS le vu-mètre du son : "
