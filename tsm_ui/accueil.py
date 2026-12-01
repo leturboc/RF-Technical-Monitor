@@ -764,6 +764,12 @@ class EmptyListHint(QtWidgets.QFrame):
         return False
 
     def _place(self):
+        try:
+            self._place_()
+        except Exception:  # noqa: BLE001  (faux Qt des tests, fenêtre en cours de construction)
+            pass
+
+    def _place_(self):
         vp = self.parentWidget()
         w = min(340, max(200, vp.width() - 24))
         self.setFixedWidth(w)

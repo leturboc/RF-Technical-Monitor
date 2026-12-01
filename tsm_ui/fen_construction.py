@@ -1617,7 +1617,10 @@ class FenConstruction:
         hh_.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         hh_.customContextMenuRequested.connect(lambda *_: self.watch_cols_menu())
         hh_.setToolTip("Clic droit : choisir les colonnes affichées (Max, Seuil, Occupation, Spectre…).")
-        self.empty_hint = EmptyListHint(self)             # 8.2.1 : liste vide -> 3 gros boutons pour la remplir
+        try:
+            self.empty_hint = EmptyListHint(self)         # 8.2.1 : liste vide -> 3 gros boutons pour la remplir
+        except Exception:  # noqa: BLE001
+            self.empty_hint = None
         self.watch_table.verticalHeader().setVisible(False)
         self.watch_table.setWordWrap(False)
         self.watch_table.setMinimumHeight(84)

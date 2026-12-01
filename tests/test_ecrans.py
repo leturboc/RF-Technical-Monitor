@@ -375,8 +375,8 @@ for _f, _lv in ((500.0, -40.0), (502.0, -42.0), (498.0, -70.0)):
 win.go_space("tiny"); wait(300)
 win._last_xy = (_F, _L)
 win.set_guide(True); wait(100)
-check("🎓 aide à la lecture : zones + étiquettes + intermod probable dessinées", win._guide is not None
-      and len(win._guide["ims"]) == 1 and len(win._guide_zitems) >= 6 and len(win._guide_lbls) >= 3)
+check("🎓 aide à la lecture : zones + étiquettes + intermod probable dessinées", win._rguide is not None
+      and len(win._rguide["ims"]) == 1 and len(win._guide_zitems) >= 6 and len(win._guide_lbls) >= 3)
 win.set_guide(False); wait(100)
 check("🎓 éteinte : plus rien sur le spectre", not win._guide_zitems and not win._guide_lbls)
 check("❓ dans le coin des panneaux de base", all(getattr(d.widget(), "_tsm_help", None) is not None

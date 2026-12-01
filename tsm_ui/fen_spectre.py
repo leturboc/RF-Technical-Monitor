@@ -1310,14 +1310,14 @@ class FenSpectre:
                 if getattr(self, "_guide_zitems", None) or getattr(self, "_guide_lbls", None):
                     self._guide_clear()
                     self._guide_sig = None
-                self._guide = None
+                self._rguide = None
                 return
             xy = getattr(self, "_last_xy", None)
             if xy is None or not len(xy[0]):
                 return
             ws = [(w.get("name") or "", float(w["freq"]), float(w.get("bw") or 0.0)) for w in self.watch]
             g = spectrum_guide(xy[0], xy[1], ws, tnt_channel_list(self.country_code()))
-            self._guide = g
+            self._rguide = g
             sig = (tuple(g["zones"]), tuple((round(x["f"], 3), x["kind"], round(x["lv"])) for x in g["labels"]))
             if sig == getattr(self, "_guide_sig", None):
                 return
@@ -1361,7 +1361,7 @@ class FenSpectre:
 
     def _guide_click(self, ev):
         """Clic près d'un repère « ⚡ intermod ? » : la fiche (formule, émetteurs en cause, comment vérifier)."""
-        g = getattr(self, "_guide", None)
+        g = getattr(self, "_rguide", None)
         if not g or not g.get("ims") or not self.guide_on():
             return
         vb = self.spec.getPlotItem().vb
