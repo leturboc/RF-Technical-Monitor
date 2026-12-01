@@ -70,6 +70,7 @@ class ScanConvertDialog(QtWidgets.QDialog):
         ob = QtWidgets.QGroupBox("Sortie")
         ol = QtWidgets.QVBoxLayout(ob)
         self.out_fmt = QtWidgets.QComboBox()
+        self.out_fmt.addItem("EazyRF (.csv au format WWB, qu'EazyRF importe)", "eazyrf")
         self.out_fmt.addItem("Shure WWB (scan à importer)", "wwb")
         self.out_fmt.addItem("Sennheiser WSM (comme ses exports)", "wsm")
         self.out_fmt.addItem("Wisycom Manager (comme ses exports)", "wisycom")
@@ -1541,10 +1542,11 @@ class SitesDialog(QtWidgets.QDialog):
         self.what.addItem("le lieu sélectionné", "one")
         self.what.setToolTip("Quoi exporter.")
         self.fmt = QtWidgets.QComboBox()
-        for k, t in (("wwb", "Shure WWB (.csv)"), ("wsm", "Sennheiser WSM (.csv)"), ("wisycom", "Wisycom Manager (.csv)"),
-                     ("tti", "TTI (.csv)"), ("csv", "CSV MHz ; dBm")):
+        for k, t in (("eazyrf", "EazyRF (.csv, format WWB)"), ("wwb", "Shure WWB (.csv)"), ("wsm", "Sennheiser WSM (.csv)"),
+                     ("wisycom", "Wisycom Manager (.csv)"), ("tti", "TTI (.csv)"), ("csv", "CSV MHz ; dBm")):
             self.fmt.addItem(t, k)
-        self.fmt.setToolTip("Comme les exports de chaque logiciel : WWB, WSM, Wisycom Manager, TTI · CSV : EazyRF, Excel…")
+        self.fmt.setToolTip("Comme les exports de chaque logiciel. EazyRF : le format WWB, qu'EazyRF importe (Importer un "
+                            "scan dans EazyRF). WSM, Wisycom Manager, TTI · CSV : Excel…")
         b_exp = QtWidgets.QPushButton("💾 Exporter…")
         b_exp.setToolTip("Enregistre le scan choisi pour un logiciel de coordination.")
         b_exp.clicked.connect(lambda *_: self.export())

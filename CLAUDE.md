@@ -218,6 +218,23 @@ sont bloqués par le proxy. Sous Windows, **ne pas** lancer Qt en `offscreen` : 
     les trames ont `stereo` (wfm_st : pilote suivi par le décodeur) -> `pil_v` « stéréo : pilote 19 kHz reçu, gauche /
     droite décodés » ou « pas de pilote 19 kHz : son en MONO » ; `_watch_pilot` en wfm_st regarde le 19 kHz lui-même
     (avec de la musique, une bande latérale G − D vers 38 kHz gagnait). **Pas écouté par Claude.**
+    Puis (Clément : « lancer un scan coord depuis le téléphone », « l'accès aux courbes lab et sdr ? », « ok go les 3
+    premiers, le dernier (commandes du labo) pas sûr », « pas l'export de scan en mode EazyRF », « le waterfall de la page
+    web s'efface à chaque fois qu'on revient ») : vue 🎒 Terrain, encadré « 📏 Scan pour la coordination » (PURE
+    `terrain_request` actions `cscan` {place, rbw ∈ `CSCAN_RBWS` 10/30/100, minutes 1–120, label} / `cscan_stop` ;
+    `coord_scan_remote` réutilise `CoordScanDialog`, `terrain_state()["cscan"]` = {on, place, rbw, left, tot} ou {on False,
+    msg}). Vues web 📡 SDR et 🧪 Labo (cachées : `WEB_VIEWS_HIDDEN`) : routes GET `/sdr.json`, `/labo.json`
+    (`_web82_tick` 330 ms, seulement si quelqu'un regarde ; `_web82_pack` = « :fr » + « :en » traduit par `_web82_tr`
+    sauf les noms de micros ; la page passe `?lang=`), POST `/sdr` (PIN, PURE `sdr_web_request` action tune -> `web_sdr_do` :
+    `sdr_tune_mic` si un micro est là, sinon `set_a`), `web_sdr_state`, `SdrLab.web_state` (`web_on` = le labo calcule même
+    caché), PURE `web_series` (MAX par paquet). Labo = lecture seule (pas de commandes, choix de Clément). 🌊 Waterfall web :
+    le PC garde 3 min (`_wf_hist`, une ligne / s, 240 points / bande, `WF_HIST_S`), GET `/waterfall.json`, la page le
+    recharge (`wfLoad`) en revenant sur la vue, au changement de bande ou de taille. Export « EazyRF » (= texte WWB, en tête
+    des formats : `scan_write` fmt eazyrf, `ExportScanDialog` « Pour : », `ScanConvertDialog`, `SitesDialog`). Pièges :
+    une capture Playwright `full_page=True` redimensionne la page (= événement resize : le waterfall repart) ; dans le JS
+    de la page, éviter « >texte< » hors HTML (`test_i18n` le prend pour du texte : écrire `a<b` plutôt que `b>a`).
+    Testé : test_sdr (PURE), Chromium (3 vues en démo, anglais), gui_reel (routes, PIN refusé, scan coord lancé / annulé).
+    **Pas essayé sur un vrai téléphone.**
 - **FAIT (branche refonte-8.1, 8.1.0) : renommage + nouvelle DA.** Tous les textes (code, lang_en, manuels, README, CI,
   build.bat, kit Pi, kit SDR) : « RF Technical Monitor », exe `RF-Technical-Monitor.exe`, dossiers
   `%APPDATA%\RFTechnicalMonitor` / `Documents\RF Technical Monitor` (`DOCS_ROOT`). `migrate_legacy` (au chargement du

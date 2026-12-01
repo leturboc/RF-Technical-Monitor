@@ -3088,3 +3088,73 @@ EXACT.update({
     "pas de pilote 19 kHz : son en MONO (G = D)": "no 19 kHz pilot: MONO audio (L = R)",
     "stéréo : pilote 19 kHz reçu, gauche / droite décodés": "stereo: 19 kHz pilot received, left / right decoded",
 })
+
+# ---- 8.2.1 : téléphone (scan coord, vues SDR / Labo), export EazyRF
+EXACT.update({
+    "10 min": "10 min", "2 min": "2 min", "20 min": "20 min", "5 min": "5 min",
+    "Aucun de tes micros dans la fenêtre du SDR": "None of your mics in the SDR window",
+    "Aucun modèle coché dans le labo": "No model ticked in the lab",
+    "Aucun poste SDR en marche : « 🧪 Simuler (sans matériel) » sur le PC, ou ▶ dans le Récepteur.":
+        "No SDR station running: « 🧪 Simulate (no hardware) » on the PC, or ▶ in the Receiver.",
+    "Comme les exports de chaque logiciel. EazyRF : le format WWB, qu'EazyRF importe (Importer un scan dans EazyRF). WSM, Wisycom Manager, TTI · CSV : Excel…":
+        "Like each software's own exports. EazyRF: the WWB format, which EazyRF imports (Import a scan in EazyRF). WSM, Wisycom Manager, TTI · CSV: Excel…",
+    "EazyRF (.csv au format WWB, qu'EazyRF importe)": "EazyRF (.csv in WWB format, which EazyRF imports)",
+    "EazyRF (.csv, format WWB)": "EazyRF (.csv, WWB format)",
+    "EazyRF / Shure WWB : MHz, virgule, point décimal, sans en-tête": "EazyRF / Shure WWB: MHz, comma, decimal point, no header",
+    "EazyRF importe les scans au format WWB (« 470.000,-104.5 ») : ce choix règle tout pour lui.":
+        "EazyRF imports scans in WWB format (« 470.000,-104.5 »): this choice sets everything up for it.",
+    "Le PC règle une RBW fine, balaye le temps choisi puis garde le scan sous ce lieu (les réglages sont remis ensuite).":
+        "The PC sets a fine RBW, sweeps for the chosen time then keeps the scan under this place (settings are restored afterwards).",
+    "Le labo en direct : niveau, spectre du son et stéréo de chaque modèle (lecture)":
+        "The live lab: level, audio spectrum and stereo of each model (read-only)",
+    "Le poste SDR est arrêté (▶ dans le Récepteur, ou 🧪 SDR démo).": "The SDR station is stopped (▶ in the Receiver, or 🧪 SDR demo).",
+    "Le spectre en direct du SDR autour de A, tes micros ; toucher = écouter là":
+        "The SDR's live spectrum around A, your mics; tap = listen there",
+    "Lecture seule : les réglages du labo se font sur le PC (panneau « Labo · En direct »).":
+        "Read-only: lab settings are made on the PC (« Lab · Live » panel).",
+    "Niveau de chaque modèle (dBFS)": "Level of each model (dBFS)",
+    "Pour :": "For:",
+    "RBW 10 kHz (lent)": "RBW 10 kHz (slow)", "RBW 100 kHz (rapide)": "RBW 100 kHz (fast)",
+    "RBW 30 kHz (conseillé)": "RBW 30 kHz (recommended)",
+    "Spectre du son (20 Hz – 20 kHz)": "Audio spectrum (20 Hz – 20 kHz)",
+    "Stéréo reçue : gauche / droite": "Received stereo: left / right",
+    "Toucher le spectre = caler le récepteur A du PC à cet endroit (code PIN). Niveaux en dBFS (ce que reçoit le SDR).":
+        "Tap the spectrum = tune the PC's receiver A there (PIN code). Levels in dBFS (what the SDR receives).",
+    "— à la main (réglages ci-dessous) —": "— by hand (settings below) —",
+    "■ Annuler": "■ Cancel", "🎧 A ici": "🎧 A here",
+    "📏 Scan pour la coordination annulé (rien gardé).": "📏 Coordination scan cancelled (nothing kept).",
+    "📏 Scan pour la coordination": "📏 Coordination scan",
+    "▶ Lancer le scan": "▶ Start the scan",
+    "Étiquette (facultatif)": "Label (optional)",
+    "Indique le lieu du scan.": "Enter the place of the scan.",
+    "Annuler le scan en cours ? Rien n’est gardé.": "Cancel the running scan? Nothing is kept.",
+    "🧪 Labo · en direct": "🧪 Lab · live",
+    "🧪 SDR démo (simulé)": "🧪 SDR demo (simulated)",
+})
+SAME_TEMPLATES += ["page web SDR / labo : {}"]
+TEMPLATES.update({
+    "📏 Scan pour la coordination lancé : {} · RBW {} kHz · {} min.": "📏 Coordination scan started: {} · RBW {} kHz · {} min.",
+    "📏 Un scan pour la coordination est déjà en cours ({}).": "📏 A coordination scan is already running ({}).",
+    "📱 A calé depuis le téléphone : {} MHz": "📱 A tuned from the phone: {} MHz",
+})
+EXACT.update({
+    "📏 Scan pour la coordination lancé : {} · RBW {} kHz · {} min.": "📏 Coordination scan started: {} · RBW {} kHz · {} min.",
+    "📏 Un scan pour la coordination est déjà en cours ({}).": "📏 A coordination scan is already running ({}).",
+    "📱 A calé depuis le téléphone : {} MHz": "📱 A tuned from the phone: {} MHz"})
+EXACT["📱 Le poste SDR est arrêté : rien à caler."] = "📱 The SDR station is stopped: nothing to tune."
+WEB += [
+    ('>Toucher le spectre = caler le récepteur A du PC à cet endroit (code PIN). Niveaux en dBFS (ce que reçoit le SDR).<', ">Tap the spectrum = tune the PC's receiver A there (PIN code). Levels in dBFS (what the SDR receives).<"),
+    ('<div class="empty">Aucun de tes micros dans la fenêtre du SDR</div>', '<div class="empty">None of your mics in the SDR window</div>'),
+    ('>🎧 A ici<', '>🎧 A here<'),
+    ('" · 🧪 SDR démo (simulé)"', '" · 🧪 SDR demo (simulated)"'),
+    ('alert("Code PIN incorrect.")', 'alert("Wrong PIN code.")'),
+    ('alert("Refusé ("+r.status+")")', 'alert("Refused ("+r.status+")")'),
+    ('<b>🧪 Labo · en direct</b>', '<b>🧪 Lab · live</b>'),
+    ('<b>Niveau de chaque modèle (dBFS)</b>', '<b>Level of each model (dBFS)</b>'),
+    ('<b>Spectre du son (20 Hz – 20 kHz)</b>', '<b>Audio spectrum (20 Hz – 20 kHz)</b>'),
+    ('<b>Stéréo reçue : gauche / droite</b>', '<b>Received stereo: left / right</b>'),
+    ('>Lecture seule : les réglages du labo se font sur le PC (panneau « Labo · En direct »).<', '>Read-only: lab settings are made on the PC (« Lab · Live » panel).<'),
+    (' · crête ${', ' · peak ${'),
+    (' · écart au son reçu ${', ' · gap to received sound ${'),
+    ('<div class="empty">Aucun modèle coché dans le labo</div>', '<div class="empty">No model ticked in the lab</div>'),
+]

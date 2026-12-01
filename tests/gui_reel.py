@@ -2236,6 +2236,37 @@ if win.web is not None:
     wait(800)
     check("📱 écoute arrêtée sur le PC", win._listen.worker is None)
     win._listen.close()
+    # 8.2.1 : vues 📡 SDR / 🧪 Labo, 🌊 waterfall gardé par le PC, 📏 scan de coordination lancé du téléphone
+    for _v in ("sdr", "labo", "waterfall", "terrain"):
+        win.web_cfg["views"][_v] = True
+    _pg8 = _o8.open(_b8 + "/", timeout=5).read().decode("utf-8")
+    check("📱 page : vues SDR et Labo ajoutées", "EXT.sdr" in _pg8 and "EXT.labo" in _pg8 and 'id="cgo"' in _pg8)
+    wait(2500)
+    _wj = _json8.loads(_o8.open(_b8 + "/waterfall.json", timeout=5).read())
+    check("📱 waterfall : historique gardé par le PC", len(_wj.get("rows") or []) >= 1, str(len(_wj.get("rows") or [])))
+    for _p in ("/sdr.json?lang=en", "/labo.json"):
+        _sj = _json8.loads(_o8.open(_b8 + _p, timeout=5).read())
+        check(f"📱 {_p} répond", "on" in _sj, str(_sj)[:120])
+
+    def _postT(obj, path="/terrain"):
+        try:
+            return _o8.open(_ur8.Request(_b8 + path, data=_json8.dumps(obj).encode(),
+                                         headers={"Content-Type": "application/json"}, method="POST"), timeout=5).status
+        except Exception as e:  # noqa: BLE001
+            return getattr(e, "code", 0)
+    check("📱 SDR : caler A sans le bon PIN = refusé", _postT(dict(pin="0000", action="tune", f=606.0), "/sdr") == 403)
+    check("📱 scan coord : lancé", _postT(dict(pin="2468", action="cscan", place="Parking", rbw=30, minutes=2)) == 200)
+    _t0 = time.time()
+    while time.time() - _t0 < 6 and not (getattr(win, "_cscan", None) and win._cscan._state):
+        wait(200)
+    _ts = win.terrain_state().get("cscan") or {}
+    check("📱 scan coord : en cours sur le PC", _ts.get("on") is True and _ts.get("place") == "Parking", str(_ts))
+    check("📱 scan coord : annulé", _postT(dict(pin="2468", action="cscan_stop")) == 200)
+    _t0 = time.time()
+    while time.time() - _t0 < 6 and win._cscan._state:
+        wait(200)
+    check("📱 scan coord : arrêté", not win._cscan._state)
+    win._cscan.close()
     win.web_cfg.update(on=False, pin="")
     step("web off", win.apply_web)
 os.environ["FAKE_IQ_CARRIERS"] = ""

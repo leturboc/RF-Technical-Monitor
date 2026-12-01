@@ -32,8 +32,122 @@ class SdrPostsMixin:
         if br is None:
             br = self._v8_bridge = V8Bridge()
             br.req.connect(self.web_listen_do, Qt.ConnectionType.QueuedConnection)
-        return ({"/ecoute.pcm": (("ecoute",), self.web_listen_pcm), "/ecoute.json": (("ecoute",), self.web_listen_json)},
-                {"/ecoute": (listen_request, br.req.emit)})
+        b2 = getattr(self, "_sdr_bridge", None)                # 8.2.1 : vue web 📡 SDR (caler A depuis le téléphone)
+        if b2 is None:
+            b2 = self._sdr_bridge = V8Bridge()
+            b2.req.connect(self.web_sdr_do, Qt.ConnectionType.QueuedConnection)
+        if getattr(self, "_web82_tm", None) is None:           # données préparées dans le fil de l'interface, 3 fois / s,
+            tm = self._web82_tm = QtCore.QTimer(self)          # seulement si quelqu'un regarde
+            tm.timeout.connect(self._web82_tick)
+            tm.start(330)
+        return ({"/ecoute.pcm": (("ecoute",), self.web_listen_pcm), "/ecoute.json": (("ecoute",), self.web_listen_json),
+                 "/sdr.json": (("sdr",), lambda qs: self._web82_get("sdr", qs)),
+                 "/labo.json": (("labo",), lambda qs: self._web82_get("labo", qs)),
+                 "/waterfall.json": (("waterfall",), lambda qs: (json.dumps(dict(rows=list(getattr(
+                     self, "_wf_hist", None) or ())), ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8"))},
+                {"/ecoute": (listen_request, br.req.emit), "/sdr": (sdr_web_request, b2.req.emit)})
+
+    # ---- 8.2.1 : 📡 spectre du SDR et 🧪 labo (lecture) sur le téléphone
+    def _web82_get(self, k, qs=""):
+        """Fil du serveur web : renvoie les derniers octets préparés (un dict remplacé d'un bloc), dans la langue de la
+        page (« lang=en » dans l'adresse)."""
+        lang = "en" if "lang=en" in (qs or "") else "fr"
+        b = (getattr(self, "_web82", None) or {}).get(k + ":" + lang) or b'{"on":false}'
+        return b, "application/json; charset=utf-8"
+
+    @staticmethod
+    def _web82_tr(o, tr, key=""):
+        """Traduit les textes d'un état web, sauf les noms de micros (ceux de l'utilisateur ne se traduisent jamais)."""
+        if isinstance(o, str):
+            return o if key == "mic" else tr(o)
+        if isinstance(o, list):
+            return [MainWindow._web82_tr(x, tr, key) for x in o]
+        if isinstance(o, dict):
+            return {k_: MainWindow._web82_tr(v, tr, "mic" if (key == "mics" and k_ == "name") or k_ == "src_raw" else k_)
+                    for k_, v in o.items()}
+        return o
+
+    def _web82_pack(self, out, k, st):
+        """Les deux langues : la page en français reçoit l'état tel que l'appli l'affiche, la page anglaise sa traduction
+        (si l'appli est déjà en anglais, les deux sont en anglais)."""
+        d = lambda x: json.dumps(x, ensure_ascii=False).encode("utf-8")
+        out[k + ":fr"] = d(st)
+        out[k + ":en"] = d(st if TR else self._web82_tr(st, en_translator()))
+
+    def _web82_tick(self):
+        web = getattr(self, "web", None)
+        if web is None:
+            return
+        out = dict(getattr(self, "_web82", None) or {})
+        try:
+            if self.web_cfg["views"].get("waterfall"):         # 🌊 le PC garde l'historique : revenir sur la vue
+                self._wf_hist_add(out)                         # (ou recharger la page) ne l'efface plus
+            if web.watching(("sdr",)):
+                self._web82_pack(out, "sdr", self.web_sdr_state())
+            lab = getattr(self, "_sdrlab", None)
+            watch_lab = web.watching(("labo",))
+            if lab is not None:
+                lab.web_on = watch_lab
+                if watch_lab:
+                    self._web82_pack(out, "labo", lab.web_state())
+        except Exception as e:  # noqa: BLE001
+            log_crash("web", f"page web SDR / labo : {e!r}")
+        self._web82 = out
+
+    WF_HIST_S = 180                                            # secondes gardées pour le waterfall de la page web
+
+    def _wf_hist_add(self, out):
+        """Une ligne par seconde au plus (spectre réduit à 240 points par bande, dB entiers), 3 minutes gardées."""
+        hist = getattr(self, "_wf_hist", None)
+        if hist is None:
+            hist = self._wf_hist = deque(maxlen=self.WF_HIST_S)
+        now = time.time()
+        stale = max(15.0, 4 * self.last_cycle)
+        ks = [k for k in self.latest if k != ZOOM_ID and now - self.latest_t.get(k, 0) <= stale]
+        t = max((self.latest_t.get(k, 0.0) for k in ks), default=0.0)
+        if not ks or (hist and t - hist[-1]["t"] < 1.0):
+            return
+        names = {b["id"]: b["name"] for b in self.scan_bands()}
+        ks.sort(key=lambda k: float(self.latest[k][0][0]) if len(self.latest[k][0]) else 0.0)
+        segs = [(names.get(k, f"{self.latest[k][0][0]:.0f}–{self.latest[k][0][-1]:.0f} MHz"), self.latest[k][0],
+                 self.latest[k][1], None) for k in ks]
+        hist.append(dict(t=round(t, 2), bands=[dict(name=b["name"], f=b["f"], l=b["l"])
+                                                for b in web_spectrum(segs, n_max=240, nd=0)]))
+
+    def web_sdr_state(self):
+        """Ce que montre la vue web 📡 SDR : spectre du poste 1 (moyenne + crête), A / B, tes micros, l'écoute."""
+        e = getattr(self, "sdr_eng", None)
+        if e is None or not e.running() or e.last is None:
+            return dict(on=False, msg=TR("Le poste SDR est arrêté (▶ dans le Récepteur, ou 🧪 SDR démo)."))
+        fr = e.last
+        F, A = web_series(fr["F"], fr["avg"], 500)
+        _F, M = web_series(fr["F"], fr.get("mx", fr["avg"]), 500)
+        lo, hi = (F[0], F[-1]) if F else (0.0, 0.0)
+        mics = []
+        for w in e.ws() or []:
+            f = float(w["freq"])
+            if lo <= f <= hi:
+                txt_, tone_, col_ = self.sig_view(w)
+                mics.append(dict(name=w.get("name") or "", f=round(f, 4), tone=tone_, color=col_))
+        dem = e.demod or {}
+        info, _t = e.info_text() if hasattr(e, "info_text") else ("", "")
+        return dict(on=True, F=F, avg=A, mx=M, a=e.a, b=e.b if e.b_on else None, mics=mics, t=round(time.time(), 2),
+                    demo=e.kind() == "demo", name=e.name(), lv=None if fr.get("lv_a") is None else round(fr["lv_a"], 1),
+                    mode=TR(LISTEN_MODES.get(dem.get("mode", ""), {}).get("name", "")),
+                    comp=TR(COMPANDERS.get(dem.get("compander") or "none", {}).get("name", "")), info=info)
+
+    def web_sdr_do(self, cmd):
+        """📱 Toucher le spectre du SDR sur le téléphone = caler le récepteur A (code PIN vérifié par le serveur)."""
+        e = getattr(self, "sdr_eng", None)
+        if e is None or not e.running():
+            self.set_status(TR("📱 Le poste SDR est arrêté : rien à caler."))
+            return
+        w = e.mic_at(cmd["f"]) if hasattr(e, "mic_at") else None
+        if w is not None:
+            self.sdr_tune_mic(w)
+        else:
+            e.set_a(cmd["f"])
+        self.set_status(TR("📱 A calé depuis le téléphone : {} MHz").format(f"{cmd['f']:.4f}"))
 
     def open_incidents(self):
         """9. 📦 Rejouer un incident SDR : choisir son dossier (journaux/incidents/date/incident_…)."""
@@ -689,6 +803,52 @@ async function ePull(){if(route()!=="ecoute"||!EA)return;
  const buf=EA.createBuffer(1,n,rate),ch=buf.getChannelData(0);for(let i=0;i<n;i++)ch[i]=h.getInt16(12+2*i,true)/32768;
  const s=EA.createBufferSource();s.buffer=buf;s.connect(EA.destination);const now=EA.currentTime;
  if(ENEXT<now+0.05||ENEXT>now+1.5)ENEXT=now+0.25;s.start(ENEXT);ENEXT+=n/rate}
+"""
+
+WEB_VIEWS.append(("sdr", "📡", "SDR", "Le spectre en direct du SDR autour de A, tes micros ; toucher = écouter là"))
+WEB_VIEWS.append(("labo", "🧪", "Labo", "Le labo en direct : niveau, spectre du son et stéréo de chaque modèle (lecture)"))
+WEB_VIEW_KEYS.extend(["sdr", "labo"])
+# 8.2.1 : vues 📡 SDR et 🧪 Labo (lecture seule, sauf « toucher = caler A » protégé par le code PIN)
+WEB_EXTRA_JS += r"""
+function pl(cv,ser,o){const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+ if(cv.width!==W*dpr){cv.width=W*dpr;cv.height=H*dpr}const g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);
+ g.fillStyle="#0b0b0e";g.fillRect(0,0,W,H);const L=o.lx?Math.log10:(v=>v),x0=L(o.x0),x1=L(o.x1),X=v=>30+(L(v)-x0)/(x1-x0)*(W-34),Y=v=>4+(o.y1-v)/(o.y1-o.y0)*(H-20);
+ g.strokeStyle="rgba(255,255,255,.08)";g.fillStyle="#8e8e93";g.font="10px sans-serif";g.lineWidth=1;
+ for(let v=Math.ceil(o.y0/10)*10;v<=o.y1;v+=(o.y1-o.y0)>60?20:10){g.beginPath();g.moveTo(30,Y(v));g.lineTo(W,Y(v));g.stroke();g.fillText(v,2,Y(v)+3)}
+ (o.xt||[]).forEach(v=>{g.beginPath();g.moveTo(X(v),4);g.lineTo(X(v),H-16);g.stroke();g.fillText(v>=1000&&o.lx?(v/1000)+"k":String(v),X(v)-8,H-4)});
+ (o.marks||[]).forEach(m=>{g.strokeStyle=m.c;g.setLineDash(m.d?[4,3]:[]);g.beginPath();g.moveTo(X(m.x),4);g.lineTo(X(m.x),H-16);g.stroke();g.setLineDash([]);if(m.t){g.fillStyle=m.c;g.fillText(m.t,X(m.x)+2,(m.y||14))}});
+ ser.forEach(s=>{g.strokeStyle=s.c;g.lineWidth=s.w||1.3;g.beginPath();let pen=0;for(let i=0;i<s.x.length;i++){const y=s.y[i];if(y==null||s.x[i]<=0&&o.lx){pen=0;continue}const px=X(s.x[i]),py=Y(Math.max(o.y0,Math.min(o.y1,y)));if(pen)g.lineTo(px,py);else{g.moveTo(px,py);pen=1}}g.stroke()})}
+function sTick(sp){return sp<1.5?0.2:(sp<5?0.5:1)}
+let SD=null,ST=null,LD=null,LT=null;
+EXT.sdr={mount(el){el.innerHTML=`<div class="hb"><b id="sh">📡 SDR</b><div class="sub" id="ss"></div></div><div class="plot"><canvas id="scv" style="height:240px"></canvas></div><canvas id="swf" style="width:100%;height:150px;display:block;margin-top:4px"></canvas><div class="mut" style="margin:6px 0">Toucher le spectre = caler le récepteur A du PC à cet endroit (code PIN). Niveaux en dBFS (ce que reçoit le SDR).</div><div class="alist" id="sm"></div>`;
+ $("#scv").onclick=ev=>{if(!SD||!SD.on)return;const r=ev.target.getBoundingClientRect(),W=r.width,f=SD.F[0]+(ev.clientX-r.left-30)/(W-34)*(SD.F[SD.F.length-1]-SD.F[0]);sCmd(f)};
+ if(!ST)ST=setInterval(sPull,400);sPull()},update(st){}};
+async function sPull(){if(route()!=="sdr")return;let r;try{r=await api("sdr.json?lang="+document.documentElement.lang)}catch(e){return}if(!r.ok)return;SD=await r.json();sDraw()}
+function sDraw(){const d=SD||{};$("#sh").textContent="📡 "+(d.name||"SDR")+(d.demo?" · 🧪 SDR démo (simulé)":"");
+ if(!d.on){$("#ss").textContent=d.msg||"";return}
+ $("#ss").textContent="A = "+(d.a!=null?d.a.toFixed(4):"—")+" MHz"+(d.lv!=null?" · "+d.lv+" dBFS":"")+(d.b!=null?" · B = "+d.b.toFixed(4)+" MHz":"")+" · "+(d.mode||"")+(d.comp?" · "+d.comp:"")+(d.info?" · "+d.info:"");
+ const F=d.F,x0=F[0],x1=F[F.length-1],ys=d.mx.filter(v=>v!=null),hi=Math.max(-10,Math.ceil((Math.max(...ys)+5)/10)*10),lo=hi-90;
+ const mk=[{x:d.a,c:"#ffd60a",t:"A"}].concat(d.b!=null?[{x:d.b,c:"#64d2ff",t:"B",d:1}]:[]).concat((d.mics||[]).map((m,i)=>({x:m.f,c:m.color||"#8e8e93",t:m.name,d:1,y:28+12*(i%3)})));
+ const st=sTick(x1-x0),xt=[...Array(60).keys()].map(i=>+((Math.ceil(x0/st)+i)*st).toFixed(1)).filter(v=>v<=x1);
+ pl($("#scv"),[{x:F,y:d.mx,c:"rgba(255,159,10,.55)",w:1},{x:F,y:d.avg,c:"#64d2ff",w:1.4}],{x0:x0,x1:x1,y0:lo,y1:hi,marks:mk,xt:xt});
+ const wf=$("#swf"),W=wf.clientWidth,H=wf.clientHeight;if(W&&H){if(wf.width!==W){wf.width=W;wf.height=H}const g=wf.getContext("2d");
+  g.drawImage(wf,0,0,W,H-2,0,2,W,H-2);for(let i=0;i<W;i++){const k=Math.floor(i/W*F.length),v=d.avg[k];const t=v==null?0:Math.max(0,Math.min(1,(v-lo)/(hi-lo)));
+   g.fillStyle=`hsl(${240-240*t},90%,${15+45*t}%)`;g.fillRect(i,0,1,2)}}
+ $("#sm").innerHTML=(d.mics||[]).map(m=>`<div class="row" style="border-left-color:${m.color||"#64748b"}"><div class="x"><b>${esc(m.name)}</b><div class="mut">${m.f.toFixed(3)} MHz</div></div><button class="ackbtn" data-sf="${m.f}">🎧 A ici</button></div>`).join("")||'<div class="empty">Aucun de tes micros dans la fenêtre du SDR</div>'}
+document.addEventListener("click",e=>{const b=e.target.closest("button[data-sf]");if(b)sCmd(+b.dataset.sf)});
+async function sCmd(f){let pin=LS.get("pin","");if(!pin){pin=prompt("Code PIN (réglé sur le PC de surveillance) :")||"";if(!pin)return}
+ let r;try{r=await post("sdr",{pin:pin,action:"tune",f:f})}catch(x){alert("PC injoignable");return}
+ if(r.ok){LS.set("pin",pin);setTimeout(sPull,500);return}if(r.status===403){LS.set("pin","");alert("Code PIN incorrect.")}else alert("Refusé ("+r.status+")")}
+EXT.labo={mount(el){el.innerHTML=`<div class="hb"><b>🧪 Labo · en direct</b> <span id="lbd"></span><div class="sub" id="lsrc"></div><div class="sub" id="lmsg"></div></div><div class="tools"><b>Niveau de chaque modèle (dBFS)</b></div><div class="plot"><canvas id="lc1" style="height:170px"></canvas></div><div class="tools"><b>Spectre du son (20 Hz – 20 kHz)</b></div><div class="plot"><canvas id="lc2" style="height:170px"></canvas></div><div class="tools"><b>Stéréo reçue : gauche / droite</b></div><div class="plot"><canvas id="lc3" style="height:120px"></canvas></div><div class="sub" id="lst"></div><div class="alist" id="ltb"></div><div class="mut" style="margin-top:8px">Lecture seule : les réglages du labo se font sur le PC (panneau « Labo · En direct »).</div>`;
+ if(!LT)LT=setInterval(lPull,600);lPull()},update(st){}};
+async function lPull(){if(route()!=="labo")return;let r;try{r=await api("labo.json?lang="+document.documentElement.lang)}catch(e){return}if(!r.ok)return;LD=await r.json();lDraw()}
+function lDraw(){const d=LD||{},b=(d.badges||{}).live||{};$("#lbd").textContent=[b.prov_txt,b.valid_txt].filter(x=>x).join(" · ");$("#lsrc").textContent=d.src||"";$("#lmsg").textContent=d.on?"":(d.msg||"");
+ if(!d.on)return;const ms=d.models||[];
+ pl($("#lc1"),ms.map(m=>({x:m.t,y:m.lv,c:m.color})),{x0:-60,x1:0,y0:-70,y1:5,xt:[-60,-45,-30,-15,0]});
+ const fs=ms.filter(m=>m.fft).map(m=>({x:m.fft[0],y:m.fft[1],c:m.color,w:1}));if(d.fin)fs.unshift({x:d.fin[0],y:d.fin[1],c:"#d1d1d6",w:1.4});
+ pl($("#lc2"),fs,{x0:20,x1:20000,y0:-120,y1:0,lx:1,xt:[50,100,500,1000,5000,10000]});
+ const s=d.stereo||{t:[]};pl($("#lc3"),[{x:s.t,y:s.l,c:"#64d2ff"},{x:s.t,y:s.r,c:"#ff453a"}],{x0:-60,x1:0,y0:-70,y1:5,xt:[-60,-30,0]});$("#lst").textContent=s.txt||"";
+ $("#ltb").innerHTML=ms.map(m=>`<div class="row" style="border-left-color:${m.color}"><div class="x"><b style="color:${m.color}">${esc(m.name)}</b><div class="mut">${m.rms!=null?m.rms+" dBFS":"—"} · crête ${m.pk!=null?m.pk+" dBFS":"—"} · écart au son reçu ${m.gap!=null?(m.gap>0?"+":"")+m.gap+" dB":"—"}</div></div></div>`).join("")||'<div class="empty">Aucun modèle coché dans le labo</div>'}
 """
 
 

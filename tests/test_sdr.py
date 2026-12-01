@@ -1439,5 +1439,30 @@ ok("IEM simulé reçu fort (niveau −2 à −5 dB : la stéréo souffle moins)"
    all(-6 < s_["lvl"] <= -2 for s_ in ns["demo_sdr_plan"]([dict(f=606.0 + i_, name=f"IEM {i_}", kind="stereo")
                                                            for i_ in range(4)]) if s_["kind"] == "fm_st"))
 
+# 8.2.1 : téléphone (scan coord, vue SDR) et export EazyRF
+tr_ = ns["terrain_request"]
+c_ = tr_(dict(action="cscan", place="  Grande   scène ", rbw="10", minutes=500, label="jardin"))
+ok("terrain : cscan lu (lieu nettoyé, RBW, minutes bornées)", c_["place"] == "Grande scène" and c_["rbw"] == 10
+   and c_["minutes"] == 120 and c_["label"] == "jardin")
+ok("terrain : RBW inconnue -> 30 kHz", tr_(dict(action="cscan", place="A", rbw=55))["rbw"] == 30)
+for bad_ in (dict(action="cscan"), dict(action="cscan", place="A", minutes="x"), dict(action="boom")):
+    try:
+        tr_(bad_); ok(f"terrain : refusé {bad_}", False)
+    except ValueError:
+        ok(f"terrain : refusé {bad_}", True)
+ok("terrain : cscan_stop sans lieu", tr_(dict(action="cscan_stop"))["action"] == "cscan_stop")
+sw_ = ns["sdr_web_request"]
+ok("web SDR : tune lu", sw_(dict(action="tune", f="606.12345")) == dict(action="tune", f=606.1235))
+for bad_ in (dict(action="tune", f=0.1), dict(action="tune", f="x"), dict(action="play", f=600)):
+    try:
+        sw_(bad_); ok(f"web SDR : refusé {bad_}", False)
+    except ValueError:
+        ok(f"web SDR : refusé {bad_}", True)
+x_ = np.linspace(600, 610, 2000); y_ = np.full(2000, -100.0); y_[777] = -20.0; y_[5] = np.nan
+X_, Y_ = ns["web_series"](x_, y_, 500)
+ok("web_series : ≤ 500 points, le pic reste", len(X_) <= 500 and max(v for v in Y_ if v is not None) == -20.0)
+F_ = np.array([470.0, 470.025]); L_ = np.array([-104.53, -99.0])
+ok("export EazyRF = texte WWB", ns["scan_write"](F_, L_, "eazyrf") == ns["scan_write"](F_, L_, "wwb"))
+
 print("\nÉCHECS:", fails)
 sys.exit(1 if fails else 0)

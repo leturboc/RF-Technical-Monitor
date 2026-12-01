@@ -805,6 +805,18 @@ class ExportScanDialog(QtWidgets.QDialog):
         self.header = QtWidgets.QCheckBox("Ligne d'en-tête")
         self.header.setChecked(p.get("header", True))
         self.range = RangeBox(parent)
+        self.preset = QtWidgets.QComboBox()                 # 8.2.1 (Clément : « pas d'export de scan pour EazyRF »)
+        self.preset.addItem("— à la main (réglages ci-dessous) —", "")
+        self.preset.addItem("EazyRF / Shure WWB : MHz, virgule, point décimal, sans en-tête", "eazyrf")
+        self.preset.setToolTip("EazyRF importe les scans au format WWB (« 470.000,-104.5 ») : ce choix règle tout pour lui.")
+
+        def _pre(*_):
+            if self.preset.currentData() == "eazyrf":
+                for c_, v_ in ((self.unit, "MHz"), (self.delim, ","), (self.dec, ".")):
+                    c_.setCurrentIndex(max(0, c_.findData(v_)))
+                self.header.setChecked(False)
+        self.preset.currentIndexChanged.connect(_pre)
+        form.addRow("Pour :", self.preset)
         form.addRow("Contenu :", self.src)
         form.addRow("Bandes :", self.scope)
         form.addRow("Plage :", self.range)

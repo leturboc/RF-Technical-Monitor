@@ -4734,8 +4734,9 @@ def scan_crop(F, *cols, lo=None, hi=None):
 
 def scan_write(F, L, fmt="wwb", sep=";", dec=",", funit="MHz", lunit="dbm", header=True, title=""):
     """Écrit un scan comme les vrais exports (fichiers de Clément, 7.32) : « wwb », « wsm », « wisycom », « tti »,
-    ou « csv » (personnalisé : séparateur, décimale, unités, en-tête)."""
-    if fmt == "wwb":
+    ou « csv » (personnalisé : séparateur, décimale, unités, en-tête). 8.2.1 : « eazyrf » = le format WWB, celui
+    qu'EazyRF importe (vérifié par Clément le 04/11/2026)."""
+    if fmt in ("wwb", "eazyrf"):
         return wwb_scan_text(F, L)
     if fmt == "tti":                              # TTI (vrai fichier de Clément) : « 470.0000,-88.0 », CRLF
         return "".join(f"{float(f):.4f},{float(l):.1f}\r\n" for f, l in zip(F, L)
@@ -5864,7 +5865,7 @@ WEB_VIEWS = [("liste", "📋", "Liste", "Toutes les fréquences, filtrables par 
              ("terrain", "🎒", "Terrain", "tinySA volant : dire à quelle(s) scène(s) il est et garder des scans pour la coordination"),
              ("tech", "🛠", "Tech", "Gérer le serveur : surveillance, seuils, fréquences, tinySA (accès protégé)")]
 WEB_VIEW_KEYS = [k for k, *_ in WEB_VIEWS]
-WEB_VIEWS_HIDDEN = ("terrain", "tech", "ecoute")   # cachées tant qu'on ne les coche pas (outils de l'équipe HF, écoute)
+WEB_VIEWS_HIDDEN = ("terrain", "tech", "ecoute", "sdr", "labo")   # 8.2.1 : + spectre du SDR et labo (lecture)   # cachées tant qu'on ne les coche pas (outils de l'équipe HF, écoute)
 _WEB_BASE_VIEWS = tuple(WEB_VIEW_KEYS)   # 7.68 : vues écrites dans WEB_PAGE ; celles ajoutées ensuite (V8) = VIEWS_X
 
 
@@ -6132,7 +6133,7 @@ const EXT={};   // 7.68 : vues ajoutées par une autre version (V8) : EXT[clé]=
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-let editing=false,D=null,last=0,cur="",mounted=null,spec=null,specT=0,wf=null,busy=false;
+let editing=false,D=null,last=0,cur="",mounted=null,spec=null,specT=0,wf=null,wfNeed=true,busy=false;
 const lay=r=>r.scene+(r.group?" › "+r.group:"");
 function route(){const h=(location.hash||"").replace(/^#\/?/,"");return h}
 async function api(u,o){return fetch(u,Object.assign({cache:"no-store",credentials:"same-origin"},o||{}))}
@@ -6171,7 +6172,7 @@ async function tick(){if(busy)return;busy=true;try{
 function clock(){const n=new Date();$("#clock").textContent=n.toLocaleTimeString("fr-FR",{hour12:false})}
 setInterval(clock,500);clock();setInterval(tick,1000);tick();
 window.addEventListener("hashchange",()=>{render();tick()});
-window.addEventListener("resize",()=>{if(mounted==="spectre"||mounted==="waterfall"){wf=null;draw()}else if(mounted==="mur")render()});
+window.addEventListener("resize",()=>{if(mounted==="spectre"||mounted==="waterfall"){wf=null;wfNeed=true;draw()}else if(mounted==="mur")render()});
 // ---------- rendu
 function render(){if(!D)return;const st=D.state,v0=route(),v=(v0===""||D.views.includes(v0))?v0:"";
  $("#t").textContent=st.title||"RF Technical Monitor";document.title=st.title||"RF Technical Monitor";$("#lt").textContent=st.title||"RF Technical Monitor";
@@ -6182,7 +6183,7 @@ function render(){if(!D)return;const st=D.state,v0=route(),v=(v0===""||D.views.i
  $("#me").textContent="👤 "+(D.me||"Invité");
  $("#nav").innerHTML=`<a href="#/" class="${v===""?"on":""}">🏠 Accueil</a>`+D.views.map(k=>`<a href="#/${k}" class="${v===k?"on":""}">${VIEWS[k][0]} ${VIEWS[k][1]}</a>`).join("");
  $("#al").innerHTML=(v==="alarmes"||v==="regie")?"":st.alarms.filter(a=>!a.acked).slice(0,3).map(alHtml).join("");
- if(mounted!==v){mounted=v;wf=null;mount(v)}update(v)}
+ if(mounted!==v){mounted=v;wf=null;wfNeed=true;mount(v)}update(v)}
 function alHtml(a){return `<div class="al${a.acked?" ack":""}"><div class="x">⚠ ${esc(a.kind)} — ${esc(a.name)}<small>${a.freq?a.freq.toFixed(3)+" MHz":""}${a.layer?" · "+esc(a.layer):""}${a.info?" · "+esc(a.info):""}${a.acked?" · acquittée":""}${a.hint?`<span class="hint">→ ${esc(a.hint)}</span>`:""}</small></div>${D.ack&&!a.acked?`<button data-id="${a.id}">Acquitter</button>`:""}</div>`}
 document.addEventListener("click",e=>{const b=e.target.closest("button[data-id]");if(b)ack(b.dataset.id==="all"?"all":+b.dataset.id)});
 async function ack(id){let pin=LS.get("pin","");if(!pin){pin=prompt("Code PIN (réglé sur le PC de surveillance) :")||"";if(!pin)return}
@@ -6232,7 +6233,7 @@ function mount(v){const el=$("#view");
  if(v==="mur"){el.innerHTML=`<div class="tools">${layerSel("flt")}<label class="sw"><input type="checkbox" id="oo"> Occupées / faibles seulement</label><button class="btn" id="fs">⛶ Plein écran</button></div><div class="wall" id="g"></div>`;
   keepLayer("flt");$("#oo").onchange=()=>update(v);$("#fs").onclick=()=>{const g=$("#view");(g.requestFullscreen?g.requestFullscreen():g.webkitRequestFullscreen&&g.webkitRequestFullscreen())};return}
  if(v==="spectre"||v==="waterfall"){el.innerHTML=`<div class="tools"><select class="in" id="band"></select>${v==="spectre"?'<label class="sw"><input type="checkbox" id="mh" checked> Max hold</label><label class="sw"><input type="checkbox" id="rm"> Rémanence</label>':""}<label class="sw"><input type="checkbox" id="mk" checked> Mes fréquences</label></div><div class="plot"><canvas id="cv"></canvas><div class="read" id="rd"></div></div><div class="legend" id="lg"></div>`;
-  $("#band").onchange=()=>{LS.set("band",$("#band").value);wf=null;pers=null;draw()};
+  $("#band").onchange=()=>{LS.set("band",$("#band").value);wf=null;wfNeed=true;pers=null;draw()};
   const rmc=$("#rm");if(rmc){rmc.checked=LS.get("rm","")==="1";rmc.onchange=()=>{LS.set("rm",rmc.checked?"1":"");pers=null;draw()}}["mh","mk"].forEach(i=>{const c=$("#"+i);if(c)c.onchange=()=>draw()});
   const cv=$("#cv");cv.onpointermove=cv.onpointerdown=e=>readout(e);cv.onpointerleave=()=>{$("#rd").textContent=""};return}
  if(v==="chasse"){const h=D.state.hunt||{};el.innerHTML=`<div class="tools"><input class="in" id="hf" type="number" step="0.001" inputmode="decimal" value="${h.f||""}" placeholder="MHz" style="max-width:140px"><select class="in" id="hs">${[1,2,5,10].map(x=>`<option value="${x}"${x==(h.span||2)?" selected":""}>± ${x/2} MHz</option>`).join("")}</select><select class="in" id="hd">${(h.devs||[]).map((n,i)=>`<option value="${i}"${i==(h.dev!=null?h.dev:(h.devs||[]).length-1)?" selected":""}>${esc(n)}</option>`).join("")}</select><label class="sw"><input type="checkbox" id="hfo"${h.follow?" checked":""}> Suivre le plus fort</label></div><div class="tools"><button class="btn pri" id="hgo" style="width:auto;margin:0"></button><button class="btn" id="hrs">↺ Max à zéro</button><label class="sw"><input type="checkbox" id="hmu"> Muet</label></div><div class="hb"><div class="lv" id="hl">—</div><div class="bar"><i id="hbar" style="width:0%"></i></div><div class="sub" id="hsub">Branche le tinySA portable, choisis la fréquence puis « Chasser ». Le téléphone bippe plus vite et plus aigu quand tu te rapproches.</div></div><div class="tools hidden" id="hmt"><b>🗺 Où suis-je ?</b></div><div class="sub hidden" id="hmh">Touche le plan là où tu es : le niveau de la chasse y est noté (carte de chaleur sur le PC).</div><div id="hmap" class="hidden" style="position:relative;margin:8px 0"><img id="hmi" alt="" style="width:100%;border-radius:12px;display:block;cursor:crosshair"><div id="hdots"></div></div><div class="tools"><button class="btn hidden" id="hun">↶ Retirer mon dernier point</button></div>`;
@@ -6243,12 +6244,14 @@ function mount(v){const el=$("#view");
   $("#hun").onclick=()=>huntCmd({action:"unmark"});return}
  if(v==="tech"){el.innerHTML=`<div id="tlog" class="hb hidden"><b>🛠 Accès Tech</b><div class="sub">Réservé à l’équipe HF : mot de passe Tech, puis accord sur le PC de surveillance.</div><div class="tools"><input class="in" id="tpw" type="password" placeholder="Mot de passe Tech" autocomplete="current-password"><button class="btn pri" id="tgo" style="width:auto;margin:0">Demander l’accès</button></div><div class="sub" id="terr"></div></div><div id="twait" class="hb hidden"><b>⏳ En attente</b><div class="sub">Accepte la demande sur le PC de surveillance (fenêtre « Accès Tech »).</div></div><div id="toff" class="hb hidden"><div class="sub">Page Tech désactivée : règle un mot de passe Tech sur le PC (🔔 Alertes et page web).</div></div><div id="tapp" class="hidden"><div class="tools"><b id="trun"></b><button class="btn pri" id="tstart" style="width:auto;margin:0">▶ Démarrer</button><button class="btn" id="tstop">■ Arrêter</button><button class="btn" id="tsnz">🔕 Silence 15 min</button><button class="btn" id="tack">✔ Tout acquitter</button><button class="btn" id="tsave">💾 Enregistrer</button><button class="btn" id="tout">Quitter Tech</button></div><div class="tools hidden" id="tstb"><b>📸 État</b><select class="in" id="tstate"></select></div><div class="mut" id="tmsg2" style="margin-bottom:12px"></div><div class="tools"><b>Seuils</b><label class="sw">Occupé au-dessus de <input class="in" id="tocc" type="number" step="1" style="width:90px;min-width:0;flex:none"> dBm</label><label class="sw"><input type="checkbox" id="twon"> Faible dès</label><input class="in" id="twk" type="number" step="1" style="width:90px;min-width:0;flex:none"><label class="sw">TX absent après <input class="in" id="tabs" type="number" step="1" style="width:80px;min-width:0;flex:none"> s</label><button class="btn" id="tthr">Appliquer</button></div><div class="tools"><b>📡 Mes tinySA</b></div><div class="alist" id="tdevs"></div><div id="tsg" class="hb hidden"></div><div class="tools"><b>⌨ Ajouter des micros</b></div><textarea class="in" id="tqa" rows="3" style="width:100%;box-sizing:border-box;margin-bottom:8px" placeholder="HF1 558.2, HF2 574, IEM 606.5 PSM — ou colle un message"></textarea><div class="tools"><select class="in" id="tast"></select><input class="in" id="tasc" list="tscl" placeholder="Scène"><input class="in" id="tagr" list="tgrl" placeholder="Groupe"><datalist id="tscl"></datalist><datalist id="tgrl"></datalist><button class="btn pri" id="tadd" style="width:auto;margin:0">＋ Ajouter</button></div><div class="tools"><b>📋 Fréquences</b><input class="in" id="tq" placeholder="Chercher…"></div><div class="alist" id="tws"></div><div class="tools"><b>👥 Connectés</b></div><div class="alist" id="tcl"></div></div>`;
   techMount();return}
- if(v==="terrain"){el.innerHTML=`<div class="tools"><b>📍 Où est ce tinySA ?</b><select class="in" id="td"></select></div><div class="tools" id="tsc"></div><div class="tools"><button class="btn" id="tall">☑ Toutes</button><button class="btn pri" id="tap" style="width:auto;margin:0">📡 Ce tinySA est ici</button></div><div class="hb"><div class="sub" id="tlive"></div><div class="tools"><input class="in" id="tlab" placeholder="Étiquette (facultatif) : jardin, régie…" maxlength="40"><button class="btn pri" id="tsv" style="width:auto;margin:0">💾 Garder ce scan</button><button class="btn" id="trs">↺ Nouveau scan ici</button></div><div class="sub" id="tmsg"></div></div><div class="tools"><b>📈 Ce que voit le tinySA</b><label class="sw"><input type="checkbox" id="rm" checked> Rémanence</label><label class="sw"><input type="checkbox" id="mk"> Mes fréquences</label><select class="in" id="tmh"></select></div><div class="plot"><canvas id="cv"></canvas><div class="read" id="rd"></div></div><div class="legend" id="lg"></div><div class="tools"><b>📊 Scans gardés (pour la coordination)</b></div><div class="alist" id="tsaved"></div>`;
+ if(v==="terrain"){el.innerHTML=`<div class="tools"><b>📍 Où est ce tinySA ?</b><select class="in" id="td"></select></div><div class="tools" id="tsc"></div><div class="tools"><button class="btn" id="tall">☑ Toutes</button><button class="btn pri" id="tap" style="width:auto;margin:0">📡 Ce tinySA est ici</button></div><div class="hb"><div class="sub" id="tlive"></div><div class="tools"><input class="in" id="tlab" placeholder="Étiquette (facultatif) : jardin, régie…" maxlength="40"><button class="btn pri" id="tsv" style="width:auto;margin:0">💾 Garder ce scan</button><button class="btn" id="trs">↺ Nouveau scan ici</button></div><div class="sub" id="tmsg"></div></div><div class="hb"><b>📏 Scan pour la coordination</b><div class="sub">Le PC règle une RBW fine, balaye le temps choisi puis garde le scan sous ce lieu (les réglages sont remis ensuite).</div><div class="tools"><input class="in" id="cpl" list="cpll" placeholder="Lieu : scène, parking, loge…" maxlength="40"><datalist id="cpll"></datalist><select class="in" id="crb"><option value="10">RBW 10 kHz (lent)</option><option value="30" selected>RBW 30 kHz (conseillé)</option><option value="100">RBW 100 kHz (rapide)</option></select><select class="in" id="cmn"><option value="2">2 min</option><option value="5" selected>5 min</option><option value="10">10 min</option><option value="20">20 min</option></select><input class="in" id="clb" placeholder="Étiquette (facultatif)" maxlength="40"></div><div class="tools"><button class="btn pri" id="cgo" style="width:auto;margin:0">▶ Lancer le scan</button><button class="btn" id="cst">■ Annuler</button></div><div class="sub" id="ccs"></div></div><div class="tools"><b>📈 Ce que voit le tinySA</b><label class="sw"><input type="checkbox" id="rm" checked> Rémanence</label><label class="sw"><input type="checkbox" id="mk"> Mes fréquences</label><select class="in" id="tmh"></select></div><div class="plot"><canvas id="cv"></canvas><div class="read" id="rd"></div></div><div class="legend" id="lg"></div><div class="tools"><b>📊 Scans gardés (pour la coordination)</b></div><div class="alist" id="tsaved"></div>`;
   $("#td").onchange=()=>{$("#tsc").dataset.k="";$("#tsc").dataset.dirty="";update(v)};
   $("#tsc").onchange=()=>{$("#tsc").dataset.dirty="1"};
   $("#tall").onclick=()=>{const cs=[...document.querySelectorAll("#tsc input")],all=cs.every(c=>c.checked);cs.forEach(c=>c.checked=!all);$("#tsc").dataset.dirty="1"};
   $("#tap").onclick=()=>{$("#tsc").dataset.dirty="";terrain("assign",{scenes:tChecked()})};
   $("#tsv").onclick=()=>{terrain("save",{label:$("#tlab").value});$("#tlab").value=""};
+  $("#cgo").onclick=()=>{const p=$("#cpl").value.trim();if(!p){alert("Indique le lieu du scan.");return}terrain("cscan",{place:p,rbw:parseInt($("#crb").value),minutes:parseInt($("#cmn").value),label:$("#clb").value})};
+  $("#cst").onclick=()=>{if(confirm("Annuler le scan en cours ? Rien n’est gardé."))terrain("cscan_stop")};
   pers=null;["rm","mk"].forEach(i=>{$("#"+i).onchange=()=>{if(i==="rm")pers=null;draw()}});
   $("#tmh").onchange=()=>{LS.set("tmh",$("#tmh").value);pers=null;draw()};
   const cv=$("#cv");cv.onpointermove=cv.onpointerdown=e=>readout(e);cv.onpointerleave=()=>{$("#rd").textContent=""};
@@ -6305,6 +6308,9 @@ function update(v){const st=D.state;
   const tl=s=>{const l=lv[s],t=l?l.bands+" bande(s) en max hold · dernier balayage il y a "+l.age+" s":"pas encore de balayage";return esc(s+" : "+t)};
   $("#tlive").innerHTML=[d.live?"":esc(off)].concat(mine.length?mine.map(tl):[esc(none)]).filter(x=>x).join("<br>");
   $("#tmsg").textContent=T.msg||"";
+  const cs=T.cscan||{},dl=$("#cpll"),dk2=scs.join("|");if(dl.dataset.k!==dk2){dl.innerHTML=scs.map(s=>`<option value="${esc(s)}">`).join("");dl.dataset.k=dk2}
+  $("#ccs").textContent=cs.on?"⏳ Scan en cours : "+cs.place+" · RBW "+cs.rbw+" kHz"+" · ⏱ "+Math.floor(cs.left/60)+":"+String(cs.left%60).padStart(2,"0")+" / "+Math.round(cs.tot/60)+" min":(cs.msg||"");
+  $("#cgo").disabled=!!cs.on;$("#cst").classList.toggle("hidden",!cs.on);
   const sv=T.saved||[],noSv="Aucun scan gardé pour l’instant";
   const hs=sv.map(x=>`<div class="row" style="border-left-color:#64748b"><div class="x"><b>${esc(x.name)}</b><div class="mut">${esc(x.scene)} · ${x.lo.toFixed(1)}–${x.hi.toFixed(1)} MHz · ${x.n} points · ${new Date(x.t*1000).toLocaleString("fr-FR",{hour12:false,day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}${x.auto?" · mis à jour tout seul":""}</div></div><button class="ackbtn" data-del="${esc(x.name)}">🗑</button></div>`).join("");
   $("#tsaved").innerHTML=hs||`<div class="empty">${esc(noSv)}</div>`;
@@ -6317,6 +6323,7 @@ function update(v){const st=D.state;
  if(v==="spectre"||v==="waterfall"){const b=$("#band"),bs=(spec&&spec.bands)||[],want=LS.get("band","*");
   const opts='<option value="*">Toutes les bandes</option>'+bs.map(x=>`<option${x.name===want?" selected":""}>${esc(x.name)}</option>`).join("");
   if(b.dataset.o!==opts){b.innerHTML=opts;b.dataset.o=opts;b.value=bs.some(x=>x.name===want)?want:"*"}
+  if(v==="waterfall"&&wfNeed&&spec){wfNeed=false;wfLoad()}
   if(spec&&spec.t!==specT){specT=spec.t;if(v==="waterfall")wfAdd()}draw()}}
 // ---------- 🛠 Tech : gérer le serveur (mot de passe Tech, puis accord sur le PC)
 let TS=0,TJ=null;
@@ -6405,7 +6412,7 @@ function draw(){const cv=$("#cv");if(!cv||!spec)return;const ss=segs(),sp=span(s
  const[f0,f1]=sp,X=f=>PL+(f-f0)/(f1-f0)*(w-PL-8);
  c.font="11px system-ui";c.fillStyle=P.txt;c.strokeStyle=P.grid;c.lineWidth=1;c.textAlign="center";
  ticks(f0,f1,Math.max(3,Math.floor(w/90))).forEach(f=>{const x=X(f);c.beginPath();c.moveTo(x,PT);c.lineTo(x,h-PB);c.stroke();c.fillText(f.toFixed(f1-f0<5?2:(f1-f0<50?1:0)),x,h-8)});
- if(mounted==="waterfall"){wfDraw(c,w,h,f0,f1);marks(c,w,h,f0,f1,PT);lg.innerHTML='<span>Récent en haut · une ligne par balayage (il se remplit tant que la vue est ouverte)</span><span><i style="background:linear-gradient(90deg,#0b1e5b,#1d9bf0,#22c55e,#eab308,#ef4444)"></i>faible → fort</span>';return}
+ if(mounted==="waterfall"){wfDraw(c,w,h,f0,f1);marks(c,w,h,f0,f1,PT);lg.innerHTML='<span>Récent en haut · une ligne par balayage · le PC garde les 3 dernières minutes</span><span><i style="background:linear-gradient(90deg,#0b1e5b,#1d9bf0,#22c55e,#eab308,#ef4444)"></i>faible → fort</span>';return}
  const tsm=mounted==="terrain"&&$("#tmh")?$("#tmh").value:"",scs=Object.entries((spec&&spec.scenes)||{}).filter(([k])=>tsm==="*"||k===tsm);
  const lo=-120,hi=Math.max(-20,Math.ceil((Math.max(...ss.flatMap(s=>s.mh||s.l),...scs.flatMap(([k,o])=>o.segs.flatMap(g=>g.l)))+5)/10)*10),Y=v=>PT+(hi-v)/(hi-lo)*(h-PT-PB);
  c.textAlign="right";for(let v=lo;v<=hi;v+=10){const y=Y(v);c.strokeStyle=P.grid;c.beginPath();c.moveTo(PL,y);c.lineTo(w-8,y);c.stroke();c.fillText(v,PL-6,y+4)}
@@ -6430,6 +6437,8 @@ function wfAdd(){const cv=$("#cv");if(!cv)return;const ss=segs(),sp=span(ss);if(
  const g=wf.c.getContext("2d");g.drawImage(wf.c,0,1);const img=g.createImageData(W,1);
  for(let x=0;x<W;x++){const f=sp[0]+x/(W-1)*(sp[1]-sp[0]),v=levelAt(f),q=v==null?[13,15,19]:wfCol(v);img.data.set([q[0],q[1],q[2],255],x*4)}
  g.putImageData(img,0,0);wf.n++}
+async function wfLoad(){let r;try{r=await api("waterfall.json")}catch(e){return}if(!r.ok||mounted!=="waterfall")return;const h=await r.json(),keep=spec;wf=null;
+ (h.rows||[]).forEach(x=>{spec={bands:x.bands};wfAdd()});spec=keep;if(spec&&!(h.rows||[]).length)wfAdd();draw()}
 function wfDraw(c,w,h,f0,f1){if(!wf){c.fillStyle="#8b95a5";c.textAlign="center";c.fillText("Le waterfall se remplit à chaque balayage…",w/2,h/2);return}
  c.imageSmoothingEnabled=false;const rows=Math.min(wf.n,Math.floor((h-PT-PB)/2));c.drawImage(wf.c,0,0,wf.w,rows,PL,PT,w-PL-8,rows*2)}
 /*__EXTRA_JS__*/
@@ -12198,10 +12207,26 @@ def tech_request(req):
     return out
 
 
+CSCAN_RBWS = (10, 30, 100)          # 8.2.1 : scan pour la coordination lancé depuis le téléphone (kHz)
+
+
 def terrain_request(req):
-    """Commande de la vue Terrain (téléphone) -> dict propre (ValueError si bancale)."""
-    if not isinstance(req, dict) or req.get("action") not in ("assign", "reset", "save", "delete"):
+    """Commande de la vue Terrain (téléphone) -> dict propre (ValueError si bancale). 8.2.1 : « cscan » = scan pour la
+    coordination (lieu, RBW, minutes), « cscan_stop » = l'annuler."""
+    if not isinstance(req, dict) or req.get("action") not in ("assign", "reset", "save", "delete", "cscan", "cscan_stop"):
         raise ValueError("action")
+    if req["action"] in ("cscan", "cscan_stop"):
+        place = re.sub(r"\s+", " ", str(req.get("place") or "")).strip()[:60]
+        if req["action"] == "cscan" and not place:
+            raise ValueError("lieu")
+        try:
+            rbw = int(float(req.get("rbw") or 30))
+            mins = int(float(req.get("minutes") or 5))
+        except (TypeError, ValueError):
+            raise ValueError("nombre")
+        return dict(action=req["action"], dev=0, scenes=[], name="", place=place,
+                    label=re.sub(r"\s+", " ", str(req.get("label") or "")).strip()[:40],
+                    rbw=rbw if rbw in CSCAN_RBWS else 30, minutes=max(1, min(120, mins)))
     sc = req.get("scenes")
     sc = [str(x).strip()[:60] for x in (sc if isinstance(sc, list) else []) if str(x).strip()][:50]
     name = str(req.get("name") or "").strip()[:80]
@@ -12209,6 +12234,34 @@ def terrain_request(req):
         raise ValueError("nom")
     return dict(action=req["action"], dev=1 if int(req.get("dev") or 0) == 1 else 0, scenes=sc,
                 label=re.sub(r"\s+", " ", str(req.get("label") or "")).strip()[:40], name=name)
+
+
+def sdr_web_request(req):
+    """8.2.1 : commande de la vue web 📡 SDR (code PIN) : « tune » = caler le récepteur A sur f MHz."""
+    if not isinstance(req, dict) or req.get("action") != "tune":
+        raise ValueError("action")
+    try:
+        f = float(req.get("f"))
+    except (TypeError, ValueError):
+        raise ValueError("f")
+    if not 1.0 <= f <= 6000.0:
+        raise ValueError("f")
+    return dict(action="tune", f=round(f, 4))
+
+
+def web_series(x, y, n=400):
+    """Courbe réduite pour la page web : au plus n points, MAX de chaque paquet (un pic reste visible), arrondie."""
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    m = min(len(x), len(y))
+    x, y = x[:m], y[:m]
+    if m > n:
+        k = int(math.ceil(m / n))
+        cut = (m // k) * k
+        xs = x[:cut].reshape(-1, k).mean(axis=1)
+        ys = np.nanmax(y[:cut].reshape(-1, k), axis=1) if np.isfinite(y).any() else y[:cut:k]
+        x, y = xs, ys
+    y = np.where(np.isfinite(y), np.round(y, 1), np.nan)
+    return [round(float(v), 4) for v in x], [None if not np.isfinite(v) else float(v) for v in y]
 
 
 def site_scans_norm(lst):

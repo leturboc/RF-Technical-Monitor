@@ -2136,7 +2136,7 @@ EXACT = {
     'Rouge (nuit)': 'Red (night)',
     'Royaume-Uni': 'United Kingdom',
     'Règles :': 'Rules:',
-    'Récent en haut · une ligne par balayage (il se remplit tant que la vue est ouverte)': 'Newest at the top · one line per sweep (it fills up while the view is open)',
+    'Récent en haut · une ligne par balayage · le PC garde les 3 dernières minutes': 'Newest at the top · one line per sweep · the PC keeps the last 3 minutes',
     'Récents': 'Recent',
     'Référence': 'Reference',
     'Référence (*.json)': 'Reference (*.json)',
@@ -3745,8 +3745,8 @@ WEB = [
      "Acknowledging from the phone is disabled (set a PIN code on the PC)."),
     (">Toutes les bandes<", ">All bands<"),
     ('"Pas encore de balayage"', '"No sweep yet"'),
-    ("Récent en haut · une ligne par balayage (il se remplit tant que la vue est ouverte)",
-     "Newest at the top · one line per sweep (fills while this view is open)"),
+    ("Récent en haut · une ligne par balayage · le PC garde les 3 dernières minutes",
+     "Newest at the top · one line per sweep · the PC keeps the last 3 minutes"),
     ("faible → fort", "weak → strong"),
     ('"seuil "+D.state.thr', '"threshold "+D.state.thr'),
     (">en direct<", ">live<"),
@@ -6137,3 +6137,18 @@ for _k in ("\nPas de saturation, pas de zone bruyante hors TV, pas de micro pile
            "Avec un signal très fort à côté, c'est sans doute le tinySA qui sature : règle d'abord ça.\n"):
     EXACT[_k] = _k.replace(_k.strip(), EXACT[_k.strip()])
 EXACT.update({"/*__EXTRA_JS__*/": "/*__EXTRA_JS__*/", "/*__VIEWS_X__*/{}": "/*__VIEWS_X__*/{}"})   # 7.68 : prises V8 (code)
+# 8.2.1 : scan pour la coordination depuis le téléphone (vue Terrain)
+WEB += [
+    ('<b>📏 Scan pour la coordination</b>', '<b>📏 Coordination scan</b>'),
+    ('>☑ Toutes<', '>☑ All<'), ('>📡 Ce tinySA est ici<', '>📡 This tinySA is here<'),
+    ('>💾 Garder ce scan<', '>💾 Keep this scan<'), ('>↺ Nouveau scan ici<', '>↺ New scan here<'),
+    ('placeholder="Lieu : scène, parking, loge…"', 'placeholder="Place: stage, car park, dressing room…"'),
+    ('"⏳ Scan en cours : "', '"⏳ Scan running: "'),
+    ("Le PC règle une RBW fine, balaye le temps choisi puis garde le scan sous ce lieu (les réglages sont remis ensuite).",
+     "The PC sets a fine RBW, sweeps for the chosen time then keeps the scan under this place (settings are restored afterwards)."),
+    ("RBW 30 kHz (conseillé)", "RBW 30 kHz (recommended)"), ("RBW 10 kHz (lent)", "RBW 10 kHz (slow)"),
+    ("RBW 100 kHz (rapide)", "RBW 100 kHz (fast)"), (">▶ Lancer le scan<", ">▶ Start the scan<"),
+    ('placeholder="Étiquette (facultatif)"', 'placeholder="Label (optional)"'),
+    ('"Indique le lieu du scan."', '"Enter the place of the scan."'),
+    ('"Annuler le scan en cours ? Rien n’est gardé."', '"Cancel the running scan? Nothing is kept."'),
+]

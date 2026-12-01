@@ -1179,10 +1179,10 @@ class SdrLab(QtCore.QObject):
     def _src_mics(self, e):
         return sorted(e.ws() or [], key=lambda w_: float(w_["freq"]))
 
-    def src_refresh(self):
+    def src_refresh(self, force=False):
         e = self._eng()
         for key, (w, lbl, cb, snd) in self.src_bars.items():
-            if not self._shown(key):
+            if not self._shown(key) and not (force and key == "live"):
                 continue
             if e is None or e.a is None:
                 txt = "<b>" + _hesc(TR("🎧 Rien n'est reçu")) + "</b> · " + _hesc(TR(
@@ -1242,12 +1242,14 @@ class SdrLab(QtCore.QObject):
         if mic is not None and e.kind() == "demo":
             self.owner.pick_demo_sound(mic)
 
+    web_on = False                                       # 8.2.1 : quelqu'un regarde la vue web 🧪 Labo
+
     def _tick(self):
-        if self._shown("chain") or self._shown("live"):
-            self.src_refresh()
+        if self._shown("chain") or self._shown("live") or self.web_on:
+            self.src_refresh(force=self.web_on)
         if self._shown("fault"):
             self._fault_refresh()
-        if not self._shown("live"):
+        if not self._shown("live") and not self.web_on:
             if getattr(self, "_tap_on", False):
                 self._live_on(False)
             return
@@ -1410,6 +1412,46 @@ class SdrLab(QtCore.QObject):
             th = np.array([x[0] for x in h]) - now
             _curve(self.p_lst, "L", th, np.array([x[1] for x in h]), LAB_COLORS[0], 1.4, "gauche")
             _curve(self.p_lst, "R", th, np.array([x[2] for x in h]), LAB_COLORS[4], 1.4, "droite")
+
+    def web_state(self):
+        """8.2.1 : la vue web 🧪 Labo (lecture seule) : provenance et validité, ce qu'on écoute, et en direct le niveau,
+        le spectre du son et la stéréo de chaque modèle coché (calculés ici, réduits pour le téléphone)."""
+        strip = lambda s: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", s or "")).strip()
+        e = self._eng()
+        badges = {}
+        for k in ("chain", "live"):
+            b, v = self.badges.get(k), self.valids.get(k)
+            badges[k] = dict(prov=b.property("prov") if b is not None else None, prov_txt=b.text() if b is not None else "",
+                             valid=v.property("valid") if v is not None else None,
+                             valid_txt=v.text() if v is not None and v.property("valid") else "")
+        src = strip(self.src_bars["live"][1].text()) if "live" in self.src_bars else ""
+        if e is None or e.worker is None:
+            return dict(on=False, badges=badges, src=src,
+                        msg=TR("Aucun poste SDR en marche : « 🧪 Simuler (sans matériel) » sur le PC, ou ▶ dans le Récepteur."))
+        now = time.time()
+        xs = list(self.lv_in)[-40:]
+        xin = np.concatenate(xs) if xs else np.zeros(0, dtype=np.float32)
+        fin = audio_fft_db(xin, n=160) if len(xin) else None
+        models = []
+        for i, k in enumerate(self.lv_keys):
+            outs = list(self.lv_out.get(k) or [])
+            if not outs:
+                continue
+            y = np.concatenate(outs)[-max(len(xin), 1):]
+            m = audio_meter(y[-24000:]) if len(y) >= 4800 else None
+            ff = audio_fft_db(y, n=160)
+            hh = list(self.lv_hist.get(k) or [])[-150:]
+            models.append(dict(name=TR(compander_card(k)["model"]), color=LAB_COLORS[i % len(LAB_COLORS)],
+                               t=[round(a - now, 1) for a, _ in hh], lv=[round(float(b), 1) for _, b in hh],
+                               rms=None if m is None else round(m["rms"], 1), pk=None if m is None else round(m["peak"], 1),
+                               gap=None if m is None or not len(xin) else round(m["rms"] - _lab_db(xin[-24000:]), 1),
+                               fft=None if ff is None else [[round(float(v), 1) for v in ff[0]],
+                                                            [round(float(v), 1) for v in ff[1]]]))
+        sh = list(self.lv_sth)[-150:]
+        return dict(on=True, badges=badges, src=src, t=round(now, 2), models=models,
+                    fin=None if fin is None else [[round(float(v), 1) for v in fin[0]], [round(float(v), 1) for v in fin[1]]],
+                    stereo=dict(t=[round(x[0] - now, 1) for x in sh], l=[round(float(x[1]), 1) for x in sh],
+                                r=[round(float(x[2]), 1) for x in sh], txt=strip(self.lv_stereo.text())))
 
     def live_listen(self):
         e = self._eng()

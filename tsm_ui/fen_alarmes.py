@@ -957,6 +957,13 @@ class FenAlarmes:
                 self._terrain_msg = self.terrain_reset(mine)
             elif c["action"] == "save":
                 self._terrain_msg = self.terrain_save(c["scenes"] or mine, c["label"])
+            elif c["action"] == "cscan":                   # 8.2.1 : 📏 scan pour la coordination, depuis le téléphone
+                self._terrain_msg = self.coord_scan_remote(c["place"], c["rbw"], c["minutes"], c["label"])
+            elif c["action"] == "cscan_stop":
+                d_ = getattr(self, "_cscan", None)
+                if d_ is not None and d_._state is not None:
+                    d_.stop(cancel=True)
+                self._terrain_msg = TR("📏 Scan pour la coordination annulé (rien gardé).")
             elif c["action"] == "delete":
                 n0 = len(self.site_scans)
                 self.site_scans = [d for d in self.site_scans if d["name"] != c["name"]]
@@ -984,7 +991,31 @@ class FenAlarmes:
                 live[sc] = dict(age=int(now - max(x[2] for x in bands.values())), bands=len(mh))
         saved = [dict(name=d["name"], scene=site_doc_scene(d), t=d["t"], n=len(d["f"]), lo=d["f"][0], hi=d["f"][-1],
                       auto="scene" not in d and d["name"] in assigned) for d in sorted(self.site_scans, key=lambda d: (site_doc_scene(d), -d["t"]))]
-        return dict(devs=devs, scenes=names, live=live, saved=saved, msg=self._terrain_msg)
+        d_ = getattr(self, "_cscan", None)                    # 8.2.1 : scan pour la coordination en cours (ou fini)
+        st_ = getattr(d_, "_state", None) if d_ is not None else None
+        if st_ is not None:
+            tot = st_["dur"] + st_["extra"]
+            cs = dict(on=True, place=st_["scene"], rbw=st_["rbw_v"], left=int(max(0, tot - (now - st_["t0"]))), tot=int(tot))
+        else:
+            cs = dict(on=False, msg=d_.msg.text() if d_ is not None else "")
+        return dict(devs=devs, scenes=names, live=live, saved=saved, msg=self._terrain_msg, cscan=cs)
+
+    def coord_scan_remote(self, place, rbw, minutes, label=""):
+        """📏 Scan pour la coordination lancé depuis le téléphone (vue Terrain) : même scan que depuis le PC
+        (📋 Préparer), sa fenêtre s'ouvre aussi sur le PC. -> message."""
+        d = getattr(self, "_cscan", None)
+        if d is None:
+            d = self._cscan = CoordScanDialog(self)
+        if d._state is not None:
+            return TR("📏 Un scan pour la coordination est déjà en cours ({}).").format(d._state["scene"])
+        i = d.rbw.findData(int(rbw))
+        d.rbw.setCurrentIndex(i if i >= 0 else 1)
+        d.minutes.setValue(int(minutes))
+        d.scene.setEditText(place)
+        d.label.setText(label)
+        d.show()
+        d.start()
+        return TR("📏 Scan pour la coordination lancé : {} · RBW {} kHz · {} min.").format(place, rbw, minutes)
 
     def hunt_state(self):
         """État de la chasse pour la page web (vue Chasse)."""
