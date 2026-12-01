@@ -510,8 +510,17 @@ class ShowModeWindow(QtWidgets.QWidget):
             bg = th["st_occ"] if hl["tone"] == "bad" else th["st_weak"]
             self.banner.setStyleSheet(soft_style(bg, th["ui_bg"], th["ui_text"]) + "; padding:10px")
         else:
-            self.banner.setText("<div style='font-size:30px; font-weight:600'>✔ Tout va bien</div>")
-            self.banner.setStyleSheet(soft_style(th["st_free"], th["ui_bg"], th["ui_text"]) + "; padding:10px")
+            try:                                   # 8.2.1 (test « en charge du monitoring ») : mesures fraîches ne veut
+                full = o.health()                  # pas dire « tout va bien » : 4 micros muets sur 5 étaient affichés
+            except Exception:  # noqa: BLE001      # « ✔ Tout va bien » ici, alors que l'accueil le disait
+                full = dict(tone="bad", text=UNKNOWN_HEALTH)
+            if full.get("tone") in ("warn", "bad"):
+                self.banner.setText(f"<div style='font-size:24px; font-weight:bold'>{_hesc(full['text'])}</div>")
+                bg = th["st_occ"] if full["tone"] == "bad" else th["st_weak"]
+                self.banner.setStyleSheet(soft_style(bg, th["ui_bg"], th["ui_text"]) + "; padding:10px")
+            else:
+                self.banner.setText("<div style='font-size:30px; font-weight:600'>✔ Tout va bien</div>")
+                self.banner.setStyleSheet(soft_style(th["st_free"], th["ui_bg"], th["ui_text"]) + "; padding:10px")
         ws = [w for w in o.scope_ws() if not w.get("off")]
         sig = tuple((w["name"], round(w["freq"], 4)) for w in ws)
         cols = max(1, self.scroll.viewport().width() // 260)

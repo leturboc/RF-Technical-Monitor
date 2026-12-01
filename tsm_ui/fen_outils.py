@@ -924,6 +924,9 @@ class FenOutils:
                     watch_n=len(ws), uncovered=sum(1 for w in ws if not covered(w)),
                     no_status=sum(1 for w in ws if not w.get("status")), plan_issues=plan,
                     muted=sum(1 for w in ws if w.get("muted")), **self.reg_info(ws),
+                    silent_names=[w.get("name") or f"{w['freq']:.3f}" for w in ws if not w.get("muted")
+                                  and not self.w_paused(w) and self.sig_view(w)[1] == "warn"
+                                  and w.get("state") != "weak"],
                     conflicts=sum(1 for a in self.alarms.active.values() if a.get("kind") != "APPAREIL")
                     if isinstance(self.alarms.active, dict) else len(self.alarms.active),
                     snooze=max(0.0, self.snooze_until - now) if self.snooze_until else 0.0,

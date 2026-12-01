@@ -1343,8 +1343,8 @@ class FenSpectre:
             else:
                 self._guide_clear(keep_zones=True)
             for lb in g["labels"]:
-                if lb["kind"] == "noise":                   # la zone « bruit de fond » le dit déjà
-                    continue
+                if lb["kind"] in ("noise", "ok"):           # la zone « bruit de fond » et les repères de tes micros
+                    continue                                # le disent déjà (moins de texte à l'écran)
                 col = self.GUIDE_LABEL_COLORS.get(lb["kind"], "#c7c7cc")
                 t = pg.TextItem(TR(lb["text"]), color=col, anchor=(0.5, 1.0))
                 t.setPos(lb["f"], lb["lv"] + 2.0)

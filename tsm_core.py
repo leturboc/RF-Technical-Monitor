@@ -13090,7 +13090,7 @@ def spectrum_guide(F, L, watch=(), tvch=(), max_im=12):
     labels = []
     for p in peaks:
         f, lv = p["f"], p["level"]
-        tol = max(0.1, 2 * step)
+        tol = max(0.15, 3 * step)                      # 8.2.1 : pic à 500,0 pour un micro noté 500,1 = c'est lui
         mine = [n for n, wf, bw in ws if abs(wf - f) <= max(tol, bw / 2.0 if p["wide"] else 0.0)]
         if mine:
             labels.append(dict(f=f, lv=lv, kind="ok", text="✔ " + mine[0]))
@@ -13114,7 +13114,7 @@ def spectrum_guide(F, L, watch=(), tvch=(), max_im=12):
     mine_f = [wf for _n, wf, _b in ws]
     found = {}
     for c in narrow:
-        if any(abs(c["f"] - wf) <= max(0.1, 2 * step) for wf in mine_f):
+        if any(abs(c["f"] - wf) <= max(0.15, 3 * step) for wf in mine_f):
             continue                                   # ton micro : c'est lui, pas une intermod
         best = None
         for A in strong:
@@ -13257,6 +13257,12 @@ def ready_checks(i):
             f"{gap * 1000:.0f} kHz d'écart, résolution {r_ * 1000:.0f} kHz) : elles se confondent sur le spectre. "
             "⚡ Points › Auto détaillé, ou un pas plus fin.", "")
     stale = int(i.get("stale") or 0)
+    sil = i.get("silent_names") or []
+    if sil and i.get("running"):                    # 8.2.1 (test « en charge du monitoring ») : 4 micros muets sur 5
+        who = ", ".join(sil[:5]) + (" …" if len(sil) > 5 else "")      # donnaient « Presque prêt : 1 point »
+        add("silent", "warn", "Micros sans signal",
+            f"{len(sil)} micro(s) qui doivent émettre ne se voient pas ({who}). Allume-les, vérifie l'antenne du "
+            "tinySA, ou dis à l'appli qu'ils sont éteints exprès (clic droit › 💤 Éteint (je sais)).", "")
     if stale and i.get("running"):
         add("stale", "warn", "Mesures anciennes",
             f"{stale} fréquence(s) sans mesure récente alors que la surveillance tourne.", "dump_diag")

@@ -3224,7 +3224,7 @@ EXACT.update({
     "🔇 Son du SDR coupé (partout).": "🔇 SDR sound muted (everywhere).", "🔊 Son du SDR remis.": "🔊 SDR sound back on.",
     "■ Arrêter le SDR": "■ Stop the SDR",
 })
-SAME_TEMPLATES += ["1er calcul de la chaîne : {}"]
+SAME_TEMPLATES += ["1er calcul de la chaîne : {}", "1er calcul ({}) : {}"]
 EXACT.update({
     "Trop fort": "Too strong",
     "Ligne violette : au-dessus, un signal est si fort qu'il peut saturer les récepteurs (ou le tinySA) : alarme « TROP FORT ». Réglable dans ⚙ Réglages › Seuils.":
@@ -3293,3 +3293,7 @@ for _k in ("Calcul : {}", "Niveau du pic : {} dBm (plus faible que ses « parent
            "Émetteurs en cause (les pics forts) : {} MHz", "⚡ Intermodulation PROBABLE à {} MHz ({})"):
     EXACT[_k] = TEMPLATES.pop(_k)
 EXACT["🔎 Chercher"] = "🔎 Search"
+EXACT["Micros sans signal"] = "Mics without signal"
+TEMPLATES["{} micro(s) qui doivent émettre ne se voient pas ({}). Allume-les, vérifie l'antenne du tinySA, ou dis à l'appli qu'ils sont éteints exprès (clic droit › 💤 Éteint (je sais))."] = \
+    "{} mic(s) that must transmit can't be seen ({}). Switch them on, check the tinySA antenna, or tell the app they are off on purpose (right-click › 💤 Off (I know))."
+TEMPLATES["{} · {} avec signal · {} faible(s) · {} sans signal"] = "{} · {} with signal · {} weak · {} no signal"

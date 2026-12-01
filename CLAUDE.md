@@ -294,6 +294,15 @@ sont bloqués par le proxy. Sous Windows, **ne pas** lancer Qt en `offscreen` : 
     principale tient partout (mini 906 × 581 en SDR) ; à 200 % sur 1920 × 1080 (960 × 540 logiques) « ⚙ Réglages » et
     « Prêt pour le show ? » dépassaient -> `fit_dialog` + rubriques des Réglages dans un `QScrollArea`. **Pas vu sur un
     vrai Windows mis à l'échelle** (offscreen Linux), ni navigation clavier complète, ni lecteur d'écran.
+    Puis test complet « je découvre, je suis en charge du monitoring » (script de session : config vierge, 1366 × 768, faux
+    tinySA derrière le VRAI `relais/tinysa_relais.py`, import du .ezrf3 d'essai, surveillance, TNT, scans, Prêt ?, mode
+    Show, remplacer, chasse, exports, rapport, PDF, alertes, festival, SDR démo, 5 panneaux du labo ; 0 exception).
+    Corrigé : **mode Show** affichait « ✔ Tout va bien » avec 4 micros muets sur 5 (il ne lisait que `health()["data"]`)
+    -> il prend aussi `health()` ; **Prêt ?** : PURE `ready_checks` clé « silent » (`silent_names` : doit émettre, pas en
+    pause / éteint, sans signal) ; aide à la lecture : tolérance « c'est mon micro » max(150 kHz, 3 pas) (un pic à 500,0
+    pour 500,1 était « micro ? ») et plus d'étiquette « ✔ nom » (les repères le disent) ; labo : 1er calcul tout seul
+    aussi pour ② et ④ (`_auto_done`, jetons `_cmp_tok` / `_mod_tok`) ; compteur de la liste « avec signal / sans signal »
+    (avant « occupée / libre » : « 4 libre(s) » pour 4 micros qui doivent émettre).
 - **FAIT (branche refonte-8.1, 8.1.0) : renommage + nouvelle DA.** Tous les textes (code, lang_en, manuels, README, CI,
   build.bat, kit Pi, kit SDR) : « RF Technical Monitor », exe `RF-Technical-Monitor.exe`, dossiers
   `%APPDATA%\RFTechnicalMonitor` / `Documents\RF Technical Monitor` (`DOCS_ROOT`). `migrate_legacy` (au chargement du

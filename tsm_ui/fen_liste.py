@@ -118,8 +118,8 @@ class FenListe:
                 it.setForeground(QtGui.QColor(fg))
         self._updating = False
         total = f"{n_ws} fréquences" + (f" (sur {len(self.watch)})" if self.scope else "")
-        txt = (f'{total} · {n["occ"]} occupée(s) · '
-               f'{n["weak"]} faible(s) · {n["free"]} libre(s)')
+        txt = (f'{total} · {n["occ"]} avec signal · '          # 8.2.1 (test « débutant ») : « 4 libre(s) » pour 4 micros
+               f'{n["weak"]} faible(s) · {n["free"]} sans signal')    # qui doivent émettre prêtait à confusion
         if n_conf:
             txt += f" · {CONFLICT_TEXT} ×{n_conf}"
         if n_abs:

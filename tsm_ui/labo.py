@@ -1030,11 +1030,13 @@ class SdrLab(QtCore.QObject):
             return
         if a["audio"].get("src") == "wav":
             wav_load(a["audio"]["path"])
+        self._cmp_tok = tok = getattr(self, "_cmp_tok", 0) + 1     # 8.2.1 : un ancien calcul ne remplace pas un récent
         if wait:
             self._cmp_done(comp_compare(**a), None)
             return
         self._busy(True, self.cm_go, "▶ Comparer")
-        self.owner.run_heavy(lambda: comp_compare(**a), self._cmp_done, what="Labo SDR")
+        self.owner.run_heavy(lambda: comp_compare(**a), lambda r, err, tok=tok: (
+            self._cmp_done(r, err) if tok == self._cmp_tok else None), what="Labo SDR")
 
     def _cmp_done(self, r, err):
         self._busy(False, self.cm_go, "▶ Comparer")
@@ -1360,13 +1362,15 @@ class SdrLab(QtCore.QObject):
     web_on = False                                       # 8.2.1 : quelqu'un regarde la vue web 🧪 Labo
 
     def _tick(self):
-        if (not getattr(self, "_chain_auto", False) and getattr(self, "res_chain", None) is None
-                and self._shown("chain")):              # 8.2.1 (test d'ergonomie : 7 graphes vides à l'ouverture) :
-            self._chain_auto = True                     # un 1er calcul avec les réglages proposés, tout seul
-            try:
-                self.chain_run()
-            except Exception as e_:  # noqa: BLE001
-                log_crash("labo", f"1er calcul de la chaîne : {e_!r}")
+        for key_, res_, run_ in (("chain", "res_chain", "chain_run"), ("cmp", "res_cmp", "cmp_run"),
+                                 ("mod", "res_mod", "mod_run")):
+            if (key_ not in self.__dict__.setdefault("_auto_done", set()) and getattr(self, res_, None) is None
+                    and self._shown(key_)):             # 8.2.1 (test d'ergonomie : graphes vides à l'ouverture) :
+                self._auto_done.add(key_)               # un 1er calcul avec les réglages proposés, tout seul
+                try:
+                    getattr(self, run_)()
+                except Exception as e_:  # noqa: BLE001
+                    log_crash("labo", f"1er calcul ({key_}) : {e_!r}")
         if self._shown("chain") or self._shown("live") or self.web_on:
             self.src_refresh(force=self.web_on)
         if self._shown("fault"):
@@ -1717,11 +1721,13 @@ class SdrLab(QtCore.QObject):
 
     def mod_run(self, wait=False):
         a = self.md_src.spec
+        self._mod_tok = tok = getattr(self, "_mod_tok", 0) + 1
         if wait:
             self._mod_done(lab_modulations(a), None)
             return
         self._busy(True, self.md_go, "▶ Comparer les modulations")
-        self.owner.run_heavy(lambda: lab_modulations(a), self._mod_done, what="Labo SDR")
+        self.owner.run_heavy(lambda: lab_modulations(a), lambda r, err, tok=tok: (
+            self._mod_done(r, err) if tok == self._mod_tok else None), what="Labo SDR")
 
     def _mod_done(self, rows, err):
         self._busy(False, self.md_go, "▶ Comparer les modulations")
