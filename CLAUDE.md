@@ -195,6 +195,21 @@ sont bloqués par le proxy. Sous Windows, **ne pas** lancer Qt en `offscreen` : 
     valable »), `lab_validity(kind, prov, res)` -> (état, raisons) ; `set_validity`, `self.valids` (label à côté du
     badge), sessions : `lab_session_doc(..., valid)`, `session_save(..., valid=)`, affichée dans la liste, avertissement
     dans la comparaison si l'une est incomplète / non valable. Non fait (facultatif) : quiz des modulations.
+    Puis (captures de Clément 01/12 : « en tout à l'écran / 2 écrans c'est coupé en bas, je peux pas descendre »,
+    contenus l'un sur l'autre, « la constellation est toute écrasée », « mieux expliquer le labo et le SDR, manuel, appli,
+    survol ») : chaque panneau du labo est dans un `LabScroll` (QScrollArea non « widgetResizable » : panneau = place
+    visible, ou son MINIMUM réel via `totalMinimumHeightForWidth` — « widgetResizable » le faisait grandir à la taille
+    idéale des graphes, 1 300 px) ; rangée du haut de la chaîne et ses boutons en `FlowLayout` (`insertWidget` ajouté),
+    intro sur sa propre ligne, listes déroulantes de la chaîne à 5 caractères mini (propriété `tsm_min_chars`, respectée
+    par la boucle globale de `fen_construction` qui met 12), `lv_stereo` replié : chaîne ≤ 960 px de large. Constellation
+    `setAspectLocked(True)` + `setRange(±1,8, ±1,8)` (l'axe en trop s'élargit). Légende cachée si vide (`_leg_vis`).
+    **Explications** : PURE `PANEL_HELP` {lab:chain|cmp|live|mod|fault, sdr:rx|spec|wf|mics|diag: (titre, c'est quoi, à
+    quoi ça sert, étapes, à savoir)}, `panel_help_html`, `panel_help_tip` ; labo : bouton « ❓ C'est quoi ? » (`help_btns`)
+    à côté des badges ; SDR : « ❓ » dans le coin (`help_corner`, `_CornerFit`, posé par `_make_post`) ; `show_panel_help`
+    (boîte non modale + 📖 Manuel, fermée par `lab_close`). Le MANUEL reprend ces fiches telles quelles :
+    `<!--PANELS lab-->` / `<!--PANELS sdr-->` dans docs/src/sdr_*.html, remplacés par `make_manual.py` (`panel_sheets`,
+    anglais via lang_en + lang_en_v8). Chapitre Labo réécrit en sous-parties (en deux mots, l'afficher, les graphes, peut-on
+    se fier à un résultat, les cinq panneaux, dans le détail). Bulles ajoutées partout où il en manquait (labo).
 - **FAIT (branche refonte-8.1, 8.1.0) : renommage + nouvelle DA.** Tous les textes (code, lang_en, manuels, README, CI,
   build.bat, kit Pi, kit SDR) : « RF Technical Monitor », exe `RF-Technical-Monitor.exe`, dossiers
   `%APPDATA%\RFTechnicalMonitor` / `Documents\RF Technical Monitor` (`DOCS_ROOT`). `migrate_legacy` (au chargement du

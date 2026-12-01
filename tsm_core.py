@@ -15360,6 +15360,150 @@ LAB_PLOT_HELP = {
 }
 
 
+# 8.2.1 (Clément : « il faut bien mieux expliquer le labo et le SDR, dans l'appli et au survol ») : une fiche par
+# panneau, pour quelqu'un qui découvre : c'est quoi, à quoi ça sert, comment faire (pas à pas), ce qu'il ne dit pas.
+PANEL_HELP = {
+    "lab:chain": (
+        "🧪 Labo · Chaîne complète",
+        "Le trajet complet d'un micro HF, de la voix au haut-parleur : compresseur de l'émetteur, modulation FM, passage "
+        "dans l'air (bruit, panne), démodulation, expanseur du récepteur. Chaque graphe montre une étape du trajet "
+        "(les numéros des titres suivent l'ordre du trajet).",
+        "Comprendre ce que chaque étape fait au son, et voir ce qui change quand l'émetteur et le récepteur n'ont pas le "
+        "même compandeur, quand le signal est faible ou quand une panne arrive.",
+        ("Simulation : choisis un son, la modulation, l'émetteur (compresseur du pack), le récepteur (expanseur), le C/N "
+         "(force du signal face au bruit) et une panne, puis ▶ Calculer.",
+         "🔊 Entrée / 🔊 Sortie : écoute le son avant et après toute la chaîne.",
+         "Vrai signal : « 📡 Signal de A » prend 1 s du micro écouté par le poste SDR (récepteur A) ; « ⏯ En direct » "
+         "suit ce micro en continu ; « 📂 IQ enregistré… » rejoue un enregistrement.",
+         "Lis les graphes dans l'ordre du trajet : 3 et 4 = la radio (I/Q, constellation), 5 = son spectre, 6 = la "
+         "démodulation, 1, 2 et 7 = le son. « ⋯ » sur un graphe : l'agrandir, savoir ce qu'il montre, l'exporter."),
+        "Les compandeurs des marques sont des MODÈLES approchés (pas leurs vrais circuits). Sur un vrai signal, le son "
+        "d'origine est inconnu : pas d'« erreur » ni de « retard » mesurables (badge « ⚠ sans référence »)."),
+    "lab:cmp": (
+        "🧪 Labo · Compandeurs",
+        "Un banc d'essai : plusieurs expanseurs de récepteur reçoivent EXACTEMENT les mêmes signaux de test (escalier de "
+        "niveaux, saut de niveau, bruit rose, ton son) et sont mesurés de la même façon.",
+        "Voir, en chiffres et en courbes, comment chaque compandeur traite la dynamique (pente, pompage, temps de montée "
+        "et de descente) et la couleur du son (EQ, phase), et ce qui se passe quand l'émetteur et le récepteur ne vont "
+        "pas ensemble.",
+        ("Coche les modèles à comparer (récepteurs).",
+         "Choisis l'émetteur (le compresseur du pack), le son et la désaccentuation, puis ▶ Comparer.",
+         "Le tableau : pente 2,00 = un 2:1 qui marche ; erreur = écart au son d'origine (plus c'est bas, mieux c'est) ; "
+         "pompage = le niveau qui respire ; montée / descente = vitesse de réaction ; retard.",
+         "« Comparaison détaillée » en grand, « Écouter le modèle choisi », « Rapport comparatif » (page HTML à "
+         "garder ou envoyer). Chaque comparaison est gardée dans 🗂 Sessions du labo."),
+        "Toujours 🧪 simulé : ce sont des modèles approchés d'après la documentation des marques, jamais validés sur le "
+        "vrai matériel (voir la fiche de chaque modèle)."),
+    "lab:live": (
+        "🧪 Labo · En direct (SDR)",
+        "Le vrai son reçu par le poste SDR (récepteur A), pris AVANT l'expanseur, et passé en même temps dans chaque "
+        "modèle de compandeur coché : niveaux, EQ, phase, spectre du son et stéréo, en direct.",
+        "Choisir (à l'oreille et à la mesure) le réglage d'écoute qui rend le mieux un micro, mesurer le vrai taux de "
+        "compression d'un émetteur, voir la séparation gauche / droite d'un IEM stéréo.",
+        ("Il faut un poste SDR en marche, A calé sur un micro FM (bandeau « 🎧 Tu écoutes ») ; sans matériel : « 🧪 "
+         "Simuler (sans matériel) ».",
+         "Coche les modèles à essayer : chacun a sa courbe (même couleur partout) et sa ligne dans le tableau.",
+         "« Écouter avec le modèle choisi » : le récepteur A passe sur ce modèle, tu entends la différence.",
+         "« Figer 4 s et comparer en détail » : les 4 dernières secondes passent dans chaque modèle, en grand.",
+         "Mesurer un vrai émetteur : 🎵 Générateur audio › « Signal de test : escalier de niveaux » dans l'entrée du "
+         "pack (câble), écoute-le en A, attends 20 s, « Mesurer maintenant »."),
+        "Le son d'origine est inconnu : on voit ce que chaque modèle FAIT du son reçu, pas lequel est « juste ». Avec le "
+        "SDR démo, tout est 🧪 simulé."),
+    "lab:mod": (
+        "🧪 Labo · Modulations",
+        "Le même son émis de six façons (FM large de micro, FM étroite de talkie, porteuse pure, AM, numérique, TNT) et "
+        "à quoi chacune ressemble sur un spectre.",
+        "Apprendre à reconnaître un signal sur un analyseur (largeur, forme du dessus, porteuse) et voir ce que devine "
+        "« C'est quoi ce signal ? ».",
+        ("Découverte : les noms sont affichés, regarde la forme de chacun.",
+         "Indices : les noms sont cachés, un indice t'aide.",
+         "Quiz : choisis ta réponse sous chaque graphe, puis vérifie ton score.",
+         "« Ajouter le signal de A » : le vrai micro écouté par le poste SDR, à côté, pour comparer."),
+        "Des signaux simplifiés : deux appareils d'une même famille se ressemblent beaucoup sur un spectre."),
+    "lab:fault": (
+        "🧪 Labo · Pannes simulées",
+        "Des pannes jouées dans le 🧪 SDR démo, en direct (coupure, brouilleur, saturation, dérive, pilote perdu…), et "
+        "des scénarios guidés qui règlent tout d'un clic.",
+        "S'entraîner à reconnaître une panne et voir comment l'appli la signale (alarmes, diagnostic, écoute) sans "
+        "toucher au vrai matériel.",
+        ("Allume la simulation (« 🧪 Simuler (sans matériel) ») et cale A sur un micro.",
+         "Choisis une panne et sa durée, ou un scénario guidé, puis lance-le.",
+         "Regarde le Récepteur, le spectre, les alarmes et le diagnostic : ce que tu y vois, c'est ce que tu verrais "
+         "pendant un vrai show.",
+         "« ■ Arrêter la panne » : tout revient à la normale."),
+        "Seulement dans le SDR démo : jamais sur un vrai signal ni sur le vrai matériel."),
+    "sdr:rx": (
+        "📡 SDR · Récepteur",
+        "Le poste d'écoute du SDR : la fréquence écoutée (A, et B en option), le vu-mètre RF (force du signal reçu), le "
+        "réglage d'écoute (modulation, compandeur, désaccentuation), le volume et le squelch.",
+        "Écouter un micro, vérifier qu'il est propre (déviation, pilote, son) et réagir vite : favoris au pavé "
+        "numérique, patrouille entre les micros, calage tout seul sur une alarme, ⏪ remonter le temps.",
+        ("▶ pour démarrer (sans matériel : 🧪 SDR démo).",
+         "Double-clic sur un micro de « Mes fréquences », ou molette sur les chiffres de la fréquence, pour caler A.",
+         "« 🎧 Écoute » : le réglage de l'appareil, deviné d'après le micro (modifiable, retenu pour ce micro).",
+         "B : une 2ᵉ fréquence dans la même fenêtre ; « A à gauche / B à droite » pour les entendre séparées."),
+        "Un micro numérique (ULX-D, Axient D, EW-D…) ne s'écoute pas : son codec est propriétaire et chiffré. Le SDR "
+        "est en bêta : pas encore essayé avec un vrai SDR."),
+    "sdr:spec": (
+        "📡 SDR · Spectre",
+        "Ce que reçoit le SDR autour de A, en continu (ce n'est PAS le balayage du tinySA : une fenêtre fixe vue sans "
+        "trou) : tes micros en repères, les canaux TNT, les récepteurs A et B.",
+        "Voir un signal arriver en direct, sa largeur, un voisin qui gêne, un brouilleur bref que le tinySA raterait.",
+        ("Clic = écouter là (A), clic droit = B.",
+         "＋ / − / ⤢ : zoom ; « Micro préc. / suiv. » : passer d'un micro à l'autre.",
+         "« Pics gardés » : le plus fort vu à chaque fréquence ; « Rémanence » : ce qui revient souvent brille."),
+        "La fenêtre est limitée à la largeur du SDR (2 à 10 MHz selon le modèle). Niveaux en dBFS, en dBm seulement "
+        "après calibration avec le tinySA."),
+    "sdr:wf": (
+        "📡 SDR · Waterfall",
+        "Le spectre dans le temps : chaque ligne est un instant (le plus récent en haut), la couleur est la force du "
+        "signal.",
+        "Voir ce qui va et vient : un brouilleur intermittent, un micro qui coupe, un talkie, un signal qui dérive.",
+        ("Lis de haut en bas : une trace verticale continue = un émetteur stable ; des pointillés = intermittent.",
+         "Clic = écouter cette fréquence (A)."),
+        "Même fenêtre que le spectre du SDR ; l'historique visible dépend de la hauteur du panneau."),
+    "sdr:mics": (
+        "📡 SDR · Mes micros",
+        "Les micros que ce SDR surveille : niveau reçu, état, et qui est écouté (🎧 A, 🎧 B).",
+        "Savoir d'un coup d'œil lesquels vont bien, et passer de l'un à l'autre.",
+        ("Clic sur un micro = l'écouter.",
+         "« ＋ Ajouter ma sélection » : ne suivre que les micros choisis dans « Mes fréquences » ; « Tous » pour revenir.",
+         "Clic droit : écouter en A ou en B, le mettre sur une touche du pavé numérique ; en démo : son et type de signal "
+         "(micro, IEM stéréo…)."),
+        "Seuls les micros dans la fenêtre du SDR sont mesurés ; les autres sont grisés (« hors fenêtre »)."),
+    "sdr:diag": (
+        "📡 SDR · Diagnostic",
+        "Ce qui s'est passé sur le poste SDR, horodaté et avec le contexte, l'état du matériel, la santé du PC, et la "
+        "session enregistrée.",
+        "Comprendre un souci après coup (coupure, saturation, flux en retard) et garder une trace du show.",
+        ("Lis l'en-tête : d'où viennent les données (SDR réel ou 🧪 simulé) et la qualité du flux en ce moment.",
+         "L'historique : chaque événement avec ce qui l'entourait.",
+         "Exporte la session (CSV, rapport HTML / PDF) pour la garder ou l'envoyer."),
+        "Les données du SDR démo sont marquées 🧪 simulé : elles ne disent rien du vrai matériel."),
+}
+
+
+def panel_help_html(key, tr=None):
+    """Fiche « ❓ C'est quoi ? » d'un panneau (PANEL_HELP) en HTML simple (boîte de message Qt)."""
+    tr = tr or (lambda s: s)
+    h = PANEL_HELP.get(key)
+    if not h:
+        return ""
+    title, what, why, steps, limits = h
+    e = lambda s: (s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+    li = "".join(f"<li>{e(tr(s))}</li>" for s in steps)
+    return (f"<h3>{e(tr(title))}</h3><p><b>{e(tr('C’est quoi ?'))}</b> {e(tr(what))}</p>"
+            f"<p><b>{e(tr('À quoi ça sert ?'))}</b> {e(tr(why))}</p><p><b>{e(tr('Comment faire'))}</b></p><ol>{li}</ol>"
+            f"<p><b>{e(tr('À savoir'))}</b> {e(tr(limits))}</p>")
+
+
+def panel_help_tip(key, tr=None):
+    """Version courte (bulle) : c'est quoi + à quoi ça sert."""
+    tr = tr or (lambda s: s)
+    h = PANEL_HELP.get(key)
+    return (tr(h[1]) + "\n\n" + tr(h[2])) if h else ""
+
+
 def lab_plot_help(title, tr=None):
     tr = tr or (lambda s: s)
     h = LAB_PLOT_HELP.get(title)

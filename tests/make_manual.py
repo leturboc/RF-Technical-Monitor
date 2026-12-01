@@ -18,7 +18,26 @@ import unicodedata  # noqa: E402
 _g = {"unicodedata": unicodedata}
 exec(SRC[SRC.index("GLOSSARY = ["):SRC.index("def glossary_find")], _g)
 GLOSSARY = _g["GLOSSARY"]
+exec(SRC[SRC.index("PANEL_HELP = {"):SRC.index("def lab_plot_help")], _g)   # 8.2.1 : fiches des panneaux (labo, SDR)
 import lang_en  # noqa: E402
+import lang_en_v8  # noqa: E402
+EN_ALL = dict(lang_en.EXACT, **lang_en_v8.EXACT)
+
+
+def panel_sheets(prefix, lang):
+    """Les fiches « ❓ C'est quoi ? » de l'appli, telles quelles dans le manuel (même texte : jamais d'écart)."""
+    tr = (lambda s: EN_ALL.get(s, s)) if lang == "en" else (lambda s: s)
+    out = []
+    for k, (title, what, why, steps, limits) in _g["PANEL_HELP"].items():
+        if not k.startswith(prefix + ":"):
+            continue
+        e = html.escape
+        lab = (("What is it?", "What is it for?", "How to use it", "Good to know") if lang == "en"
+               else ("C'est quoi ?", "À quoi ça sert ?", "Comment faire", "À savoir"))
+        out.append(f"<h3>{e(tr(title))}</h3>\n<p><b>{lab[0]}</b> {e(tr(what))}</p>\n<p><b>{lab[1]}</b> {e(tr(why))}</p>\n"
+                   f"<p><b>{lab[2]}</b></p>\n<ol>" + "".join(f"<li>{e(tr(s))}</li>" for s in steps) + "</ol>\n"
+                   f"<p><b>{lab[3]}</b> {e(tr(limits))}</p>")
+    return "\n".join(out)
 
 PARTS = [
     ("A", "Pour commencer", "Getting started", ["lire", "intro", "materiel", "install", "ecran", "aide-in"]),
@@ -162,6 +181,7 @@ def build(lang):
     for m in re.finditer(r"<!--CH ([\w-]+)\|([^>]*)-->(.*?)(?=<!--CH |\Z)", nouveaux, re.S):
         chap[m.group(1)] = [m.group(2), "\n" + m.group(3).strip() + "\n\n"]
     sdr = open(os.path.join(ROOT, "docs", "src", f"sdr_{lang}.html"), encoding="utf-8").read()   # 8.0 : partie SDR
+    sdr = re.sub(r"<!--PANELS (\w+)-->", lambda m4: panel_sheets(m4.group(1), lang), sdr)
     for m in re.finditer(r"<!--CH ([\w-]+)\|([^>]*)-->(.*?)(?=<!--CH |\Z)", sdr, re.S):
         chap["sdr-" + m.group(1)] = [m.group(2), "\n" + m.group(3).strip() + "\n\n"]
     # lexique depuis l'appli

@@ -1704,7 +1704,7 @@ class FenConstruction:
         # le menu déroulé affiche toujours le texte complet
         for cb in self.findChildren(QtWidgets.QComboBox):
             cb.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-            cb.setMinimumContentsLength(12)
+            cb.setMinimumContentsLength(int(cb.property("tsm_min_chars") or 12))   # 8.2.1 : le labo en veut moins
 
         self.stat_lbl = self._elastic(QtWidgets.QLabel(""))
         self.cycle_lbl = self._elastic(QtWidgets.QLabel(""))

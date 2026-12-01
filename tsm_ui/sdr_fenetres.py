@@ -65,6 +65,7 @@ class SdrPostsMixin:
             pw = globals()[cls](self, eng)
             if key == "rx":
                 pw = SdrScroll(pw)          # 8.0.1 : le Récepteur défile au lieu d'imposer sa taille (fenêtre trop grande,
+            help_corner(pw, "sdr:" + key, self)     # 8.2.1 : « ❓ » dans le coin -> à quoi sert ce panneau
             d = self._make_dock(self._post_title(pid, title), nm, pw, B)   # « Mes fréquences » sous le bord de l'écran)
             d.hide()
             docks[key] = d
@@ -401,6 +402,12 @@ class SdrModeMixin:
         """Range tout le labo : panneaux (même en vraie fenêtre), graphes détachés, direct arrêté."""
         lab = getattr(self, "_sdrlab", None)
         self.lab_view_on = False
+        hb_ = getattr(self, "_panel_help_box", None)          # 8.2.1 : sa fiche « ❓ C'est quoi ? » aussi
+        if hb_ is not None:
+            try:
+                hb_.hide()
+            except RuntimeError:
+                pass
         for d in getattr(self, "lab_docks", {}).values():
             if d.objectName() in self.panel_wins:
                 try:

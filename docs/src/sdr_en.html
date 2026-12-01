@@ -27,6 +27,9 @@ you like: your layout is remembered, and it follows your user profile.</p>
   <b>＋ Add my selection</b> button. <b>Remove</b> (<kbd>Del</kbd>) takes them out, <b>↺ All</b> goes back to all. Chosen
   mics outside the SDR window stay listed (greyed, click = go there); the patrol only goes through them.</li>
 </ul>
+<h3>Each panel explained</h3>
+<p>The small <b>❓</b> in the corner of each SDR panel opens its sheet (the same as here); hovering it gives the summary.</p>
+<!--PANELS sdr-->
 <h3>Simple, Plus, Expert</h3>
 <p>The app's display level also applies to the SDR station. <b>Simple</b>: listen, favourites, patrol, alarms.
 <b>Plus</b>: demodulation, step, squelch, receiver B, recordings. <b>Expert</b>: FFT size, device settings, load and
@@ -178,9 +181,38 @@ list: its sound AND what it transmits in both demos (FM mic, <b>IEM / stereo FM<
 <p><b>IEM / stereo FM</b>: the mic transmits a real stereo multiplex (L+R, 19 kHz pilot, L−R on 38 kHz), like an analogue in-ear monitor or FM radio; it is listened to in stereo automatically (“Analogue stereo in-ear monitor” preset). A <b>stereo WAV</b> keeps both channels. “Channels (stereo)” in the generator: both, left only, right only, left then right (1 s each), or right inverted. In the <b>Live</b> lab, the “Stereo” line and the “Received stereo: left and right” graph show both channels; a sound sent to one side only gives the <b>separation</b> (≈ 29 dB with the app's decoder, about what a real FM receiver does). The same type exists in HackRF transmission.</p>
 
 <!--CH labo|The SDR lab (RF Compander Lab)-->
-<p><b>🧪 SDR lab</b> (mode menu, or SDR submenu) is a <b>test bench</b>: the same signals and the same measurements for
-all models, and each result says where it comes from: <b>🧪 simulated</b>, <b>📡 observed</b> (real SDR) or
-<b>🧮 computed</b> (formula). Five <b>panels</b>, like the SDR ones: tabbed at the bottom the first time, then wherever you put them (drag them, pull them out as real windows, send them to another screen via 🪟 Windows or 🖥 Several screens). <b>⛶ Lab view</b> (mode menu, or button in the Chain panel): the window shows only the lab, either <b>▤ tidy</b> (one panel at a time, in tabs: the default), <b>▦ everything on screen</b> (grid) or <b>🖥🖥 on 2 screens</b> (chain and live on your screen, companders, modulations and faults on the other; one screen = grid); “↩ Leave the Lab view” to go back. <b>Each graph</b> can be pulled out or removed: right-click › “⧉ Pull this graph out” (its own window, “🖥 Next screen”, “📌 Put back”), “✕ Hide this graph” (remembered next launch; an orange “↺ N hidden graph(s)” button at the top of the panel brings it back), “↺ Restore all graphs”. The same commands are in the small <b>⋯</b> button at the top right of each graph (enlarge, what this graph shows, export as PNG, pull out, hide, choose the graphs). Next to the 🧪 simulated / 📡 observed / 🧮 computed badge, a second badge says whether the result is <b>✔ complete</b>, <b>⚠ no reference</b> (real signal: the original audio is unknown), <b>⚠ incomplete</b> (too little audio, overload…) or <b>✕ not valid</b>; the reasons are in its tooltip, and the validity is kept with each session (comparing two sessions where one is incomplete shows a warning). <b>📊 Graphs…</b> (button of the Chain, Companders and Live panels, or right-click a graph): tick the graphs to show, put them in the order you want (drag, or ↑ ↓: the 1st at the top left) and choose the number of columns; it is remembered, and “↺ Original layout” puts everything back. An unticked graph costs nothing: it is not computed live. New: <b>Audio spectrum (FFT 20 Hz – 20 kHz)</b>, in dBFS on a log scale, in the Chain (input / output) and Live (received audio + each model); live EQ and phase now also start at 20 Hz. Live, only the graphs actually on screen are redrawn, at most twice a second. In 🖥 Several screens, the <b>“🧪 Lab on the other screen”</b> preset puts the whole lab, in a grid, on the 2nd screen:</p>
+<h3>The lab in a nutshell</h3>
+<p>The <b>🧪 SDR lab</b> is for <b>understanding and comparing</b> what happens to the sound of a wireless mic: what the
+transmitter's compressor, the radio, noise, a fault and the receiver's expander do. You can do it on a <b>made-up</b>
+signal (simulation: the original sound is known, so everything can be measured) or on the <b>real signal</b> received by
+the SDR station (you see what arrives, but not the gap to the original). It is not a show-monitoring tool: it is a test
+bench and a way to learn.</p>
+<p>No SDR? <b>🧪 Simulate (no hardware)</b> (at the top of the lab, or on the home bar) turns on the demo SDR: your mics are
+simulated, with audio, and the whole lab works. Everything it produces is marked <b>🧪 simulated</b>.</p>
+<h3>Opening and showing it</h3>
+<p>The <b>Lab</b> button of the top bar (Monitoring · SDR · Combined · <b>Lab</b>). Five <b>panels</b>: tabbed (one at a
+time, the default), <b>everything on screen</b> as a grid, or <b>on 2 screens</b> (chain and live on your screen, the rest
+on the other) — <b>⛶ Lab view</b> menu. A panel that is too small <b>scrolls</b>. One click on <b>Monitoring</b> puts the
+whole lab away (panels, real windows, pulled-out graphs). Each panel has a <b>❓ What is it?</b> button: the sheet below,
+in the app.</p>
+<h3>Graphs</h3>
+<p>The small <b>⋯</b> button at the top right of each graph (or right-click): <b>enlarge</b> (also: double-click),
+<b>what does this graph show?</b> (what it shows, what you can deduce, what you can NOT deduce), <b>export</b> as PNG,
+<b>pull out</b> into its own window, <b>hide</b> (an orange “↺ N hidden graph(s)” button brings it back).
+<b>📊 Graphs…</b>: choose a panel's graphs, their order and the number of columns (remembered; “↺ Original layout”). A
+hidden graph is not computed. Live, the light graphs (levels, audio spectrum, stereo) move 5 times a second, EQ and phase
+every 0.6 s (they need accumulated audio). The <b>audio spectrum</b> goes from 20 Hz to 20 kHz in dBFS; in a small graph
+the legend hides to leave room for the curve.</p>
+<h3>Can a result be trusted?</h3>
+<p>Two badges at the top of each panel. <b>Where it comes from</b>: 🧪 simulated (made-up signal), 📡 observed (real SDR),
+🧮 computed (formula). <b>Whether it is valid</b>: ✔ complete, ⚠ no reference (real signal: original audio unknown, so no
+measurable “error” or “delay”), ⚠ incomplete (too little audio, almost no demodulated audio, overload: redo it) or ✕ not
+valid. The reasons are in the badge's tooltip. Every comparison and measurement is kept in <b>🗂 Lab sessions</b>, with its
+validity; comparing two sessions where one is incomplete shows a warning. A gap between two sessions says what changed,
+not which one is “right”.</p>
+<h3>The five panels</h3>
+<!--PANELS lab-->
+<h3>In detail</h3>
 <ul>
   <li><b>① Full chain</b>: a wireless mic step by step. Source audio → transmitter compressor → FM modulation (IQ, noise,
     fault) → demodulation → expander → output audio. Six synchronised views (audio in / out, level over time, I and Q,

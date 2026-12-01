@@ -1411,5 +1411,15 @@ dv_ = ns["lab_session_doc"]("chain", "obs", {}, {}, 1.0, "", "partial")
 ok("session : validité gardée (et ignorée si inconnue)", dv_["valid"] == "partial"
    and ns["lab_session_doc"]("chain", "obs", {}, {}, 1.0, "", "zz")["valid"] is None and ns["lab_session_ok"](dv_))
 
+# 8.2.1 (Clément : « mieux expliquer le labo et le SDR, dans l'appli et au survol ») : une fiche par panneau
+ph_ = ns["PANEL_HELP"]
+ok("fiches des panneaux : les 5 du labo et les 5 du SDR, chacune complète (c'est quoi, à quoi ça sert, pas à pas, limites)",
+   {k for k in ph_} == {"lab:chain", "lab:cmp", "lab:live", "lab:mod", "lab:fault", "sdr:rx", "sdr:spec", "sdr:wf",
+                        "sdr:mics", "sdr:diag"} and all(len(v) == 5 and all(v[:3]) and len(v[3]) >= 2 and v[4]
+                                                       for v in ph_.values()))
+hh_ = ns["panel_help_html"]("lab:live")
+ok("fiche en HTML : titre, 4 rubriques, étapes numérotées", hh_.count("<b>") >= 4 and "<ol>" in hh_ and "&lt;" not in hh_[:5])
+ok("fiche : résumé pour la bulle", ns["panel_help_tip"]("sdr:rx").startswith(ph_["sdr:rx"][1]))
+
 print("\nÉCHECS:", fails)
 sys.exit(1 if fails else 0)

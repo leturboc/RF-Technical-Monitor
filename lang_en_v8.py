@@ -2881,3 +2881,206 @@ EXACT.update({                                          # 8.2.1 : validité des 
     "🔍 Revoir tous les graphes": "🔍 Show all graphs again",
 })
 SAME_TEMPLATES += ["QLabel {{ color: {}; border: 1px solid {}; border-radius: 6px; padding: 2px 6px; }}"]
+EXACT.update({                                          # 8.2.1 : fiches « ❓ C'est quoi ? » des panneaux, bulles
+    '🧪 Labo · Chaîne complète':
+        '🧪 Lab · Full chain',
+    "Le trajet complet d'un micro HF, de la voix au haut-parleur : compresseur de l'émetteur, modulation FM, passage dans l'air (bruit, panne), démodulation, expanseur du récepteur. Chaque graphe montre une étape du trajet (les numéros des titres suivent l'ordre du trajet).":
+        "The full path of a wireless mic, from the voice to the speaker: the transmitter's compressor, FM modulation, the trip through the air (noise, fault), demodulation, the receiver's expander. Each graph shows one step of the path (the numbers in the titles follow the order of the path).",
+    "Comprendre ce que chaque étape fait au son, et voir ce qui change quand l'émetteur et le récepteur n'ont pas le même compandeur, quand le signal est faible ou quand une panne arrive.":
+        "Understand what each step does to the sound, and see what changes when the transmitter and receiver don't use the same compander, when the signal is weak or when a fault occurs.",
+    "Les compandeurs des marques sont des MODÈLES approchés (pas leurs vrais circuits). Sur un vrai signal, le son d'origine est inconnu : pas d'« erreur » ni de « retard » mesurables (badge « ⚠ sans référence »).":
+        'Brand companders are approximate MODELS (not their real circuits). On a real signal the original sound is unknown: no measurable “error” or “delay” (“⚠ no reference” badge).',
+    "Simulation : choisis un son, la modulation, l'émetteur (compresseur du pack), le récepteur (expanseur), le C/N (force du signal face au bruit) et une panne, puis ▶ Calculer.":
+        "Simulation: choose a sound, the modulation, the transmitter (the pack's compressor), the receiver (expander), the C/N (signal strength versus noise) and a fault, then ▶ Compute.",
+    '🔊 Entrée / 🔊 Sortie : écoute le son avant et après toute la chaîne.':
+        '🔊 Input / 🔊 Output: listen to the sound before and after the whole chain.',
+    'Vrai signal : « 📡 Signal de A » prend 1 s du micro écouté par le poste SDR (récepteur A) ; « ⏯ En direct » suit ce micro en continu ; « 📂 IQ enregistré… » rejoue un enregistrement.':
+        'Real signal: “📡 Signal of A” takes 1 s of the mic listened to by the SDR station (receiver A); “⏯ Live” follows that mic continuously; “📂 Recorded IQ…” replays a recording.',
+    "Lis les graphes dans l'ordre du trajet : 3 et 4 = la radio (I/Q, constellation), 5 = son spectre, 6 = la démodulation, 1, 2 et 7 = le son. « ⋯ » sur un graphe : l'agrandir, savoir ce qu'il montre, l'exporter.":
+        'Read the graphs in the order of the path: 3 and 4 = the radio (I/Q, constellation), 5 = its spectrum, 6 = demodulation, 1, 2 and 7 = the sound. “⋯” on a graph: enlarge it, see what it shows, export it.',
+    '🧪 Labo · Compandeurs':
+        '🧪 Lab · Companders',
+    "Un banc d'essai : plusieurs expanseurs de récepteur reçoivent EXACTEMENT les mêmes signaux de test (escalier de niveaux, saut de niveau, bruit rose, ton son) et sont mesurés de la même façon.":
+        'A test bench: several receiver expanders get EXACTLY the same test signals (level staircase, level step, pink noise, your sound) and are measured the same way.',
+    "Voir, en chiffres et en courbes, comment chaque compandeur traite la dynamique (pente, pompage, temps de montée et de descente) et la couleur du son (EQ, phase), et ce qui se passe quand l'émetteur et le récepteur ne vont pas ensemble.":
+        "See, in figures and curves, how each compander handles dynamics (slope, pumping, attack and release times) and the colour of the sound (EQ, phase), and what happens when transmitter and receiver don't match.",
+    "Toujours 🧪 simulé : ce sont des modèles approchés d'après la documentation des marques, jamais validés sur le vrai matériel (voir la fiche de chaque modèle).":
+        "Always 🧪 simulated: these are approximate models based on the brands' documentation, never validated on the real hardware (see each model's sheet).",
+    'Coche les modèles à comparer (récepteurs).':
+        'Tick the models to compare (receivers).',
+    "Choisis l'émetteur (le compresseur du pack), le son et la désaccentuation, puis ▶ Comparer.":
+        "Choose the transmitter (the pack's compressor), the sound and the de-emphasis, then ▶ Compare.",
+    "Le tableau : pente 2,00 = un 2:1 qui marche ; erreur = écart au son d'origine (plus c'est bas, mieux c'est) ; pompage = le niveau qui respire ; montée / descente = vitesse de réaction ; retard.":
+        'The table: slope 2.00 = a working 2:1; error = gap to the original sound (lower is better); pumping = the level breathing; attack / release = reaction speed; delay.',
+    '« Comparaison détaillée » en grand, « Écouter le modèle choisi », « Rapport comparatif » (page HTML à garder ou envoyer). Chaque comparaison est gardée dans 🗂 Sessions du labo.':
+        '“Detailed comparison” full size, “Listen to the chosen model”, “Comparison report” (HTML page to keep or send). Each comparison is kept in 🗂 Lab sessions.',
+    '🧪 Labo · En direct (SDR)':
+        '🧪 Lab · Live (SDR)',
+    "Le vrai son reçu par le poste SDR (récepteur A), pris AVANT l'expanseur, et passé en même temps dans chaque modèle de compandeur coché : niveaux, EQ, phase, spectre du son et stéréo, en direct.":
+        'The real sound received by the SDR station (receiver A), taken BEFORE the expander, and fed at the same time into each ticked compander model: levels, EQ, phase, audio spectrum and stereo, live.',
+    "Choisir (à l'oreille et à la mesure) le réglage d'écoute qui rend le mieux un micro, mesurer le vrai taux de compression d'un émetteur, voir la séparation gauche / droite d'un IEM stéréo.":
+        "Choose (by ear and by measurement) the listening setting that renders a mic best, measure a transmitter's real compression ratio, see the left / right separation of a stereo IEM.",
+    "Le son d'origine est inconnu : on voit ce que chaque modèle FAIT du son reçu, pas lequel est « juste ». Avec le SDR démo, tout est 🧪 simulé.":
+        'The original sound is unknown: you see what each model DOES to the received sound, not which one is “right”. With the demo SDR, everything is 🧪 simulated.',
+    'Il faut un poste SDR en marche, A calé sur un micro FM (bandeau « 🎧 Tu écoutes ») ; sans matériel : « 🧪 Simuler (sans matériel) ».':
+        "You need an SDR station running, A tuned to an FM mic (“🎧 You're listening” bar); no hardware: “🧪 Simulate (no hardware)”.",
+    'Coche les modèles à essayer : chacun a sa courbe (même couleur partout) et sa ligne dans le tableau.':
+        'Tick the models to try: each has its curve (same colour everywhere) and its row in the table.',
+    '« Écouter avec le modèle choisi » : le récepteur A passe sur ce modèle, tu entends la différence.':
+        '“Listen with the chosen model”: receiver A switches to that model, you hear the difference.',
+    '« Figer 4 s et comparer en détail » : les 4 dernières secondes passent dans chaque modèle, en grand.':
+        '“Freeze 4 s and compare in detail”: the last 4 seconds go through each model, full size.',
+    "Mesurer un vrai émetteur : 🎵 Générateur audio › « Signal de test : escalier de niveaux » dans l'entrée du pack (câble), écoute-le en A, attends 20 s, « Mesurer maintenant ».":
+        "Measure a real transmitter: 🎵 Audio generator › “Test signal: level staircase” into the pack's input (cable), listen to it on A, wait 20 s, “Measure now”.",
+    '🧪 Labo · Modulations':
+        '🧪 Lab · Modulations',
+    'Le même son émis de six façons (FM large de micro, FM étroite de talkie, porteuse pure, AM, numérique, TNT) et à quoi chacune ressemble sur un spectre.':
+        'The same sound transmitted six ways (wide FM of a mic, narrow FM of a walkie-talkie, pure carrier, AM, digital, DTV) and what each looks like on a spectrum.',
+    "Apprendre à reconnaître un signal sur un analyseur (largeur, forme du dessus, porteuse) et voir ce que devine « C'est quoi ce signal ? ».":
+        'Learn to recognise a signal on an analyser (width, shape of the top, carrier) and see what “What is this signal?” guesses.',
+    "Des signaux simplifiés : deux appareils d'une même famille se ressemblent beaucoup sur un spectre.":
+        'Simplified signals: two devices of the same family look very much alike on a spectrum.',
+    'Découverte : les noms sont affichés, regarde la forme de chacun.':
+        'Discovery: the names are shown, look at the shape of each one.',
+    "Indices : les noms sont cachés, un indice t'aide.":
+        'Hints: the names are hidden, a hint helps you.',
+    'Quiz : choisis ta réponse sous chaque graphe, puis vérifie ton score.':
+        'Quiz: choose your answer under each graph, then check your score.',
+    '« Ajouter le signal de A » : le vrai micro écouté par le poste SDR, à côté, pour comparer.':
+        '“Add the signal of A”: the real mic listened to by the SDR station, alongside, to compare.',
+    '🧪 Labo · Pannes simulées':
+        '🧪 Lab · Simulated faults',
+    "Des pannes jouées dans le 🧪 SDR démo, en direct (coupure, brouilleur, saturation, dérive, pilote perdu…), et des scénarios guidés qui règlent tout d'un clic.":
+        'Faults played in the 🧪 demo SDR, live (dropout, jammer, overload, drift, lost pilot…), and guided scenarios that set everything up in one click.',
+    "S'entraîner à reconnaître une panne et voir comment l'appli la signale (alarmes, diagnostic, écoute) sans toucher au vrai matériel.":
+        'Practise recognising a fault and see how the app reports it (alarms, diagnostics, listening) without touching the real hardware.',
+    'Seulement dans le SDR démo : jamais sur un vrai signal ni sur le vrai matériel.':
+        'Only in the demo SDR: never on a real signal or on the real hardware.',
+    'Allume la simulation (« 🧪 Simuler (sans matériel) ») et cale A sur un micro.':
+        'Turn the simulation on (“🧪 Simulate (no hardware)”) and tune A to a mic.',
+    'Choisis une panne et sa durée, ou un scénario guidé, puis lance-le.':
+        'Choose a fault and its duration, or a guided scenario, then start it.',
+    "Regarde le Récepteur, le spectre, les alarmes et le diagnostic : ce que tu y vois, c'est ce que tu verrais pendant un vrai show.":
+        'Look at the Receiver, the spectrum, the alarms and the diagnostics: what you see there is what you would see during a real show.',
+    '« ■ Arrêter la panne » : tout revient à la normale.':
+        '“■ Stop the fault”: everything goes back to normal.',
+    '📡 SDR · Récepteur':
+        '📡 SDR · Receiver',
+    "Le poste d'écoute du SDR : la fréquence écoutée (A, et B en option), le vu-mètre RF (force du signal reçu), le réglage d'écoute (modulation, compandeur, désaccentuation), le volume et le squelch.":
+        "The SDR's listening station: the frequency listened to (A, and B as an option), the RF meter (strength of the received signal), the listening setting (modulation, compander, de-emphasis), volume and squelch.",
+    "Écouter un micro, vérifier qu'il est propre (déviation, pilote, son) et réagir vite : favoris au pavé numérique, patrouille entre les micros, calage tout seul sur une alarme, ⏪ remonter le temps.":
+        'Listen to a mic, check it is clean (deviation, pilot, sound) and react fast: favourites on the numeric keypad, patrol between mics, automatic tuning on an alarm, ⏪ go back in time.',
+    "Un micro numérique (ULX-D, Axient D, EW-D…) ne s'écoute pas : son codec est propriétaire et chiffré. Le SDR est en bêta : pas encore essayé avec un vrai SDR.":
+        'A digital mic (ULX-D, Axient D, EW-D…) cannot be listened to: its codec is proprietary and encrypted. The SDR is in beta: not yet tried with a real SDR.',
+    '▶ pour démarrer (sans matériel : 🧪 SDR démo).':
+        '▶ to start (no hardware: 🧪 demo SDR).',
+    'Double-clic sur un micro de « Mes fréquences », ou molette sur les chiffres de la fréquence, pour caler A.':
+        'Double-click a mic in “My frequencies”, or use the wheel on the frequency digits, to tune A.',
+    "« 🎧 Écoute » : le réglage de l'appareil, deviné d'après le micro (modifiable, retenu pour ce micro).":
+        "“🎧 Listening”: the device's setting, guessed from the mic (can be changed, remembered for that mic).",
+    'B : une 2ᵉ fréquence dans la même fenêtre ; « A à gauche / B à droite » pour les entendre séparées.':
+        'B: a 2nd frequency in the same window; “A left / B right” to hear them separately.',
+    '📡 SDR · Spectre':
+        '📡 SDR · Spectrum',
+    "Ce que reçoit le SDR autour de A, en continu (ce n'est PAS le balayage du tinySA : une fenêtre fixe vue sans trou) : tes micros en repères, les canaux TNT, les récepteurs A et B.":
+        "What the SDR receives around A, continuously (this is NOT the tinySA's sweep: a fixed window seen without gaps): your mics as markers, DTV channels, receivers A and B.",
+    'Voir un signal arriver en direct, sa largeur, un voisin qui gêne, un brouilleur bref que le tinySA raterait.':
+        'See a signal arrive live, its width, a neighbour that gets in the way, a short burst the tinySA would miss.',
+    'La fenêtre est limitée à la largeur du SDR (2 à 10 MHz selon le modèle). Niveaux en dBFS, en dBm seulement après calibration avec le tinySA.':
+        "The window is limited to the SDR's bandwidth (2 to 10 MHz depending on the model). Levels in dBFS, in dBm only after calibrating with the tinySA.",
+    'Clic = écouter là (A), clic droit = B.':
+        'Click = listen there (A), right-click = B.',
+    "＋ / − / ⤢ : zoom ; « Micro préc. / suiv. » : passer d'un micro à l'autre.":
+        '＋ / − / ⤢: zoom; “Prev. / Next mic”: go from one mic to another.',
+    '« Pics gardés » : le plus fort vu à chaque fréquence ; « Rémanence » : ce qui revient souvent brille.':
+        '“Peak hold”: the strongest seen at each frequency; “Persistence”: what comes back often glows.',
+    '📡 SDR · Waterfall':
+        '📡 SDR · Waterfall',
+    'Le spectre dans le temps : chaque ligne est un instant (le plus récent en haut), la couleur est la force du signal.':
+        'The spectrum over time: each line is a moment (the most recent at the top), the colour is the signal strength.',
+    'Voir ce qui va et vient : un brouilleur intermittent, un micro qui coupe, un talkie, un signal qui dérive.':
+        'See what comes and goes: an intermittent jammer, a mic dropping out, a walkie-talkie, a drifting signal.',
+    "Même fenêtre que le spectre du SDR ; l'historique visible dépend de la hauteur du panneau.":
+        "Same window as the SDR spectrum; the visible history depends on the panel's height.",
+    'Lis de haut en bas : une trace verticale continue = un émetteur stable ; des pointillés = intermittent.':
+        'Read from top to bottom: a continuous vertical trace = a stable transmitter; dots = intermittent.',
+    'Clic = écouter cette fréquence (A).':
+        'Click = listen to that frequency (A).',
+    '📡 SDR · Mes micros':
+        '📡 SDR · My mics',
+    'Les micros que ce SDR surveille : niveau reçu, état, et qui est écouté (🎧 A, 🎧 B).':
+        'The mics this SDR watches: received level, status, and which one is being listened to (🎧 A, 🎧 B).',
+    "Savoir d'un coup d'œil lesquels vont bien, et passer de l'un à l'autre.":
+        'See at a glance which ones are fine, and switch from one to another.',
+    'Seuls les micros dans la fenêtre du SDR sont mesurés ; les autres sont grisés (« hors fenêtre »).':
+        "Only mics inside the SDR's window are measured; the others are greyed out (“outside the window”).",
+    "Clic sur un micro = l'écouter.":
+        'Click a mic = listen to it.',
+    '« ＋ Ajouter ma sélection » : ne suivre que les micros choisis dans « Mes fréquences » ; « Tous » pour revenir.':
+        '“＋ Add my selection”: follow only the mics selected in “My frequencies”; “All” to go back.',
+    'Clic droit : écouter en A ou en B, le mettre sur une touche du pavé numérique ; en démo : son et type de signal (micro, IEM stéréo…).':
+        'Right-click: listen on A or B, put it on a numeric keypad key; in demo: sound and signal type (mic, stereo IEM…).',
+    '📡 SDR · Diagnostic':
+        '📡 SDR · Diagnostics',
+    "Ce qui s'est passé sur le poste SDR, horodaté et avec le contexte, l'état du matériel, la santé du PC, et la session enregistrée.":
+        "What happened on the SDR station, time-stamped and with its context, the state of the hardware, the PC's health, and the recorded session.",
+    'Comprendre un souci après coup (coupure, saturation, flux en retard) et garder une trace du show.':
+        'Understand a problem afterwards (dropout, overload, lagging stream) and keep a record of the show.',
+    'Les données du SDR démo sont marquées 🧪 simulé : elles ne disent rien du vrai matériel.':
+        'Data from the demo SDR are marked 🧪 simulated: they say nothing about the real hardware.',
+    "Lis l'en-tête : d'où viennent les données (SDR réel ou 🧪 simulé) et la qualité du flux en ce moment.":
+        'Read the header: where the data come from (real SDR or 🧪 simulated) and the quality of the stream right now.',
+    "L'historique : chaque événement avec ce qui l'entourait.":
+        'The history: each event with what surrounded it.',
+    "Exporte la session (CSV, rapport HTML / PDF) pour la garder ou l'envoyer.":
+        'Export the session (CSV, HTML / PDF report) to keep or send it.',
+    'C’est quoi ?':
+        'What is it?',
+    'À quoi ça sert ?':
+        'What is it for?',
+    'Comment faire':
+        'How to use it',
+    'À savoir':
+        'Good to know',
+    "C'est quoi ce panneau ? (clic : l'explication complète)":
+        'What is this panel? (click: the full explanation)',
+    "❓ C'est quoi ce panneau ?":
+        '❓ What is this panel?',
+    "❓ C'est quoi ?":
+        '❓ What is it?',
+    '📖 Manuel':
+        '📖 Manual',
+    'Comment le son est mis sur la radio : FM large (micro HF), FM étroite (talkie)…':
+        'How the sound is put on the radio: wide FM (wireless mic), narrow FM (walkie-talkie)…',
+    "Un problème à simuler sur le trajet (brouilleur, coupure, saturation, multitrajet…) : son explication s'affiche sous les réglages.":
+        'A problem to simulate along the path (jammer, dropout, overload, multipath…): its explanation appears below the settings.',
+    'Simule toute la chaîne avec ces réglages (quelques secondes) et remplit les 7 graphes.':
+        'Simulates the whole chain with these settings (a few seconds) and fills the 7 graphs.',
+    "Écouter le son de départ (avant l'émetteur).":
+        'Listen to the original sound (before the transmitter).',
+    "Écouter le son d'arrivée (après le récepteur) : compare avec l'entrée.":
+        'Listen to the final sound (after the receiver): compare with the input.',
+    'Coche les compandeurs à essayer sur le son reçu : chacun a sa couleur dans les graphes et sa ligne dans le tableau.':
+        'Tick the companders to try on the received sound: each has its colour in the graphs and its row in the table.',
+    'Le générateur : choisis « Signal de test : escalier de niveaux » et envoie-le dans le pack.':
+        'The generator: choose “Test signal: level staircase” and send it into the pack.',
+    "Mesure la pente de l'escalier reçu : le vrai taux de compression de ton émetteur.":
+        "Measures the slope of the received staircase: your transmitter's real compression ratio.",
+    'Fabrique le même son dans les six modulations et montre leurs spectres.':
+        'Makes the same sound in the six modulations and shows their spectra.',
+    'Passe les mêmes signaux de test dans chaque modèle coché et remplit le tableau et les 4 graphes (simulé, quelques secondes).':
+        'Runs the same test signals through each ticked model and fills the table and the 4 graphs (simulated, a few seconds).',
+    "Joue le son de test à travers l'émetteur choisi puis le modèle choisi dans le tableau : entends la différence.":
+        'Plays the test sound through the chosen transmitter then the model selected in the table: hear the difference.',
+    'Une page HTML avec les courbes, le tableau, les fiches des modèles et leurs limites : à garder ou à envoyer.':
+        "An HTML page with the curves, the table, the models' sheets and their limits: to keep or send.",
+    "Les expanseurs de récepteur à comparer : coche ceux qui t'intéressent. « ≈ » = modèle approché d'une marque (pas son vrai circuit).":
+        'The receiver expanders to compare: tick the ones you want. “≈” = approximate model of a brand (not its real circuit).',
+    'Retire la panne en cours : le SDR démo revient à la normale.':
+        'Removes the current fault: the demo SDR goes back to normal.',
+    "Combien de temps la panne dure avant de s'arrêter toute seule.":
+        'How long the fault lasts before stopping by itself.',
+    'Règle la chaîne complète, pose la panne du scénario dans le SDR démo et dit quoi regarder.':
+        "Sets up the full chain, puts the scenario's fault in the demo SDR and says what to look at.",
+})
+SAME_TEMPLATES += ['<h3>{}</h3><p><b>{}</b> {}</p><p><b>{}</b> {}</p><p><b>{}</b></p><ol>{}</ol><p><b>{}</b> {}</p>']

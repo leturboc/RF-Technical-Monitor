@@ -28,6 +28,9 @@ Ensuite tu bouges les panneaux comme tu veux : ta disposition est retenue, et el
   à tous. Les micros choisis hors de la fenêtre du SDR restent listés (grisés, clic = y aller) ; la patrouille ne parcourt
   qu'eux.</li>
 </ul>
+<h3>Chaque panneau expliqué</h3>
+<p>Le petit <b>❓</b> dans le coin de chaque panneau du SDR ouvre sa fiche (la même qu'ici) ; le survoler en donne le résumé.</p>
+<!--PANELS sdr-->
 <h3>Simple, Plus, Expert</h3>
 <p>Le niveau d'affichage de l'appli s'applique aussi au poste SDR. <b>Simple</b> : écouter, favoris, patrouille,
 alarmes. <b>Plus</b> : démodulation, pas, squelch, récepteur B, enregistrements. <b>Expert</b> : taille de FFT,
@@ -182,9 +185,38 @@ un micro de ta liste : son son ET ce qu'il émet dans les deux démos (micro FM,
 <p><b>IEM / FM stéréo</b> : le micro émet un vrai multiplex stéréo (G+D, pilote 19 kHz, G−D sur 38 kHz), comme un ear monitor analogique ou la radio FM ; il est écouté tout seul en stéréo (préréglage « Ear monitor analogique stéréo »). Un <b>WAV stéréo</b> garde ses deux voies. « Voies (stéréo) » dans le générateur : les deux, gauche seulement, droite seulement, gauche puis droite (1 s chacune), ou droite inversée. Dans le labo <b>En direct</b>, la ligne « Stéréo » et le graphe « Stéréo reçue : gauche et droite » montrent les deux voies ; un son envoyé d'un seul côté donne la <b>séparation</b> (≈ 29 dB avec le décodeur de l'appli, de l'ordre d'un vrai récepteur FM). Le même type existe dans l'émission HackRF.</p>
 
 <!--CH labo|Le labo SDR (RF Compander Lab)-->
-<p><b>🧪 Labo SDR</b> (menu du mode, ou sous-menu SDR) est un <b>banc de mesure</b> : les mêmes signaux et les mêmes
-mesures pour tous les modèles, et chaque résultat dit d'où il vient : <b>🧪 simulé</b>, <b>📡 observé</b> (vrai SDR)
-ou <b>🧮 calculé</b> (formule). Cinq <b>panneaux</b>, comme ceux du SDR : en onglets en bas la première fois, puis là où tu les mets (glisse-les, sors-les en vraie fenêtre, envoie-les sur un autre écran par 🪟 Fenêtres ou 🖥 Plusieurs écrans). <b>⛶ Affichage Labo</b> (menu du mode, ou bouton du panneau Chaîne) : la fenêtre ne montre plus que le labo, au choix <b>▤ rangé</b> (un panneau à la fois, en onglets : le défaut), <b>▦ tout à l'écran</b> (grille) ou <b>🖥🖥 sur 2 écrans</b> (chaîne et direct sur ton écran, compandeurs, modulations et pannes sur l'autre ; un seul écran = grille) ; « ↩ Quitter l'affichage Labo » pour revenir. <b>Chaque graphe</b> se détache ou s'enlève : clic droit › « ⧉ Détacher ce graphe » (sa propre fenêtre, « 🖥 Écran suivant », « 📌 Raccrocher »), « ✕ Masquer ce graphe » (retenu au prochain lancement ; un bouton orange « ↺ N graphe(s) masqué(s) » en haut du panneau le remet), « ↺ Remettre tous les graphes ». Les mêmes commandes sont dans le petit bouton <b>⋯</b> en haut à droite de chaque graphe (agrandir, que montre ce graphe, exporter en PNG, détacher, masquer, choisir les graphes). À côté du badge 🧪 simulé / 📡 observé / 🧮 calculé, un second badge dit si le résultat est <b>✔ complet</b>, <b>⚠ sans référence</b> (signal réel : le son d'origine est inconnu), <b>⚠ incomplet</b> (trop peu de son, saturation…) ou <b>✕ non valable</b> ; les raisons sont dans sa bulle, et la validité est gardée avec chaque session (comparer deux sessions dont l'une est incomplète affiche un avertissement). <b>📊 Graphes…</b> (bouton des panneaux Chaîne, Compandeurs et En direct, ou clic droit sur un graphe) : coche les graphes à afficher, range-les dans l'ordre voulu (glisser, ou ↑ ↓ : le 1er en haut à gauche) et choisis le nombre de colonnes ; c'est retenu, et « ↺ Disposition d'origine » remet tout. Un graphe décoché ne coûte rien : il n'est pas calculé en direct. Nouveau : <b>Spectre du son (FFT 20 Hz – 20 kHz)</b>, en dBFS et en échelle log, dans la Chaîne (entrée / sortie) et En direct (son reçu + chaque modèle) ; l'EQ et la phase en direct commencent aussi à 20 Hz. En direct, seuls les graphes vraiment à l'écran sont redessinés, deux fois par seconde au plus. Dans 🖥 Plusieurs écrans, le préréglage <b>« 🧪 Labo sur l'autre écran »</b> met tout le labo, en grille, sur le 2ᵉ écran :</p>
+<h3>Le labo en deux mots</h3>
+<p>Le <b>🧪 Labo SDR</b> sert à <b>comprendre et comparer</b> ce qui arrive au son d'un micro HF : ce que font le
+compresseur de l'émetteur, la radio, le bruit, une panne, l'expanseur du récepteur. On peut le faire sur un signal
+<b>fabriqué</b> (simulation : on connaît le son de départ, donc on peut tout mesurer) ou sur le <b>vrai signal</b> reçu
+par le poste SDR (on voit ce qui arrive, mais pas l'écart à l'original). Ce n'est pas un outil de surveillance du show :
+c'est un banc d'essai et un outil pour apprendre.</p>
+<p>Pas de SDR ? <b>🧪 Simuler (sans matériel)</b> (en haut du labo, ou sur l'accueil) allume le SDR démo : tes micros sont
+simulés, avec du son, et tout le labo fonctionne. Tout ce qui en sort est marqué <b>🧪 simulé</b>.</p>
+<h3>L'ouvrir et l'afficher</h3>
+<p>Bouton <b>Labo</b> de la barre du haut (Surveillance · SDR · Combiné · <b>Labo</b>). Cinq <b>panneaux</b> : rangés en
+onglets (un à la fois, le défaut), <b>tout à l'écran</b> en grille, ou <b>sur 2 écrans</b> (chaîne et direct sur ton écran,
+le reste sur l'autre) — menu <b>⛶ Affichage Labo</b>. Un panneau trop petit <b>défile</b>. Un clic sur
+<b>Surveillance</b> range tout le labo (panneaux, vraies fenêtres, graphes détachés). Chaque panneau a un bouton
+<b>❓ C'est quoi ?</b> : la fiche ci-dessous, dans l'appli.</p>
+<h3>Les graphes</h3>
+<p>Le petit bouton <b>⋯</b> en haut à droite de chaque graphe (ou clic droit) : <b>agrandir</b> (aussi : double-clic),
+<b>que montre ce graphe ?</b> (ce qu'il montre, ce qu'on peut en déduire, ce qu'on ne peut PAS en déduire),
+<b>exporter</b> en PNG, <b>détacher</b> dans sa propre fenêtre, <b>masquer</b> (un bouton orange « ↺ N graphe(s)
+masqué(s) » le remet). <b>📊 Graphes…</b> : choisir les graphes d'un panneau, leur ordre et le nombre de colonnes (retenu ;
+« ↺ Disposition d'origine »). Un graphe caché n'est pas calculé. En direct, les graphes légers (niveaux, spectre du son,
+stéréo) bougent 5 fois par seconde, l'EQ et la phase toutes les 0,6 s (il leur faut du son accumulé). Le <b>spectre du
+son</b> va de 20 Hz à 20 kHz en dBFS ; dans un petit graphe, la légende se cache pour laisser la place à la courbe.</p>
+<h3>Peut-on se fier à un résultat ?</h3>
+<p>Deux badges en haut de chaque panneau. <b>D'où il vient</b> : 🧪 simulé (signal fabriqué), 📡 observé (vrai SDR), 🧮
+calculé (formule). <b>S'il est valable</b> : ✔ complet, ⚠ sans référence (vrai signal : son d'origine inconnu, donc ni
+« erreur » ni « retard » mesurables), ⚠ incomplet (trop peu de son, presque pas de son démodulé, saturation : à refaire)
+ou ✕ non valable. Les raisons sont dans la bulle du badge. Chaque comparaison et chaque mesure est gardée dans
+<b>🗂 Sessions du labo</b>, avec sa validité ; comparer deux sessions dont l'une est incomplète affiche un avertissement.
+Un écart entre deux sessions dit ce qui a changé, pas lequel est « juste ».</p>
+<h3>Les cinq panneaux</h3>
+<!--PANELS lab-->
+<h3>Dans le détail</h3>
 <ul>
   <li><b>① Chaîne complète</b> : un micro HF pas à pas. Son de départ → compresseur de l'émetteur → modulation FM (IQ,
     bruit, panne) → démodulation → expanseur → son de sortie. Six vues synchronisées (son entrée / sortie, niveau dans le

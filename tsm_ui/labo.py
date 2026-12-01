@@ -20,9 +20,7 @@ class _LegendFit(QtCore.QObject):
             if mb is not None:
                 mb.move(max(0, obj.width() - mb.width() - 4), 3)
             big = obj.height() >= LEGEND_MIN_H and obj.width() >= LEGEND_MIN_W
-            leg = getattr(obj, "_tsm_leg", None)
-            if leg is not None:
-                leg.setVisible(big)
+            _leg_vis(obj)
             try:                                          # petit graphe : pas de « s » / « Hz » sous l'axe (une ligne de
                 obj.getPlotItem().getAxis("bottom").showLabel(big)   # plus pour la courbe ; l'unité est dans la bulle)
             except Exception:  # noqa: BLE001
@@ -31,6 +29,63 @@ class _LegendFit(QtCore.QObject):
 
 
 LEGEND_MIN_H, LEGEND_MIN_W = 230, 330
+
+
+def _leg_vis(p):
+    """Légende montrée seulement si le graphe est assez grand ET qu'elle a des entrées (sinon un carré vide)."""
+    leg = getattr(p, "_tsm_leg", None)
+    if leg is not None:
+        leg.setVisible(p.height() >= LEGEND_MIN_H and p.width() >= LEGEND_MIN_W and bool(getattr(leg, "items", None)))
+
+
+def show_panel_help(owner, key):
+    """8.2.1 : la fiche « ❓ C'est quoi ? » d'un panneau (labo, SDR), non bloquante."""
+    box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Icon.Information, TR("❓ C'est quoi ce panneau ?"),
+                                panel_help_html(key, TR), QtWidgets.QMessageBox.StandardButton.Ok, owner)
+    box.setTextFormat(Qt.TextFormat.RichText)
+    box.setModal(False)
+    box.setEscapeButton(QtWidgets.QMessageBox.StandardButton.Ok)
+    man = box.addButton(TR("📖 Manuel"), QtWidgets.QMessageBox.ButtonRole.HelpRole)
+    man.clicked.connect(lambda *_: owner.open_manual("sdr-labo" if key.startswith("lab:") else "sdr-poste"))
+    box.show()
+    owner._panel_help_box = box
+    return box
+
+
+class _CornerFit(QtCore.QObject):
+    """Garde un petit bouton dans le coin en haut à droite de son widget."""
+
+    def eventFilter(self, obj, ev):
+        if ev.type() == QtCore.QEvent.Type.Resize:
+            b = getattr(obj, "_tsm_help", None)
+            if b is not None:
+                b.move(max(0, obj.width() - b.width() - 18), 2)
+                b.raise_()
+        return False
+
+
+_CORNER_FIT = None
+
+
+def help_corner(widget, key, owner):
+    """8.2.1 : « ❓ » dans le coin d'un panneau SDR -> sa fiche ; au survol, le résumé."""
+    global _CORNER_FIT
+    b = QtWidgets.QToolButton(widget)
+    b.setText("❓")
+    b.setAutoRaise(True)
+    b.setFixedSize(22, 20)
+    b.setCursor(Qt.CursorShape.PointingHandCursor)
+    b.setToolTip(TR("C'est quoi ce panneau ? (clic : l'explication complète)") + "\n\n" + panel_help_tip(key, TR))
+    b.setStyleSheet("QToolButton { background: rgba(20,20,24,170); border: 1px solid rgba(255,255,255,40); "
+                    "border-radius: 4px; padding: 0; } QToolButton:hover { background: #0a84ff; }")
+    b.clicked.connect(lambda *_: show_panel_help(owner, key))
+    widget._tsm_help = b
+    if _CORNER_FIT is None:
+        _CORNER_FIT = _CornerFit()
+    widget.installEventFilter(_CORNER_FIT)
+    b.move(max(0, widget.width() - b.width() - 18), 2)
+    b.show()
+    return b
 _LEGEND_FIT = None
 
 
@@ -75,6 +130,7 @@ def _curve(p, key, x, y, color, width=1.2, name=None, **kw):
     if it is None or it not in pi.items:
         it = pi.plot(x, y, pen=pg.mkPen(color, width=width) if kw.get("symbol") is None else None,
                      name=TR(name) if name else None, **kw)
+        _leg_vis(p)
         if kw.get("symbol") is None:                # APRÈS l'ajout (à la création, pyqtgraph cherche une vue qui n'existe
             it.setClipToView(True)                  # pas encore : « autoRangeEnabled »)
             it.setDownsampling(auto=True, method="peak")
@@ -147,6 +203,51 @@ LAB_KEYS = [k for k, _t, _n in LAB_DOCKS]
 
 
 LAB_GRID_COLS = {"chain": 4, "cmp": 2, "live": 2}       # colonnes par défaut des grilles qu'on peut ranger
+
+
+class LabScroll(QtWidgets.QScrollArea):
+    """8.2.1 : zone de défilement d'un panneau du labo. Le panneau prend toute la place visible, et ne dépasse que de
+    son MINIMUM réel (QScrollArea « widgetResizable » le faisait grandir à sa taille idéale : les graphes demandent
+    640 × 480 chacun -> panneau de 1 300 px de haut, à faire défiler même sur un grand écran)."""
+
+    def __init__(self, panel):
+        super().__init__()
+        self.panel = panel
+        self.setWidgetResizable(False)
+        self.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        self.setWidget(panel)
+        self._tm = QtCore.QTimer(self)                     # le contenu change (texte, graphes masqués) : on recalcule
+        self._tm.setInterval(400)
+        self._tm.timeout.connect(self._fit)
+        self._tm.start()
+
+    def _fit(self):
+        p = self.panel
+        if not self.isVisible():
+            return
+        vw, vh = self.viewport().width(), self.viewport().height()
+        mh = p.minimumSizeHint()
+        w = max(vw, mh.width())
+        lay = p.layout()
+        h_min = mh.height()
+        if lay is not None and lay.hasHeightForWidth():
+            try:
+                h_min = max(h_min, lay.totalMinimumHeightForWidth(w))
+            except Exception:  # noqa: BLE001
+                pass
+        h = max(vh, h_min)
+        if p.size().toTuple() != (w, h):
+            p.resize(w, h)
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self._fit()
+
+    def sizeHint(self):
+        return QtCore.QSize(400, 300)
+
+    def minimumSizeHint(self):
+        return QtCore.QSize(120, 80)
 
 
 class LabGraphsDialog(QtWidgets.QDialog):
@@ -254,7 +355,7 @@ class SdrLab(QtCore.QObject):
         self._focus, self._detail, self._sess_win, self._help_box, self.res_real = {}, None, None, None, None
         self._grab, self._st_res, self._md_order, self.res_mod = None, None, [], None
         self.restore_btns, self.badges, self.src_bars, self.valids = {}, {}, {}, {}
-        self._grids, self.graph_btns, self._grid_base = {}, {}, {}               # 8.1 : grilles dont l'utilisateur choisit les graphes et la place
+        self._grids, self.graph_btns, self._grid_base, self.help_btns = {}, {}, {}, {}               # 8.1 : grilles dont l'utilisateur choisit les graphes et la place
         self.panels = {}
         for key, build in (("chain", self._tab_chain), ("cmp", self._tab_cmp), ("live", self._tab_live),
                            ("mod", self._tab_mod), ("fault", self._tab_fault)):
@@ -276,18 +377,20 @@ class SdrLab(QtCore.QObject):
         self.ses_btn = QtWidgets.QPushButton(TR("🗂 Sessions du labo"))
         self.ses_btn.setToolTip(TR("Comparaisons et mesures gardées : les retrouver, en comparer deux, les exporter."))
         self.ses_btn.clicked.connect(lambda *_: self.open_sessions())
-        top = QtWidgets.QHBoxLayout()
+        topw = QtWidgets.QWidget()                          # 8.2.1 : rangée qui passe à la ligne (panneau étroit)
+        top = FlowLayout(topw)
         self._top = top
         self.sim_btn = QtWidgets.QPushButton(TR("🧪 Simuler (sans matériel)"))
         self.sim_btn.setToolTip(TR("Allume le SDR démo (tes micros simulés, avec du son) pour que les panneaux « En direct », "
                                    "« Pannes » et « Signal de A » aient quelque chose à recevoir."))
         self.sim_btn.clicked.connect(lambda *_: owner.simulate(True))
-        top.addWidget(intro, 1)
         top.addWidget(self.sim_btn)
         top.addWidget(self.ses_btn)
         top.addWidget(self.view_btn)
         top.addWidget(man)
-        self.panels["chain"].layout().insertLayout(0, top)
+        intro.setStyleSheet("color: #8e8e93;")
+        self.panels["chain"].layout().insertWidget(0, topw)
+        self.panels["chain"].layout().insertWidget(1, intro)   # sa propre ligne (avant : coincé dans la rangée, 9 lignes)
         self._plot_setup()
         self._badges_setup()
         try:
@@ -595,12 +698,24 @@ class SdrLab(QtCore.QObject):
         self.ch_fault = QtWidgets.QComboBox()
         for k, t in LAB_FAULTS:
             self.ch_fault.addItem(TR(t), k)
+        self.ch_mode.setToolTip(TR("Comment le son est mis sur la radio : FM large (micro HF), FM étroite (talkie)…"))
+        self.ch_fault.setToolTip(TR("Un problème à simuler sur le trajet (brouilleur, coupure, saturation, multitrajet…) : "
+                                    "son explication s'affiche sous les réglages."))
         self.ch_go = QtWidgets.QPushButton(TR("▶ Calculer"))
+        self.ch_go.setToolTip(TR("Simule toute la chaîne avec ces réglages (quelques secondes) et remplit les 7 graphes."))
         self.ch_go.clicked.connect(lambda *_: self.chain_run())
         self.ch_in = QtWidgets.QPushButton(TR("🔊 Entrée"))
+        self.ch_in.setToolTip(TR("Écouter le son de départ (avant l'émetteur)."))
         self.ch_in.clicked.connect(lambda *_: self._chain_play("src"))
         self.ch_out = QtWidgets.QPushButton(TR("🔊 Sortie"))
+        self.ch_out.setToolTip(TR("Écouter le son d'arrivée (après le récepteur) : compare avec l'entrée."))
         self.ch_out.clicked.connect(lambda *_: self._chain_play("out"))
+        for cb_ in (self.ch_mode, self.ch_tx, self.ch_rx, self.ch_fault):   # 8.2.1 : des listes qui rétrécissent (noms
+            cb_.setMinimumContentsLength(5)
+            cb_.setProperty("tsm_min_chars", 5)                                   # longs : le panneau ne tenait pas en grille)
+            cb_.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.ch_src.setMinimumWidth(80)
+        self.ch_src.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Fixed)
         g = QtWidgets.QGridLayout()
         for i, (lab, wid) in enumerate(((TR("Son"), self.ch_src), (TR("Modulation"), self.ch_mode),
                                         (TR("Déviation"), self.ch_dev), (TR("Émetteur"), self.ch_tx),
@@ -608,6 +723,8 @@ class SdrLab(QtCore.QObject):
                                         (TR("Panne"), self.ch_fault))):
             g.addWidget(QtWidgets.QLabel(lab), i // 4, 2 * (i % 4))
             g.addWidget(wid, i // 4, 2 * (i % 4) + 1)
+        for c_ in (1, 3, 5, 7):                            # 8.2.1 : la place en plus va aux listes, pas aux trous
+            g.setColumnStretch(c_, 1)
         self.ch_real = QtWidgets.QPushButton(TR("📡 Signal de A"))
         self.ch_real.setToolTip(TR("Capture 1 s d'IQ du poste SDR autour du récepteur A et montre la même chaîne sur ce "
                                    "VRAI signal (sans le son d'origine : pas d'« erreur » mesurable)."))
@@ -615,7 +732,8 @@ class SdrLab(QtCore.QObject):
         self.ch_file = QtWidgets.QPushButton(TR("📂 IQ enregistré…"))
         self.ch_file.setToolTip(TR("La même chaîne sur un enregistrement IQ SigMF (⏺ du temps réel, dossier d'incident)."))
         self.ch_file.clicked.connect(lambda *_: self.chain_file())
-        h = QtWidgets.QHBoxLayout()
+        hw_ = QtWidgets.QWidget()                          # 8.2.1 : les boutons passent à la ligne (panneau étroit en
+        h = FlowLayout(hw_)                                # grille ou sur 2 écrans : avant, 1 226 px de large au minimum)
         h.addWidget(self.ch_go)
         h.addWidget(self.ch_in)
         h.addWidget(self.ch_out)
@@ -628,9 +746,8 @@ class SdrLab(QtCore.QObject):
                                    "toute seule."))
         self.ch_live.toggled.connect(lambda on: self.chain_live(on))
         h.addWidget(self.ch_live)
-        h.addStretch(1)
-        g.addLayout(h, 1, 6, 1, 2)
         v.addLayout(g)
+        v.addWidget(hw_)
         self.ch_help = QtWidgets.QLabel("")
         self.ch_help.setWordWrap(True)
         v.addWidget(self.ch_help)
@@ -648,8 +765,10 @@ class SdrLab(QtCore.QObject):
         self.p_env = _lab_plot("2. Niveau dans le temps", "s", "dBFS")
         self.p_iq = _lab_plot("3. IQ dans le temps (2 ms) : I et Q", "ms", "")
         self.p_const = _lab_plot("4. Constellation (canal)", "I", "Q")
-        self.p_const.setXRange(-1.8, 1.8, padding=0)     # axes fixes (plus de rapport verrouillé : dans un panneau
-        self.p_const.setYRange(-1.8, 1.8, padding=0)     # large et plat, l'axe I s'étirait à ±15 et le cercle disparaissait)
+        self.p_const.setAspectLocked(True, 1.0)          # 8.2.1 (Clément : « la constellation est toute écrasée ») : un
+        self.p_const.setRange(xRange=(-1.8, 1.8), yRange=(-1.8, 1.8), padding=0)   # cercle reste rond, les deux axes
+                                                                                    # montrent ±1,8 au moins
+        self.p_const.getPlotItem().vb.setMouseEnabled(x=False, y=False)
         self.p_spec = _lab_plot("5. Spectre de l'IQ", "kHz autour de la porteuse", "dBFS")
         self.p_fi = _lab_plot("6. Fréquence instantanée", "ms", "kHz")
         self.p_afft = _lab_plot("7. Spectre du son (FFT 20 Hz – 20 kHz)", "Hz", "dBFS")
@@ -746,6 +865,15 @@ class SdrLab(QtCore.QObject):
         self.cm_det = QtWidgets.QPushButton(TR("🔍 Comparaison détaillée"))
         self.cm_det.setToolTip(TR("Les 4 graphes en grand dans une fenêtre, modèles à cocher, EQ et phase zoomés ensemble."))
         self.cm_det.clicked.connect(lambda *_: self.cmp_detail())
+        for b, tip_ in ((self.cm_go, "Passe les mêmes signaux de test dans chaque modèle coché et remplit le tableau et les "
+                                     "4 graphes (simulé, quelques secondes)."),
+                        (self.cm_play, "Joue le son de test à travers l'émetteur choisi puis le modèle choisi dans le "
+                                       "tableau : entends la différence."),
+                        (self.cm_rep, "Une page HTML avec les courbes, le tableau, les fiches des modèles et leurs limites : "
+                                      "à garder ou à envoyer.")):
+            b.setToolTip(TR(tip_))
+        self.cm_list.setToolTip(TR("Les expanseurs de récepteur à comparer : coche ceux qui t'intéressent. « ≈ » = modèle "
+                                   "approché d'une marque (pas son vrai circuit)."))
         for b in (self.cm_go, self.cm_det, self.cm_play, self.cm_rep):
             left.addWidget(b)
         self.cm_card = QtWidgets.QLabel("")
@@ -912,6 +1040,8 @@ class SdrLab(QtCore.QObject):
         left.addWidget(self.lv_src)
         left.addWidget(QtWidgets.QLabel(TR("Modèles appliqués au son reçu :")))
         self.lv_list = _model_list(("none_d50", "x2", "evo", "wisy_enr"))
+        self.lv_list.setToolTip(TR("Coche les compandeurs à essayer sur le son reçu : chacun a sa couleur dans les graphes "
+                                   "et sa ligne dans le tableau."))
         self.lv_list.itemChanged.connect(lambda *_: self._live_reset())
         left.addWidget(self.lv_list, 1)
         self.lv_ab = QtWidgets.QPushButton(TR("🎧 Écouter avec le modèle choisi"))
@@ -928,9 +1058,11 @@ class SdrLab(QtCore.QObject):
         t.setWordWrap(True)
         bl.addWidget(t)
         b = QtWidgets.QPushButton(TR("🎵 Ouvrir le générateur audio"))
+        b.setToolTip(TR("Le générateur : choisis « Signal de test : escalier de niveaux » et envoie-le dans le pack."))
         b.clicked.connect(lambda *_: self.owner.open_audio_gen())
         bl.addWidget(b)
         self.lv_fit_btn = QtWidgets.QPushButton(TR("📏 Mesurer maintenant"))
+        self.lv_fit_btn.setToolTip(TR("Mesure la pente de l'escalier reçu : le vrai taux de compression de ton émetteur."))
         self.lv_fit_btn.clicked.connect(lambda *_: self.live_fit())
         bl.addWidget(self.lv_fit_btn)
         self.lv_state = QtWidgets.QLabel("")
@@ -977,6 +1109,7 @@ class SdrLab(QtCore.QObject):
         right.addLayout(grid, 1)
         self.lv_stereo = QtWidgets.QLabel("")              # 8.1 : stéréo reçue (G / D, séparation)
         self.lv_stereo.setTextFormat(Qt.TextFormat.RichText)
+        self.lv_stereo.setWordWrap(True)
         self.lv_stereo.setToolTip(TR("Écouté en FM stéréo (préréglage « Ear monitor analogique stéréo ») : niveau de la "
                                      "voie gauche et de la droite sur la dernière demi-seconde. Si le son n'est que d'un "
                                      "côté (générateur : « Gauche seulement » ou « Gauche puis droite »), l'écart entre "
@@ -1031,7 +1164,7 @@ class SdrLab(QtCore.QObject):
                           "le son qu'il transporte (SDR démo) et le compandeur de l'écoute."))
         cb = QtWidgets.QComboBox()
         cb.setToolTip(TR("Choisir le micro écouté (règle le récepteur A du poste SDR dessus)."))
-        cb.setMinimumContentsLength(18)
+        cb.setMinimumContentsLength(11)
         cb.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         cb.activated.connect(lambda *_, cb=cb: self._src_pick(cb))
         snd = QtWidgets.QPushButton(TR("🎵 Son de ce micro…"))
@@ -1327,6 +1460,7 @@ class SdrLab(QtCore.QObject):
         h = QtWidgets.QHBoxLayout()
         self.md_src = audio_button(self.owner, "melody")
         self.md_go = QtWidgets.QPushButton(TR("▶ Comparer les modulations"))
+        self.md_go.setToolTip(TR("Fabrique le même son dans les six modulations et montre leurs spectres."))
         self.md_go.clicked.connect(lambda *_: self.mod_run())
         self.md_step = QtWidgets.QComboBox()
         for k, t in LAB_MOD_STEPS:
@@ -1409,6 +1543,7 @@ class SdrLab(QtCore.QObject):
         self.sc_combo.setToolTip(TR("Un scénario règle la chaîne complète (et pose une panne dans le SDR démo s'il est "
                                     "allumé), puis dit quoi regarder et pourquoi."))
         self.sc_go = QtWidgets.QPushButton(TR("▶ Lancer le scénario"))
+        self.sc_go.setToolTip(TR("Règle la chaîne complète, pose la panne du scénario dans le SDR démo et dit quoi regarder."))
         self.sc_go.clicked.connect(lambda *_: self.scenario(self.sc_combo.currentData()))
         sl.addLayout(self.owner._row(self.sc_combo, self.sc_go, None))
         self.sc_txt = QtWidgets.QLabel(TR("Choisis un scénario : le labo le joue, tu regardes ce qui change."))
@@ -1429,6 +1564,8 @@ class SdrLab(QtCore.QObject):
         self.ft_dur.setSuffix(" s")
         h.addWidget(self.ft_dur)
         stop = QtWidgets.QPushButton(TR("■ Arrêter la panne"))
+        stop.setToolTip(TR("Retire la panne en cours : le SDR démo revient à la normale."))
+        self.ft_dur.setToolTip(TR("Combien de temps la panne dure avant de s'arrêter toute seule."))
         stop.clicked.connect(lambda *_: self.fault(None))
         h.addWidget(stop)
         h.addStretch(1)
@@ -1532,6 +1669,12 @@ class SdrLab(QtCore.QObject):
             bh.setSpacing(4)
             bh.addWidget(b)
             bh.addWidget(vl)
+            hb_ = QtWidgets.QPushButton(TR("❓ C'est quoi ?"))  # 8.2.1 : chaque panneau du labo s'explique
+            hb_.setToolTip(TR("C'est quoi ce panneau ? (clic : l'explication complète)") + "\n\n"
+                           + panel_help_tip("lab:" + key, TR))
+            hb_.clicked.connect(lambda *_, k=key: show_panel_help(self.owner, "lab:" + k))
+            bh.addWidget(hb_)
+            self.help_btns[key] = hb_
             w = self.panels[key]
             rb = QtWidgets.QPushButton("")
             rb.setToolTip(TR("Remet dans ce panneau les graphes que tu as masqués (clic droit sur un graphe › ✕ Masquer)."))
@@ -2241,8 +2384,7 @@ class SdrLab(QtCore.QObject):
                 st = max(1, len(I_) // self.CONST_MAX)
                 _curve(self.p_const, "c", I_[::st], Q_[::st], C[0], symbol="o", symbolSize=3, symbolPen=None,
                        symbolBrush=pg.mkBrush(C[0]))
-                self.p_const.setXRange(-1.8, 1.8, padding=0)   # I / Q normalisés : le cercle remplit le graphe
-                self.p_const.setYRange(-1.8, 1.8, padding=0)   # (vidéo de Clément : un petit rond sur un axe de ±15)
+                self.p_const.setRange(xRange=(-1.8, 1.8), yRange=(-1.8, 1.8), padding=0)   # 1:1 : l'axe en trop s'élargit
             if lv(self.p_fi):
                 _curve(self.p_fi, "fi", v["tf"], v["finst"], C[2], 1)
         if r["L"] is not None and lv(self.p_spec):
@@ -2602,7 +2744,11 @@ class LabMixin:
         acts = self.win_menu.actions()
         sep = next((x for x in acts if x.isSeparator()), None)
         for key, title, name in LAB_DOCKS:
-            d = self._make_dock(TR(title), name, self._sdrlab.panels[key], B)
+            sa = LabScroll(self._sdrlab.panels[key])        # 8.2.1 (captures de Clément : « tout à l'écran » et 2 écrans,
+                                                            # panneaux coupés en bas, contenus l'un sur l'autre) : un
+                                                            # panneau trop petit DÉFILE au lieu d'être écrasé
+            sa.setObjectName("lab_scroll_" + key)
+            d = self._make_dock(TR(title), name, sa, B)
             d.hide()
             self.lab_docks[key] = d
             self.docks.append(d)

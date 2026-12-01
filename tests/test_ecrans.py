@@ -170,6 +170,17 @@ check("8.2.1 : badge de validité de la chaîne en direct (signal reçu : sans r
 mb_ = getattr(lab.p_afft, "_tsm_more", None)
 if mb_ is not None:
     mb_.menu().aboutToShow.emit()
+check("8.2.1 : constellation au rapport 1:1 (un cercle reste rond)", lab.p_const.getPlotItem().vb.state["aspectLocked"])
+check("8.2.1 : chaque panneau du labo défile s'il manque de place (Clément : « coupé, je peux pas descendre »)",
+      all(isinstance(win.lab_docks[k_].widget(), m.LabScroll) for k_ in win.lab_docks)
+      and lab.panels["chain"].minimumSizeHint().width() <= 960, str(lab.panels["chain"].minimumSizeHint().toTuple()))
+bx_ = m.show_panel_help(win, "lab:chain")
+check("8.2.1 : « ❓ C'est quoi ? » sur chaque panneau du labo, fiche complète", len(lab.help_btns) == 5
+      and "Comment faire" in bx_.text() and all(b_.toolTip() for b_ in lab.help_btns.values()))
+bx_.hide()
+check("8.2.1 : « ❓ » dans le coin de chaque panneau SDR, résumé au survol",
+      all(getattr(win.dock_widget(d_), "_tsm_help", None) is not None and win.dock_widget(d_)._tsm_help.toolTip()
+          for d_ in win.all_sdr_docks()))
 check("8.2.1 : bouton « ⋯ » dans le coin du graphe (agrandir, aide, exporter, détacher, masquer, graphes)",
       mb_ is not None and mb_.isVisible() and len([a_ for a_ in mb_.menu().actions() if a_.text()]) >= 6
       and mb_.x() > lab.p_afft.width() - 40, "" if mb_ is None else str([a_.text() for a_ in mb_.menu().actions()]))
@@ -258,11 +269,16 @@ wait(2500)
 win.sdr_tune_mic(wi_)
 wait(1500)
 win.space_btns["lab"].click()
-wait(7000)
+wait(1000)
+win.lab_docks["live"].show()
+win.lab_docks["live"].raise_()
+win.lab_docks["live"].widget().ensureWidgetVisible(lab.p_lst)    # défile jusqu'au graphe stéréo (sinon : pas dessiné)
+wait(6000)
 st_txt = lab.lv_stereo.text()
 check("IEM stéréo simulé : écouté en stéréo, son à gauche seulement -> séparation mesurée dans le labo",
       win.mic_demod(wi_)[0] == "iem" and "pilote 19 kHz" in st_txt and "séparation" in st_txt
-      and len(lab.p_lst.getPlotItem().listDataItems()) == 2, st_txt[:160])
+      and len(lab.p_lst.getPlotItem().listDataItems()) == 2,
+      f"{win.mic_demod(wi_)} {len(lab.p_lst.getPlotItem().listDataItems())} {st_txt[:160]}")
 win.simulate(False)
 wait(2500)
 win.space_btns["tiny"].click()

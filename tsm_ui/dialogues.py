@@ -106,6 +106,14 @@ class FlowLayout(QtWidgets.QLayout):
     def addItem(self, item):
         self._items.append(item)
 
+    def insertWidget(self, i, w):
+        """Comme QBoxLayout.insertWidget (8.2.1 : la rangée du haut du labo passe à la ligne)."""
+        if w is None:
+            return
+        self.addChildWidget(w)
+        self._items.insert(max(0, min(int(i), len(self._items))), QtWidgets.QWidgetItem(w))
+        self.invalidate()
+
     def count(self):
         return len(self._items)
 
