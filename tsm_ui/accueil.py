@@ -724,6 +724,64 @@ class HintBar(QtWidgets.QFrame):
         self.setVisible(False)
 
 
+class EmptyListHint(QtWidgets.QFrame):
+    """8.2.1 (test « débutant » : au 1er lancement, liste vide et spectre vide se ressemblent) : au milieu de « Mes
+    fréquences » vide, trois gros boutons pour la remplir. Disparaît dès qu'il y a une fréquence."""
+
+    def __init__(self, owner):
+        vp = owner.watch_table.viewport()
+        super().__init__(vp)
+        self.owner = owner
+        self.setObjectName("empty_hint")
+        v = QtWidgets.QVBoxLayout(self)
+        v.setContentsMargins(14, 12, 14, 12)
+        v.setSpacing(8)
+        t = QtWidgets.QLabel("<b>" + TR("Ta liste est vide") + "</b><br>" + TR(
+            "Ajoute les fréquences de tes micros, ears et talkies : l'appli surveille chacune et t'alerte si quelqu'un "
+            "vient dessus (ou si ton micro s'éteint)."))
+        t.setTextFormat(Qt.TextFormat.RichText)
+        t.setWordWrap(True)
+        t.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        v.addWidget(t)
+        for txt, tip, fn in (
+                ("📥 Importer mon plan", "Le fichier de ton logiciel de coordination : EazyRF, WWB, WSM, Wisycom, DPA, ou un "
+                 "tableau Excel / CSV.", lambda *_: owner.import_watch()),
+                ("⌨ Taper mes fréquences", "Colle ou tape « HF 1 606.500, HF 2 614.250… » : l'appli reconnaît les noms et les "
+                 "fréquences.", lambda *_: owner.add_watch_dialog()),
+                ("📡 Les prendre dans le scan", "Les signaux que le tinySA voit au-dessus d'un seuil (lance d'abord ▶ "
+                 "Démarrer quelques minutes).", lambda *_: owner.open_scan_add())):
+            b = QtWidgets.QPushButton(TR(txt))
+            b.setToolTip(TR(tip))
+            b.setMinimumHeight(32)
+            b.clicked.connect(fn)
+            v.addWidget(b)
+        vp.installEventFilter(self)
+        self.refresh()
+
+    def eventFilter(self, obj, ev):
+        if ev.type() == QtCore.QEvent.Type.Resize:
+            self._place()
+        return False
+
+    def _place(self):
+        vp = self.parentWidget()
+        w = min(340, max(200, vp.width() - 24))
+        self.setFixedWidth(w)
+        self.adjustSize()
+        self.move(max(0, (vp.width() - w) // 2), max(6, (vp.height() - self.height()) // 3))
+
+    def refresh(self):
+        empty = not self.owner.watch
+        if self.isVisible() != empty:
+            self.setVisible(empty)
+        if empty:
+            th = getattr(self.owner, "theme", {}) or {}
+            self.setStyleSheet("QFrame#empty_hint { background: %s; border: 1px solid %s; border-radius: 10px; }"
+                               % (th.get("ui_base", "#1c1c1e"), th.get("ui_accent", "#0a84ff")))
+            self._place()
+            self.raise_()
+
+
 class SpecLegend(QtWidgets.QFrame):
     """7.59 : légende cliquable posée en haut à gauche du spectre : Direct · Pics gardés · Seuil · TNT · Mes micros.
     Un clic = ce que c'est + quoi faire. Ne prend aucune place dans la mise en page (enfant du graphique)."""

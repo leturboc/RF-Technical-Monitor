@@ -46,6 +46,7 @@ m.install_gc_main_thread(app)
 problems = []
 m.ProblemDialog.exec = lambda self, *a: problems.append(self.windowTitle()) or 0   # jamais de fenêtre bloquante
 win = m.MainWindow()
+win.set_sdr_ui(True, quiet=True)                 # 8.2.1 : une config neuve cache les outils SDR ; les tests les veulent
 win.show()
 fails = 0
 
@@ -352,6 +353,35 @@ win.go_space("tiny"); wait(300)
 check("Labo -> Surveillance (barre d'espaces) : l'accueil revient", win.home_bar.isVisible() == bool(getattr(win, "home_on", True)))
 win.lab_view(False); wait(200)
 check("hors du labo : l'accueil revient", win.home_bar.isVisible() == bool(getattr(win, "home_on", True)))
+# 8.2.1 : premier contact
+win.set_sdr_ui(False); wait(300)
+check("sans SDR : SDR · Combiné · Labo et « SDR ▾ » cachés, mode tinySA", not win.space_btns["sdr"].isVisible()
+      and not win.mode_btn.isVisible() and win.rf_mode == "tiny")
+win.lab_view(True, "tabs"); wait(300)
+check("ouvrir le labo réaffiche les outils SDR", win.mode_btn.isVisible() and win.sdr_cfg.get("ui") is True)
+win.lab_view(False); wait(200)
+_w0 = list(win.watch)
+win.watch = []
+win.empty_hint.refresh()
+check("liste vide : les gros boutons pour la remplir", win.empty_hint.isVisible())
+win.watch = _w0
+win.empty_hint.refresh()
+check("liste remplie : les gros boutons disparaissent", not win.empty_hint.isVisible() or not win.watch)
+# 8.2.1 : 🎓 aide à la lecture + ❓ des panneaux de base
+import numpy as _np
+_F = _np.arange(470.0, 520.0, 0.025); _L = -105 + _np.random.default_rng(1).normal(0, 1, len(_F))
+for _f, _lv in ((500.0, -40.0), (502.0, -42.0), (498.0, -70.0)):
+    _L[_np.argmin(abs(_F - _f))] = _lv
+win.go_space("tiny"); wait(300)
+win._last_xy = (_F, _L)
+win.set_guide(True); wait(100)
+check("🎓 aide à la lecture : zones + étiquettes + intermod probable dessinées", win._guide is not None
+      and len(win._guide["ims"]) == 1 and len(win._guide_zitems) >= 6 and len(win._guide_lbls) >= 3)
+win.set_guide(False); wait(100)
+check("🎓 éteinte : plus rien sur le spectre", not win._guide_zitems and not win._guide_lbls)
+check("❓ dans le coin des panneaux de base", all(getattr(d.widget(), "_tsm_help", None) is not None
+      for d in (win.dock_spec, win.dock_wf, win.dock_freq, win.dock_alarm, win.dock_log, win.dock_wall)))
+check("colonnes secondaires cachées d'office", win.watch_table.isColumnHidden(m.C_OCC) and not win.watch_table.isColumnHidden(m.C_SIG))
 check("aucune exception", not errs, errs[:1])
 win._closing = True
 try:

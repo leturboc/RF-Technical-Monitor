@@ -74,6 +74,7 @@ def rss_mb():
 
 
 win = m.MainWindow()
+win.set_sdr_ui(True, quiet=True)                 # 8.2.1 : une config neuve cache les outils SDR ; les tests les veulent
 win.log_dir = m.Path(tmp) / "journaux"
 win.resize(1600, 950)
 win.show()

@@ -7672,6 +7672,10 @@ def sdr_cfg_extra(sd):
         out["lab_hidden"] = [str(x)[:80] for x in sd["lab_hidden"] if isinstance(x, str)][:60]
     if isinstance(sd.get("lab_layout"), dict):          # 8.1 : graphes de chaque panneau du labo : ordre, colonnes
         out["lab_layout"] = lab_layout_norm(sd["lab_layout"])
+    if isinstance(sd.get("guide"), bool):               # 8.2.1 : 🎓 aide à la lecture du spectre
+        out["guide"] = sd["guide"]
+    if isinstance(sd.get("ui"), bool):                  # 8.2.1 : outils SDR montrés dans la barre du haut
+        out["ui"] = sd["ui"]
     if isinstance(sd.get("lab_filters"), dict):         # 8.2.1 : lissage / moyenne choisis par graphe
         out["lab_filters"] = trace_filter_norm(sd["lab_filters"])
     if "sdr_session" in sd:
@@ -13032,6 +13036,135 @@ GLOSSARY = [
     ("Show (🎪)", "Un fichier qui contient tout ton travail pour un événement (fréquences, scènes, bandes, scans…), "
      "à rouvrir l'année suivante."),
 ]
+GLOSSARY += [                                       # 8.2.1 : mots vus à l'écran (waterfall, labo SDR…)
+    ("Waterfall (chute d'eau)",
+     'Le spectre dans le temps : une ligne par balayage, la plus récente en haut, couleur = force. Un micro allumé fait une colonne continue, un talkie des petits traits, la télévision une large bande.'),
+    ('I / Q',
+     "Les deux « moitiés » d'un signal radio que reçoit un SDR : I (en phase) et Q (en quadrature, décalée d'un quart de tour). Ensemble, elles décrivent l'onde complètement (sa force ET sa position dans le cycle), ce qui permet de la démoduler. Sur un graphe : deux courbes qui ondulent."),
+    ('Constellation',
+     'Le dessin de I contre Q, point par point. Une FM propre fait un CERCLE (la force ne change pas, seule la position tourne) ; un cercle flou ou épais = du bruit ; un nuage = signal trop faible ou brouillé. Pour un signal numérique, des « nuages de points » séparés.'),
+    ('Marge (au-dessus du bruit)',
+     'De combien de dB un signal dépasse le bruit de fond autour de lui. ≥ 20 dB très bon, ≥ 10 correct, 6 à 10 juste, moins : noyé dans le bruit (le récepteur risque de décrocher).'),
+    ('Saturation',
+     "Un signal si fort qu'un appareil (récepteur, tinySA, SDR) ne suit plus : il fabrique de faux signaux (intermod) et les mesures deviennent fausses. Remède : atténuer (atténuateur, éloigner l'antenne)."),
+    ('Compandeur',
+     "Le duo compresseur (dans l'émetteur) / expanseur (dans le récepteur) des micros analogiques : il réduit le souffle. Chaque marque a le sien ; émetteur et récepteur doivent avoir le même, sinon le son « pompe »."),
+    ('Pilote (tonalité pilote)',
+     "Un son inaudible (au-dessus de 20 kHz) que l'émetteur ajoute pour que le récepteur sache que c'est bien SON émetteur (et pas un brouilleur) : sans pilote, le récepteur coupe le son. En FM stéréo, le pilote 19 kHz annonce la stéréo."),
+    ('Désaccentuation',
+     "Le récepteur baisse les aigus que l'émetteur avait remontés (préaccentuation) : ça réduit le souffle. Les deux doivent avoir la même valeur (50 µs en Europe, 75 µs aux USA)."),
+    ('Plateau (bloc plat)',
+     'Sur le spectre, une bosse large et plate (plusieurs MHz) : un signal numérique large, le plus souvent la TÉLÉVISION (8 MHz), ou un bloc Spectera / WMAS. Pas un micro.'),
+]
+
+
+# ------------------------------------------------------------------ 8.2.1 🎓 aide à la lecture du spectre (Clément :
+# « pour un débutant ça fait peur : le bruit ça doit être par là, la TNT par là, un micro loin par là, un micro proche
+# par là… et reconnaître une intermod sur le spectre complet »). Les zones de niveau sont des ORDRES DE GRANDEUR (antenne,
+# distance, atténuation changent tout) ; une intermod repérée est PROBABLE (une coïncidence de fréquence n'est pas une
+# preuve). Le bruit de fond est MESURÉ (pas un chiffre inventé).
+GUIDE_ZONES = (("far", -90.0, -75.0, "micro loin ou faible"), ("near", -60.0, -30.0, "micro proche"),
+               ("strong", -25.0, 0.0, "trop fort : risque de saturation"))
+GUIDE_MAX_LABELS = 40
+
+
+def spectrum_guide(F, L, watch=(), tvch=(), max_im=12):
+    """Ce que l'aide à la lecture pose sur le spectre. F, L = le spectre affiché (NaN = trou entre bandes).
+    watch = [(nom, MHz, largeur MHz)] ; tvch = [(n°, début, fin)] des canaux TV du pays.
+    -> {floor, zones [(clé, bas, haut, texte)], labels [{f, lv, kind ok|mic|tv|wide|noise, text}],
+        ims [{f, lv, parents, formula, order}]}"""
+    F, L = np.asarray(F, dtype=float), np.asarray(L, dtype=float)
+    ok = np.isfinite(F) & np.isfinite(L)
+    out = dict(floor=None, zones=[], labels=[], ims=[])
+    if ok.sum() < 8:
+        return out
+    floor = float(np.percentile(L[ok], 10))
+    out["floor"] = round(floor, 1)
+    out["zones"] = [("noise", round(floor - 4, 1), round(floor + 6, 1), "bruit de fond (mesuré ici)")] + [
+        (k, lo, hi, t) for k, lo, hi, t in GUIDE_ZONES if hi > floor + 6]
+    Fv, Lv = F[ok], L[ok]
+    d = np.diff(Fv)
+    step = float(np.median(d[d > 0])) if np.any(d > 0) else 0.025
+    peaks = scan_peaks(Fv, Lv, floor + 10.0)
+    ws = [(str(n), float(f), float(bw or 0.0)) for n, f, bw in watch]
+    labels = []
+    for p in peaks:
+        f, lv = p["f"], p["level"]
+        tol = max(0.1, 2 * step)
+        mine = [n for n, wf, bw in ws if abs(wf - f) <= max(tol, bw / 2.0 if p["wide"] else 0.0)]
+        if mine:
+            labels.append(dict(f=f, lv=lv, kind="ok", text="✔ " + mine[0]))
+        elif p["wide"]:
+            ch = next((n for n, a, b in tvch if a - 0.5 <= f <= b + 0.5), None)
+            labels.append(dict(f=f, lv=lv, kind="tv" if ch is not None else "wide",
+                               text=f"📺 TNT canal {ch}" if ch is not None else f"▭ bloc large {p['width'] / 1000:.1f} MHz"))
+        else:
+            labels.append(dict(f=f, lv=lv, kind="mic", text="micro ?"))
+    # « bruit » : au milieu du plus grand creux sans signal
+    xs = sorted([Fv[0]] + [p["f"] for p in peaks] + [Fv[-1]])
+    gaps = [(b - a, (a + b) / 2) for a, b in zip(xs, xs[1:])]
+    if gaps:
+        g, fm = max(gaps)
+        if g > 4 * max(step, 0.01):
+            labels.append(dict(f=round(fm, 4), lv=round(floor, 1), kind="noise", text="bruit"))
+    # ⚡ intermod probable : produits des pics forts qui tombent sur un pic plus faible
+    narrow = [p for p in peaks if not p["wide"]]
+    strong = sorted([p for p in narrow if p["level"] >= floor + 20.0], key=lambda p: -p["level"])[:max_im]
+    tol = max(0.03, 1.5 * step)
+    mine_f = [wf for _n, wf, _b in ws]
+    found = {}
+    for c in narrow:
+        if any(abs(c["f"] - wf) <= max(0.1, 2 * step) for wf in mine_f):
+            continue                                   # ton micro : c'est lui, pas une intermod
+        best = None
+        for A in strong:
+            for B in strong:
+                if A is B or A is c or B is c:
+                    continue
+                p_ = 2 * A["f"] - B["f"]
+                e = abs(p_ - c["f"])
+                if e <= tol and c["level"] < min(A["level"], B["level"]) - 3 and (best is None or (0, e) < best[0]):
+                    best = ((0, e), "IM3 (2 émetteurs)", [A["f"], B["f"]],
+                            f"2 × {A['f']:.3f} − {B['f']:.3f} = {p_:.3f} MHz")
+        if best is None:
+            top = strong[:8]
+            for i, A in enumerate(top):
+                for j, B in enumerate(top):
+                    if j <= i:
+                        continue
+                    for C in top:
+                        if C is A or C is B or c in (A, B, C):
+                            continue
+                        p_ = A["f"] + B["f"] - C["f"]
+                        e = abs(p_ - c["f"])
+                        if e <= tol and c["level"] < min(A["level"], B["level"], C["level"]) - 3 and \
+                                (best is None or (1, e) < best[0]):
+                            best = ((1, e), "IM3 (3 émetteurs)", [A["f"], B["f"], C["f"]],
+                                    f"{A['f']:.3f} + {B['f']:.3f} − {C['f']:.3f} = {p_:.3f} MHz")
+        if best is not None:
+            found[c["f"]] = dict(f=c["f"], lv=c["level"], parents=best[2], formula=best[3], order=best[1])
+    out["ims"] = sorted(found.values(), key=lambda x: x["f"])
+    for im in out["ims"]:                             # son étiquette « micro ? » devient « ⚡ intermod probable »
+        for lb in labels:
+            if lb["kind"] == "mic" and abs(lb["f"] - im["f"]) < 1e-6:
+                lb["kind"], lb["text"] = "im", "⚡ intermod ?"
+    keep = sorted(labels, key=lambda x: (x["kind"] != "im", x["kind"] == "noise", -x["lv"]))[:GUIDE_MAX_LABELS]
+    out["labels"] = sorted(keep, key=lambda x: x["f"])
+    return out
+
+
+def guide_im_text(im, tr=None):
+    """Fiche d'une intermod probable (clic sur son repère)."""
+    tr = tr or (lambda s: s)
+    par = " · ".join(f"{x:.3f}" for x in im["parents"])
+    return (tr("⚡ Intermodulation PROBABLE à {} MHz ({})").format(f"{im['f']:.3f}", tr(im["order"])) + "\n\n"
+            + tr("Calcul : {}").format(im["formula"]) + "\n"
+            + tr("Émetteurs en cause (les pics forts) : {} MHz").format(par) + "\n"
+            + tr("Niveau du pic : {} dBm (plus faible que ses « parents », comme une vraie intermod).").format(
+                f"{im['lv']:.1f}") + "\n\n"
+            + tr("Pour vérifier : éteins un des émetteurs en cause ; si ce pic disparaît en même temps, c'est bien une "
+                 "intermod. Sinon, c'est un vrai émetteur qui tombe par hasard à cette fréquence.") + "\n"
+            + tr("Une coïncidence de fréquence n'est pas une preuve : c'est une piste à vérifier."))
 
 
 def glossary_find(text):
@@ -15592,6 +15725,90 @@ PANEL_HELP = {
          "Exporte la session (CSV, rapport HTML / PDF) pour la garder ou l'envoyer."),
         "Les données du SDR démo sont marquées 🧪 simulé : elles ne disent rien du vrai matériel."),
 }
+
+
+# 8.2.1 (Clément : « pour un débutant ça fait peur, faut que tout soit expliqué, même le waterfall ») : les panneaux de
+# base ont aussi leur fiche « ❓ » (même format : titre, c'est quoi, à quoi ça sert, comment faire, à savoir).
+PANEL_HELP.update({
+    "base:spec": (
+        "📈 Spectre",
+        "Une photo de la radio autour de toi : de gauche à droite les fréquences (en MHz), de bas en haut la force des "
+        "signaux (en dBm : −100 = très faible, −30 = très fort). Le « tapis » qui frémit en bas, c'est le bruit de fond : "
+        "il n'y a rien. Une bosse qui sort du tapis, c'est un émetteur. Sous le graphe, les bandeaux disent à quoi sert "
+        "chaque morceau de fréquence (télévision, micros, téléphones…) et les numéros des canaux TV.",
+        "Voir ce qui émet sur ton lieu, avant et pendant le show : tes micros (des pics étroits), la télévision (des "
+        "plateaux larges de 8 MHz), un brouilleur qui passe, une intermodulation.",
+        ("La courbe bleue (Direct) = le dernier balayage. La courbe orange (Pics gardés) = le plus haut niveau vu depuis "
+         "« Effacer les pics » : elle garde la trace des signaux brefs (talkie, émetteur qui passe).",
+         "Les tirets rouges = le seuil « occupé » : au-dessus, une fréquence de ta liste passe en OCCUPÉ. Les traits de "
+         "couleur verticaux = tes micros (vert OK, rouge problème…).",
+         "Survole la courbe : la fréquence, le niveau et le canal TV s'affichent. Molette = zoom, glisser = se "
+         "déplacer, « Vue » = choisir la bande.",
+         "🎓 Aide à la lecture : des zones de niveau (bruit, micro loin, micro proche, trop fort) et des étiquettes "
+         "posées sur ce que l'appli reconnaît (TNT, micro ?, tes micros, intermod probable).",
+         "La légende en haut à gauche est cliquable : chaque courbe y est expliquée."),
+        "Un tinySA n'est pas un récepteur de micro : il mesure de la puissance, il ne dit pas QUI émet. Les niveaux "
+        "dépendent de l'antenne et de sa place : un même micro peut être à −50 à 2 m et à −85 derrière un mur."),
+    "base:wf": (
+        "🌊 Waterfall (chute d'eau)",
+        "Le spectre dans le TEMPS : chaque ligne est un balayage, la plus récente en haut, les plus anciennes "
+        "descendent. La couleur donne la force : sombre = rien, bleu / vert = faible, jaune / rouge = fort. Un micro "
+        "allumé fait une ligne verticale continue ; un talkie fait des petits traits ; la télévision fait une large "
+        "bande toujours là.",
+        "Voir ce que le spectre seul ne montre pas : les signaux qui vont et viennent (talkie, brouilleur par "
+        "intermittence), un micro qui décroche, une fréquence qui bouge.",
+        ("Regarde les colonnes : une colonne colorée continue = un émetteur fixe ; des pointillés = un émetteur "
+         "intermittent.",
+         "Le waterfall suit la bande affichée dans « Vue » (choisis une bande précise si tu en as plusieurs).",
+         "Couleurs : ⚙ Couleurs et thèmes (palette du waterfall)."),
+        "Il ne remonte que quelques minutes (selon la vitesse de balayage). Pour revoir plus loin : 📊 Analyser › "
+        "⏪ Relecture."),
+    "base:freq": (
+        "📋 Mes fréquences",
+        "La liste de ce que tu surveilles : tes micros, ears, talkies… Une ligne par fréquence, avec son état en "
+        "direct. Le « Statut » dit ce que tu attends d'elle : « doit émettre » (ton micro, il doit être là) ou « doit "
+        "rester libre » (une réserve, personne ne doit y être).",
+        "Savoir d'un coup d'œil si tout va bien : la case Signal est verte quand c'est normal, rouge quand ça ne va "
+        "pas (quelqu'un sur une réserve = CONFLIT, ton micro disparu = ABSENT).",
+        ("Remplis-la : 📥 Importer ton plan (EazyRF, WWB, WSM…), ⌨ taper les fréquences, ou 📡 les prendre dans le scan.",
+         "Colonnes : Signal = ce que mesure l'appli ; Marge = de combien le signal dépasse le bruit (≥ 20 dB très bon). "
+         "Clic droit sur l'en-tête : afficher d'autres colonnes (Max, Seuil, Occupation, canal TV).",
+         "Clic droit sur une ligne : chasse au brouilleur, remplacer ce micro, éteint (je sais), seuil propre…",
+         "Scène › Groupe : classe tes micros (facultatif) pour les retrouver, les filtrer et voir la Régie sur téléphone."),
+        "L'état vient d'une mesure de puissance au tinySA : « OK » veut dire « il y a un signal à cette fréquence », pas "
+        "« le son est bon ». Une fréquence hors des bandes balayées n'est pas surveillée (l'appli le dit)."),
+    "base:alarms": (
+        "🔔 Alarmes",
+        "Ce qui demande ton attention, le plus grave en haut : CONFLIT (un signal sur une fréquence qui doit rester "
+        "libre), ABSENT (ton micro ne se voit plus), TROP FORT (un signal qui peut saturer les récepteurs), tinySA "
+        "perdu. Rouge = à acquitter, orange = acquittée mais toujours là.",
+        "Ne rien rater pendant le show, même sans regarder le spectre : un son, et le message sur ton téléphone si tu "
+        "l'as réglé (📣 Alertes).",
+        ("Clique une alarme : sous la liste, ce qui est mesuré, ce que ça veut probablement dire, et quoi faire.",
+         "Clic droit : voir sur le spectre, 🆘 remplacer ce micro, 🔎 chasser le brouilleur, acquitter.",
+         "✔ Acquitter coupe le son mais garde l'alarme tant que le problème est là. 🔕 met le son en pause quelques minutes."),
+        "Une alarme dit ce que le tinySA mesure, pas ce que le public entend : un micro ABSENT peut juste être éteint "
+        "(💤 « Éteint (je sais) » pour le dire à l'appli)."),
+    "base:journal": (
+        "📝 Journal",
+        "L'historique de tout ce qui s'est passé, ligne par ligne avec l'heure : occupé / libre, alarmes, réglages "
+        "changés, fréquences remplacées. Il est aussi enregistré dans un fichier chaque jour.",
+        "Comprendre après coup : à quelle heure ça a décroché, combien de temps, est-ce que ça revient tous les soirs. "
+        "Le rapport de show et le résumé de la nuit partent de là.",
+        ("📝 Quoi noter… : choisis ce que le journal garde (les petites occupations courtes sont regroupées).",
+         "Clic droit sur une ligne : chasser à cette fréquence, d'où ça peut venir.",
+         "📊 Analyser : résumé de la nuit, perturbations qui reviennent, rapport."),
+        "Le journal note ce que l'appli a vu : si la surveillance était arrêtée, il n'y a rien à ce moment-là."),
+    "base:wall": (
+        "🧱 Mur de fréquences",
+        "Une tuile par fréquence, en gros et en couleur, faite pour être lue de loin ou sur un 2ᵉ écran : le nom, l'état "
+        "et le niveau.",
+        "Garder un œil sur tout le plan depuis la régie, ou le donner à quelqu'un qui n'utilise pas l'appli.",
+        ("🗗 Détacher / ⛶ Plein écran / 🖥 Autre écran : le mettre où tu veux.",
+         "Taille des tuiles : auto (remplit), petite, moyenne, grande.",
+         "Clic droit sur une tuile : 💤 éteint (je sais), remplacer, cacher du mur."),
+        "Il montre la même chose que « Mes fréquences », en plus gros : pas d'autre mesure."),
+})
 
 
 def panel_help_html(key, tr=None):

@@ -1270,3 +1270,109 @@ class FenSpectre:
             f"tinySA : {fw}{fw2}<br><br>"
             f"Config : {CFG_PATH}<br>Journaux : {self.log_dir}<br><br>"
             f"<small>{COORD_NOTE}<br>{TRADEMARKS}</small>")
+
+    # ------------------------------------------------------------- 8.2.1 🎓 aide à la lecture du spectre
+    GUIDE_COLORS = {"noise": (142, 142, 147), "far": (255, 214, 10), "near": (48, 209, 88), "strong": (255, 69, 58)}
+    GUIDE_LABEL_COLORS = {"ok": "#30d158", "mic": "#ff9f0a", "tv": "#64d2ff", "wide": "#64d2ff", "noise": "#8e8e93",
+                          "im": "#bf5af2"}
+
+    def guide_on(self):
+        v = self.sdr_cfg.get("guide")
+        return bool(getattr(self, "_first_run", False)) if v is None else bool(v)
+
+    def set_guide(self, on):
+        """🎓 Aide à la lecture : zones de niveau + étiquettes + intermod probable sur le spectre du tinySA."""
+        self.sdr_cfg["guide"] = bool(on)
+        b = getattr(self, "guide_btn", None)
+        if b is not None and b.isChecked() != bool(on):
+            b.blockSignals(True)
+            b.setChecked(bool(on))
+            b.blockSignals(False)
+        self._guide_sig = None
+        self.guide_refresh()
+
+    def _guide_clear(self, keep_zones=False):
+        pi = self.spec.getPlotItem()
+        for it in getattr(self, "_guide_lbls", []):
+            pi.removeItem(it)
+        self._guide_lbls = []
+        if not keep_zones:
+            for it in getattr(self, "_guide_zitems", []):
+                pi.removeItem(it)
+            self._guide_zitems = []
+
+    def guide_refresh(self):
+        """Une fois par seconde (et au clic du bouton) : recalcule sur le spectre affiché, redessine si ça a changé."""
+        try:
+            if "guide" not in self.sdr_cfg:
+                self.sdr_cfg["guide"] = self.guide_on()   # 1er lancement : retenu allumé
+            if not self.guide_on() or not self.dock_spec.isVisible():
+                if getattr(self, "_guide_zitems", None) or getattr(self, "_guide_lbls", None):
+                    self._guide_clear()
+                    self._guide_sig = None
+                self._guide = None
+                return
+            xy = getattr(self, "_last_xy", None)
+            if xy is None or not len(xy[0]):
+                return
+            ws = [(w.get("name") or "", float(w["freq"]), float(w.get("bw") or 0.0)) for w in self.watch]
+            g = spectrum_guide(xy[0], xy[1], ws, tnt_channel_list(self.country_code()))
+            self._guide = g
+            sig = (tuple(g["zones"]), tuple((round(x["f"], 3), x["kind"], round(x["lv"])) for x in g["labels"]))
+            if sig == getattr(self, "_guide_sig", None):
+                return
+            zsig = tuple(g["zones"])
+            self._guide_sig = sig
+            pi = self.spec.getPlotItem()
+            if zsig != getattr(self, "_guide_zsig", None):
+                self._guide_clear()
+                self._guide_zsig = zsig
+                for k, lo, hi, txt in g["zones"]:
+                    r, gg, b = self.GUIDE_COLORS.get(k, (142, 142, 147))
+                    reg = pg.LinearRegionItem(values=(lo, hi), orientation="horizontal", movable=False,
+                                              brush=pg.mkBrush(r, gg, b, 26), pen=pg.mkPen(None))
+                    reg.setZValue(-20)
+                    pi.addItem(reg, ignoreBounds=True)
+                    ln = pg.InfiniteLine(pos=(lo + hi) / 2.0, angle=0, movable=False, pen=pg.mkPen(None),
+                                         label=TR(txt), labelOpts=dict(position=0.985, color=(r, gg, b, 240),
+                                                                       fill=(20, 20, 24, 190),
+                                                                       anchors=[(1, 0.5), (1, 0.5)]))
+                    ln.setZValue(25)                       # au-dessus des courbes (le bruit cachait son étiquette)
+                    pi.addItem(ln, ignoreBounds=True)
+                    self._guide_zitems += [reg, ln]
+            else:
+                self._guide_clear(keep_zones=True)
+            for lb in g["labels"]:
+                if lb["kind"] == "noise":                   # la zone « bruit de fond » le dit déjà
+                    continue
+                col = self.GUIDE_LABEL_COLORS.get(lb["kind"], "#c7c7cc")
+                t = pg.TextItem(TR(lb["text"]), color=col, anchor=(0.5, 1.0))
+                t.setPos(lb["f"], lb["lv"] + 2.0)
+                t.setZValue(30)
+                pi.addItem(t, ignoreBounds=True)
+                self._guide_lbls.append(t)
+            for im in g["ims"]:                            # ⚡ pointillé du bruit jusqu'au pic + clic = explication
+                c = pg.PlotDataItem([im["f"], im["f"]], [g["floor"], im["lv"]],
+                                    pen=pg.mkPen("#bf5af2", width=1.5, style=Qt.PenStyle.DashLine))
+                pi.addItem(c, ignoreBounds=True)
+                self._guide_lbls.append(c)
+        except Exception as e:  # noqa: BLE001
+            log_crash("aide à la lecture", repr(e))
+
+    def _guide_click(self, ev):
+        """Clic près d'un repère « ⚡ intermod ? » : la fiche (formule, émetteurs en cause, comment vérifier)."""
+        g = getattr(self, "_guide", None)
+        if not g or not g.get("ims") or not self.guide_on():
+            return
+        vb = self.spec.getPlotItem().vb
+        p = vb.mapSceneToView(ev.scenePos())
+        (x0, x1), (y0, y1) = vb.viewRange()
+        im = min(g["ims"], key=lambda m_: abs(m_["f"] - p.x()))
+        if abs(im["f"] - p.x()) > 0.015 * (x1 - x0) or not (g["floor"] - 3 <= p.y() <= im["lv"] + 0.08 * (y1 - y0)):
+            return
+        b = QtWidgets.QMessageBox(self)
+        b.setWindowTitle(TR("⚡ Intermodulation probable"))
+        b.setText(guide_im_text(im, TR))
+        b.setModal(False)
+        b.show()
+        self._guide_box = b

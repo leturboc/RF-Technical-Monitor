@@ -436,6 +436,8 @@ class SdrModeMixin:
         self.screens_off(relayout=False)
         self.lab_close()                                     # 8.2 / 8.1 : changer de mode = le labo se range entièrement
         mode = rf_mode_norm(mode)
+        if mode != "tiny" and getattr(self, "_sdr_ui_acts", None) and not self.sdr_ui_on():
+            self.set_sdr_ui(True, quiet=True)            # 8.2.1 : on passe au SDR = ses boutons reviennent
         self.rf_mode = mode
         self.sdr_cfg["rf_mode"] = mode
         if mode == "tiny":
@@ -654,10 +656,35 @@ class SdrModeMixin:
         ("📖 Manuel SDR", "open_sdr_manual"),
     )
 
+    # 8.2.1 (test « débutant », Clément : « j'aime bien ») : sans SDR, la barre du haut ne montre pas SDR · Combiné · Labo
+    # ni « 📡 SDR ▾ » ; on les fait apparaître en disant « j'ai un SDR » (🔌 Matériel › SDR, ou 🧪 Simuler)
+    def sdr_ui_on(self):
+        v = self.sdr_cfg.get("ui")
+        if v is None:                                   # config d'avant 8.2.1 : visible si le SDR a déjà servi
+            return bool(self.rf_mode != "tiny" or self.sdr_cfg.get("demo") or self.sdr_cfg.get("model")
+                        or self.sdr_cfg.get("station") or self.sdr_cfg.get("lab_view"))
+        return bool(v)
+
+    def set_sdr_ui(self, on, quiet=False):
+        self.sdr_cfg["ui"] = bool(on)
+        for a in getattr(self, "_sdr_ui_acts", []) or []:
+            a.setVisible(bool(on))
+        if not on and (self.rf_mode != "tiny" or self.lab_view_on):
+            self.go_space("tiny")
+        if not quiet:
+            self.set_status(TR("📡 Outils SDR affichés dans la barre du haut (SDR · Combiné · Labo, menu 📡 SDR ▾).") if on
+                            else TR("📡 Outils SDR cachés de la barre du haut (toujours dans 🔌 Matériel › SDR)."))
+
     def fill_sdr_menu(self, m):
         """Remplit un menu avec SDR_MENU (cases à jour à chaque ouverture)."""
         m.clear()
         m.setToolTipsVisible(True)
+        a_ = m.addAction(TR("📡 J'ai un SDR : afficher ses outils dans la barre du haut"))
+        a_.setCheckable(True)
+        a_.setChecked(self.sdr_ui_on())
+        a_.setToolTip(TR("SDR · Combiné · Labo et le menu « 📡 SDR ▾ » dans la barre du haut. Sans SDR, rien ne manque : "
+                         "le tinySA fait toute la surveillance."))
+        a_.triggered.connect(lambda *_, a=a_: self.set_sdr_ui(a.isChecked()))
         for txt, key in self.SDR_MENU:
             if key is None:
                 m.addSection(TR(txt[1:]))
@@ -706,11 +733,11 @@ class SdrModeMixin:
                                           "les panneaux comme tu veux (ta disposition est retenue)."))
         b.setToolTip(self._mode_tip)
         try:
-            self.cmd_bar.insertWidget(self._more_act, self.space_bar())
-            self.cmd_bar.insertWidget(self._more_act, b)
+            self._sdr_ui_acts = [self.cmd_bar.insertWidget(self._more_act, self.space_bar()),
+                                 self.cmd_bar.insertWidget(self._more_act, b)]
         except Exception:  # noqa: BLE001
-            self.cmd_bar.addWidget(self.space_bar())
-            self.cmd_bar.addWidget(b)
+            self._sdr_ui_acts = [self.cmd_bar.addWidget(self.space_bar()), self.cmd_bar.addWidget(b)]
+        self.set_sdr_ui(self.sdr_ui_on(), quiet=True)
         self._sdr_reload()
         self.watch_table.cellDoubleClicked.connect(self._sdr_watch_dbl)      # étape 18 : double-clic = le SDR s'y cale
         self.fav_keys = []
@@ -1914,6 +1941,8 @@ class SdrDemoMixin:
     def simulate(self, on=True):
         """🧪 Tout simuler en un clic (Clément 27/11 : « j'arrive pas à simuler, je trouve pas le bouton ») : tinySA démo +
         SDR démo, mode combiné, surveillance lancée. off = tout couper (le vrai matériel reprend au prochain ▶)."""
+        if on and not self.sdr_ui_on():                 # 8.2.1 : simuler = montrer aussi les outils SDR
+            self.set_sdr_ui(True, quiet=True)
         if on:
             lab_how = self.sdr_cfg.get("lab_view", "tabs") if self.lab_view_on else None
             if not self.demo_chk.isChecked():

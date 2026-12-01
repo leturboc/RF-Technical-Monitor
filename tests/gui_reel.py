@@ -141,6 +141,7 @@ class ScreenStub:
 
 
 win = m.MainWindow()
+win.set_sdr_ui(True, quiet=True)                 # 8.2.1 : une config neuve cache les outils SDR ; les tests les veulent
 win.plan_opts["coord_order"] = "random1"   # 7.60.2 : 1 essai (3 par défaut) : la CI Windows a 8 min pour tout
 win.log_dir = m.Path(tmp) / "journaux"
 win.resize(1700, 980)

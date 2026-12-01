@@ -261,6 +261,33 @@ sont bloqués par le proxy. Sous Windows, **ne pas** lancer Qt en `offscreen` : 
     (`_chain_auto` dans `_tick`), jeton `_chain_tok` (un calcul ancien qui finit après ne remplace pas un plus récent).
     Onglets du labo « 🧪 ① Chaîne complète » … « 🧪 ⑤ Pannes simulées » (« ③ En direct (son reçu) »). « 🩺 Diagnostic RF »
     retiré du menu 🔌 Matériel (reste dans 🎚 Surveiller › Avant d'ouvrir). Bug corrigé : `terrain_state` avec le faux Qt.
+    Puis test « débutant » (1er lancement à neuf, écrans 1920 × 1040 et 1366 × 768) : `_fit_screen` fait `setGeometry(av)`
+    avant `showMaximized` et est rappelé 150 / 600 ms après `set_rf_mode` / `go_space` (sur 768 px de haut, la fenêtre
+    restait à 971 px en mode SDR) ; `lab_close` rend l'accueil ; carte ① « ⚠ Pas de tinySA reconnu (port …) » si le port
+    n'a pas « ✔ tinySA » (avant : « Prêt : /dev/ttyS0 ») ; légende « Trop fort » (`LEGEND_ITEMS` « strong ») ; axe du
+    waterfall « temps ↓ » sans valeurs. Puis (Clément : « j'aime bien », « faut que tout soit expliqué ») :
+    - **Premier contact** : `EmptyListHint` (accueil.py, enfant du viewport de la liste : 3 gros boutons, rafraîchi dans
+      `_alarm_tick`) ; colonnes Max / Seuil / Occ. / Spectre cachées d'office (une disposition enregistrée garde les
+      siennes), clic droit sur l'en-tête = `watch_cols_menu` ; **outils SDR cachés sans SDR** : `sdr_ui_on()`
+      (`sdr_cfg["ui"]`, absent = visible si le SDR a déjà servi), `set_sdr_ui`, `_sdr_ui_acts` (barre d'espaces + « 📡 SDR
+      ▾ »), case « 📡 J'ai un SDR » en tête de `fill_sdr_menu` (aussi 🔌 Matériel › SDR) ; Simuler, `set_rf_mode` (≠ tiny)
+      et `lab_view` les réaffichent. Les scripts de test font `win.set_sdr_ui(True, quiet=True)` juste après MainWindow().
+    - **❓ partout** : `PANEL_HELP` + base:spec / wf / freq / alarms / journal / wall (`help_corner(..., bottom=)` : en bas
+      à droite pour Mes fréquences et Journal), « ❓ » visible sur chaque graphe du labo (`_tsm_hbtn` à gauche du « ⋯ »),
+      `GLOSSARY +=` (waterfall, I / Q, constellation, marge, saturation, compandeur, pilote, désaccentuation, plateau) ;
+      manuel : `<!--PANELS base-->` dans le chapitre « Les tutos, le lexique et les bulles » (make_manual remplace aussi
+      dans nouveaux_*.html).
+    - **🎓 Aide à la lecture** : PURE `GUIDE_ZONES` (micro loin −90…−75, proche −60…−30, trop fort > −25 : ORDRES DE
+      GRANDEUR), `spectrum_guide(F, L, watch, tvch)` (bruit = 10ᵉ centile MESURÉ ; `scan_peaks` à bruit + 10 dB ; plateau
+      dans un canal TV = « 📺 TNT canal n », sinon « ▭ bloc large » ; mon micro = « ✔ nom » ; sinon « micro ? » ; **⚡ intermod
+      probable** : pics forts (≥ bruit + 20, 12 max) -> 2A − B puis A + B − C (8 max) à ± max(30 kHz, 1,5 pas) d'un pic plus
+      faible d'au moins 3 dB que ses parents, jamais sur un micro de la liste), `guide_im_text`. MainWindow (fen_spectre) :
+      `guide_on` (`sdr_cfg["guide"]`, absent = `_first_run`), `set_guide`, `guide_refresh` (1 s dans `_alarm_tick`, sur
+      `_last_xy`, redessine si la signature change : zones = LinearRegionItem + InfiniteLine à étiquette, TextItem par
+      étiquette, pointillé violet par intermod), `_guide_click` (clic près d'un repère ⚡ -> fiche non modale), bouton
+      `guide_btn` dans la barre du spectre. Manuel : chapitre « Lire le spectre » (docs/manuel.html et manual_en.html,
+      chapitre de référence édité directement). **Seuils et tolérances = choix de Claude, testés sur spectre fabriqué et en
+      démo seulement.**
 - **FAIT (branche refonte-8.1, 8.1.0) : renommage + nouvelle DA.** Tous les textes (code, lang_en, manuels, README, CI,
   build.bat, kit Pi, kit SDR) : « RF Technical Monitor », exe `RF-Technical-Monitor.exe`, dossiers
   `%APPDATA%\RFTechnicalMonitor` / `Documents\RF Technical Monitor` (`DOCS_ROOT`). `migrate_legacy` (au chargement du

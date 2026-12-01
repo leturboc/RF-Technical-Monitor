@@ -135,6 +135,7 @@ assert m.install_language("en")
 W.QMenu.exec = lambda self, *a, **k: (scan(self, "popup"), None)[1]
 
 win = m.MainWindow()
+win.set_sdr_ui(True, quiet=True)                 # 8.2.1 : une config neuve cache les outils SDR ; les tests les veulent
 win.log_dir = m.Path(tmp) / "journaux"
 win.resize(1600, 950); win.show(); wait(500)
 win.ensure_group("Main stage", "Mics")

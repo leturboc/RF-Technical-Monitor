@@ -469,6 +469,20 @@ class FenConstruction:
             a.setChecked(self.home_on)
         self.update_home()
 
+    def watch_cols_menu(self):
+        """8.2.1 : colonnes de « Mes fréquences » à cocher (clic droit sur l'en-tête)."""
+        t = self.watch_table
+        m = QtWidgets.QMenu(self)
+        m.addSection(TR("Colonnes affichées"))
+        for c in range(t.columnCount()):
+            it = t.horizontalHeaderItem(c)
+            a = m.addAction(TR(it.text()) if it is not None else str(c))
+            a.setCheckable(True)
+            a.setChecked(not t.isColumnHidden(c))
+            a.setEnabled(c != C_NAME)
+            a.triggered.connect(lambda *_, c=c, a=a: t.setColumnHidden(c, not a.isChecked()))
+        m.exec(QtGui.QCursor.pos())
+
     def _home_layout(self):
         """Avec l'accueil (hors expert) : pas de barre de parcours ni de Port / Démarrer en double en haut."""
         full = not self.home_on or getattr(self, "ui_level", "simple") == "expert"
@@ -1323,6 +1337,7 @@ class FenConstruction:
                                            pen=pg.mkPen("#b06cff", width=1.4, style=Qt.PenStyle.DashDotLine))
         pi.addItem(self.strong_line)
         self.proxy = pg.SignalProxy(self.spec.scene().sigMouseMoved, rateLimit=30, slot=self.on_mouse)
+        self.spec.scene().sigMouseClicked.connect(lambda ev: self._guide_click(ev))   # 8.2.1 : ⚡ intermod ? -> fiche
         self._ovl_timer = QtCore.QTimer(self)
         self._ovl_timer.setSingleShot(True)
         self._ovl_timer.setInterval(40)
@@ -1394,8 +1409,14 @@ class FenConstruction:
         self.more_spec_btn.setToolTip("Plus d'outils du spectre : repères, marqueurs M1 / M2, rémanence, capture, "
                                       "légende des courbes,\ncourbe de référence (mode expert).")
         self.more_spec_btn.toggled.connect(lambda *_: self.spec_more.setVisible(self.more_spec_btn.isChecked()))
+        self.guide_btn = QtWidgets.QPushButton("🎓 Aide à la lecture")   # 8.2.1 : zones de niveau + étiquettes
+        self.guide_btn.setCheckable(True)
+        self.guide_btn.setToolTip("Aide à la lecture du spectre : zones de niveau (bruit de fond mesuré ici, micro loin,\n"
+                                  "micro proche, trop fort) et étiquettes sur ce que l'appli reconnaît (TNT, micro ?, tes\n"
+                                  "micros, intermod probable : clic dessus = l'explication). Ordres de grandeur, pas des seuils.")
+        self.guide_btn.toggled.connect(lambda on: self.set_guide(on))
         cl.addLayout(self._flow(("Vue :", self.view_combo), self.bands_btn, self.pts_btn, self.zoom_btn, self.hold_chk,
-                                reset_btn, self.more_spec_btn, self.readout))
+                                reset_btn, self.guide_btn, self.more_spec_btn, self.readout))
         cl.addWidget(self.spec_more)
         cl.addWidget(self._build_markers_bar())
         cl.addWidget(self.band_lbl)
@@ -1588,6 +1609,15 @@ class FenConstruction:
         for c, w in ((C_FREQ, 64), (C_LVL, 56), (C_MAX, 56), (C_THR, 56), (C_SIG, 78), (C_STAT, 84),
                      (C_OCC, 48), (C_LAYER, 120), (C_BAND, 190), (C_MARG, 58)):
             self.watch_table.setColumnWidth(c, w)
+        # 8.2.1 (test « débutant » : 11 colonnes = 910 px pour un panneau de ~460, dernière colonne coupée et barre de
+        # défilement dès le départ) : les colonnes secondaires cachées d'office (une disposition enregistrée les garde
+        # telles quelles) ; clic droit sur l'en-tête = choisir les colonnes
+        for c in (C_MAX, C_THR, C_OCC, C_BAND):
+            self.watch_table.setColumnHidden(c, True)
+        hh_.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        hh_.customContextMenuRequested.connect(lambda *_: self.watch_cols_menu())
+        hh_.setToolTip("Clic droit : choisir les colonnes affichées (Max, Seuil, Occupation, Spectre…).")
+        self.empty_hint = EmptyListHint(self)             # 8.2.1 : liste vide -> 3 gros boutons pour la remplir
         self.watch_table.verticalHeader().setVisible(False)
         self.watch_table.setWordWrap(False)
         self.watch_table.setMinimumHeight(84)

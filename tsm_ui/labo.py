@@ -19,6 +19,9 @@ class _LegendFit(QtCore.QObject):
             mb = getattr(obj, "_tsm_more", None)          # 8.2.1 : le « ⋯ » reste dans le coin en haut à droite
             if mb is not None:
                 mb.move(max(0, obj.width() - mb.width() - 4), 3)
+            hb = getattr(obj, "_tsm_hbtn", None)          # 8.2.1 : et le « ❓ » juste à sa gauche
+            if hb is not None:
+                hb.move(max(0, obj.width() - (mb.width() if mb is not None else 0) - hb.width() - 8), 3)
             big = obj.height() >= LEGEND_MIN_H and obj.width() >= LEGEND_MIN_W
             _leg_vis(obj)
             try:                                          # petit graphe : pas de « s » / « Hz » sous l'axe (une ligne de
@@ -59,7 +62,8 @@ class _CornerFit(QtCore.QObject):
         if ev.type() == QtCore.QEvent.Type.Resize:
             b = getattr(obj, "_tsm_help", None)
             if b is not None:
-                b.move(max(0, obj.width() - b.width() - 18), 2)
+                y = obj.height() - b.height() - 4 if getattr(obj, "_tsm_help_bottom", False) else 2
+                b.move(max(0, obj.width() - b.width() - 18), max(0, y))
                 b.raise_()
         return False
 
@@ -67,7 +71,7 @@ class _CornerFit(QtCore.QObject):
 _CORNER_FIT = None
 
 
-def help_corner(widget, key, owner):
+def help_corner(widget, key, owner, bottom=False):
     """8.2.1 : « ❓ » dans le coin d'un panneau SDR -> sa fiche ; au survol, le résumé."""
     global _CORNER_FIT
     b = QtWidgets.QToolButton(widget)
@@ -80,6 +84,7 @@ def help_corner(widget, key, owner):
                     "border-radius: 4px; padding: 0; } QToolButton:hover { background: #0a84ff; }")
     b.clicked.connect(lambda *_: show_panel_help(owner, key))
     widget._tsm_help = b
+    widget._tsm_help_bottom = bool(bottom)           # 8.2.1 : en bas à droite (le haut a déjà des contrôles)
     if _CORNER_FIT is None:
         _CORNER_FIT = _CornerFit()
     widget.installEventFilter(_CORNER_FIT)
@@ -2023,6 +2028,17 @@ class SdrLab(QtCore.QObject):
         p._tsm_more = b
         b.move(max(0, p.width() - b.width() - 4), 3)
         b.show()
+        hb = QtWidgets.QToolButton(p)                 # 8.2.1 (Clément : « tout expliqué, même I et Q ») : « ❓ » visible
+        hb.setText("❓")                              # sur chaque graphe, plus besoin de passer par « ⋯ »
+        hb.setAutoRaise(True)
+        hb.setFixedSize(22, 18)
+        hb.setCursor(Qt.CursorShape.PointingHandCursor)
+        hb.setToolTip(TR("Que montre ce graphe ? Ce qu'on peut en déduire, et ce qu'on ne peut PAS en déduire."))
+        hb.setStyleSheet(b.styleSheet())
+        hb.clicked.connect(lambda *_, p=p: self.plot_help(p))
+        p._tsm_hbtn = hb
+        hb.move(max(0, p.width() - b.width() - hb.width() - 8), 3)
+        hb.show()
         return b
 
     def plot_filter(self, p, smooth=None, avg=None):
@@ -2915,6 +2931,8 @@ class LabMixin:
         panneaux sortis en vraie fenêtre restent où ils sont. off = retour à la disposition du mode."""
         if on is True and how is None:
             how = self.sdr_cfg.get("lab_view", "tabs")
+        if on and getattr(self, "_sdr_ui_acts", None) and not self.sdr_ui_on():
+            self.set_sdr_ui(True, quiet=True)            # 8.2.1 : le labo = les outils SDR montrés
         if on and not getattr(self, "_lab_hid_done", False):
             self._lab_hid_done = True
             self._sdrlab.apply_hidden()

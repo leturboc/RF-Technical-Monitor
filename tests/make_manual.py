@@ -178,6 +178,7 @@ def build(lang):
         if old:
             old_num[old] = key
     nouveaux = open(os.path.join(ROOT, "docs", "src", f"nouveaux_{lang}.html"), encoding="utf-8").read()
+    nouveaux = re.sub(r"<!--PANELS (\w+)-->", lambda m4: panel_sheets(m4.group(1), lang), nouveaux)   # 8.2.1
     for m in re.finditer(r"<!--CH ([\w-]+)\|([^>]*)-->(.*?)(?=<!--CH |\Z)", nouveaux, re.S):
         chap[m.group(1)] = [m.group(2), "\n" + m.group(3).strip() + "\n\n"]
     sdr = open(os.path.join(ROOT, "docs", "src", f"sdr_{lang}.html"), encoding="utf-8").read()   # 8.0 : partie SDR

@@ -1413,9 +1413,10 @@ ok("session : validité gardée (et ignorée si inconnue)", dv_["valid"] == "par
 
 # 8.2.1 (Clément : « mieux expliquer le labo et le SDR, dans l'appli et au survol ») : une fiche par panneau
 ph_ = ns["PANEL_HELP"]
-ok("fiches des panneaux : les 5 du labo et les 5 du SDR, chacune complète (c'est quoi, à quoi ça sert, pas à pas, limites)",
+ok("fiches des panneaux : labo, SDR et panneaux de base, chacune complète (c'est quoi, à quoi ça sert, pas à pas, limites)",
    {k for k in ph_} == {"lab:chain", "lab:cmp", "lab:live", "lab:mod", "lab:fault", "sdr:rx", "sdr:spec", "sdr:wf",
-                        "sdr:mics", "sdr:diag"} and all(len(v) == 5 and all(v[:3]) and len(v[3]) >= 2 and v[4]
+                        "sdr:mics", "sdr:diag", "base:spec", "base:wf", "base:freq", "base:alarms", "base:journal",
+                        "base:wall"} and all(len(v) == 5 and all(v[:3]) and len(v[3]) >= 2 and v[4]
                                                        for v in ph_.values()))
 hh_ = ns["panel_help_html"]("lab:live")
 ok("fiche en HTML : titre, 4 rubriques, étapes numérotées", hh_.count("<b>") >= 4 and "<ol>" in hh_ and "&lt;" not in hh_[:5])
@@ -1476,6 +1477,28 @@ y3_, _ = tf_(x_ + 1, np.full(200, -50.0), st2_, "0", "10")
 ok("moyenne : axe changé = repart du direct", y3_[0] == -50.0)
 ok("réglages lus / bancals écartés", ns["trace_filter_norm"]({"A": ["7", "10"], "B": ["9", "0"], "C": ["0", "0"], 3: ["3", "0"]})
    == {"A": ["7", "10"]})
+
+# 8.2.1 : 🎓 aide à la lecture du spectre + intermod probable
+F_ = np.arange(470.0, 520.0, 0.025); rng_ = np.random.default_rng(3)
+L_ = -105 + rng_.normal(0, 1.0, len(F_))
+L_[(F_ >= 482.2) & (F_ <= 489.8)] = -78.0                       # TNT canal 22 (482-490)
+for f_, lv_ in ((500.0, -40.0), (502.0, -42.0), (510.0, -60.0)):   # 2 micros forts + 1 micro de ma liste
+    L_[np.argmin(abs(F_ - f_))] = lv_
+L_[np.argmin(abs(F_ - 498.0))] = -70.0                          # 2 × 500 − 502 = 498 : intermod
+g_ = ns["spectrum_guide"](F_, L_, [("HF 3", 510.0, 0.0)], [(21, 474.0, 482.0), (22, 482.0, 490.0)])
+kinds_ = {x["kind"]: x["text"] for x in g_["labels"]}
+ok("guide : bruit de fond MESURÉ (≈ −106 dBm)", -108 < g_["floor"] < -104, str(g_["floor"]))
+ok("guide : zones bruit / loin / proche / trop fort", [z[0] for z in g_["zones"]] == ["noise", "far", "near", "strong"])
+ok("guide : plateau = « TNT canal 22 »", kinds_.get("tv") == "📺 TNT canal 22", str(kinds_))
+ok("guide : micro de ma liste reconnu", kinds_.get("ok") == "✔ HF 3")
+ok("guide : porteuse inconnue = « micro ? »", kinds_.get("mic") == "micro ?")
+ok("guide : intermod 2A − B repérée à 498", len(g_["ims"]) == 1 and abs(g_["ims"][0]["f"] - 498.0) < 0.03
+   and g_["ims"][0]["parents"] == [500.0, 502.0], str(g_["ims"]))
+ok("guide : texte de l'intermod (probable, comment vérifier)", "PROBABLE" in ns["guide_im_text"](g_["ims"][0])
+   and "éteins" in ns["guide_im_text"](g_["ims"][0]))
+ok("guide : un micro de ma liste n'est jamais pris pour une intermod",
+   not ns["spectrum_guide"](F_, L_, [("HF 3", 510.0, 0.0), ("HF 9", 498.0, 0.0)], [])["ims"])
+ok("guide : spectre vide = rien", ns["spectrum_guide"]([], [])["floor"] is None)
 
 print("\nÉCHECS:", fails)
 sys.exit(1 if fails else 0)

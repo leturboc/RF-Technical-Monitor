@@ -52,6 +52,12 @@ class FenAlarmes:
         self.dock_alarm = self._make_dock("Alarmes", "dock_alarmes", self._build_alarm_panel(), B)
         self.wall = WallWindow(self)
         self.dock_wall = self._make_dock("Mur de fréquences", "dock_mur", self.wall, B)
+        for d_, k_ in ((self.dock_spec, "spec"), (self.dock_wf, "wf"), (self.dock_freq, "freq"), (self.dock_alarm, "alarms"),
+                       (self.dock_log, "journal"), (self.dock_wall, "wall")):
+            try:                                      # 8.2.1 : « ❓ » dans le coin de chaque panneau de base
+                help_corner(d_.widget(), "base:" + k_, self, bottom=k_ in ("freq", "journal"))
+            except Exception:  # noqa: BLE001
+                pass
         self.dock_wall.topLevelChanged.connect(self._wall_float_txt)
         self.splitDockWidget(self.dock_spec, self.dock_wf, Qt.Orientation.Vertical)
         self.splitDockWidget(self.dock_wf, self.dock_alarm, Qt.Orientation.Vertical)
@@ -515,6 +521,14 @@ class FenAlarmes:
         try:                                          # 7.59 : propositions + légende du spectre
             self._hints_tick(now)
             self.spec_legend.refresh()
+            if getattr(self, "empty_hint", None) is not None:
+                self.empty_hint.refresh()
+            self.guide_refresh()
+            b_ = getattr(self, "guide_btn", None)
+            if b_ is not None and b_.isChecked() != self.guide_on():
+                b_.blockSignals(True)
+                b_.setChecked(self.guide_on())
+                b_.blockSignals(False)
         except Exception:  # noqa: BLE001
             pass
         self._planning_tick(now)
