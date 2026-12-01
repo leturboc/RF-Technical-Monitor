@@ -202,6 +202,9 @@ check("en direct : courbes réutilisées d'une image à l'autre (pas recréées)
 for i_ in range(min(3, lab.lv_list.count())):
     lab.lv_list.item(i_).setCheckState(QtCore.Qt.CheckState.Checked)
 lab._live_reset()
+win.lab_docks["live"].show()
+win.lab_docks["live"].raise_()
+win.lab_docks["live"].widget().ensureWidgetVisible(lab.p_lfft)   # 8.2.1 : panneau qui défile -> graphe à l'écran
 wait(3000)
 n_items_ = len(cv_(lab.p_lfft))
 wait(2500)
