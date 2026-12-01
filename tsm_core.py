@@ -12887,6 +12887,8 @@ LEGEND_ITEMS = (
      "venus de ton plan). Évite d'y poser des micros."),
     ("mk", "Mes micros", "st_free", "Un trait par fréquence de ta liste, coloré selon l'état : vert OK, bleu libre, "
      "rouge problème, jaune faible."),
+    ("strong", "Trop fort", "strong_line", "Ligne violette : au-dessus, un signal est si fort qu'il peut saturer les "
+     "récepteurs (ou le tinySA) : alarme « TROP FORT ». Réglable dans ⚙ Réglages › Seuils."),
 )
 
 

@@ -268,7 +268,8 @@ class SdrPostsMixin:
                 self.showFullScreen()
             elif self.isMaximized():
                 self.showNormal()
-                self.showMaximized()
+                self.setGeometry(av)                       # 8.2.1 : sans ça, sur un petit écran (1366 × 768), la
+                self.showMaximized()                       # fenêtre agrandie restait à 971 px de haut
             else:
                 self.resize(min(self.width(), av.width()), min(self.height(), av.height()))
                 self.move(max(av.x(), min(self.x(), av.right() - self.width())), max(av.y(), self.y()))
@@ -452,6 +453,8 @@ class SdrModeMixin:
         self.set_status(dict(tiny=TR("📟 Mode tinySA."), sdr=TR("📡 Mode SDR : tout est déplaçable (barres de titre), "
                                                                   "ta disposition est retenue."),
                              both=TR("📟+📡 Mode combiné : tinySA et SDR côte à côte, tout est déplaçable."))[mode])
+        for ms in (150, 600):                                # 8.2.1 : petit écran : la fenêtre reste dans l'écran
+            QtCore.QTimer.singleShot(ms, self._fit_screen)
         return mode
 
     def _update_mode_btn(self):
@@ -586,12 +589,16 @@ class SdrModeMixin:
         else:
             r = self.set_rf_mode(key)
         self._update_space()
+        for ms in (150, 600):                                # 8.2.1 : une fois les panneaux en place (petit écran)
+            QtCore.QTimer.singleShot(ms, self._fit_screen)
         return r
 
     def lab_close(self):
         """Range tout le labo : panneaux (même en vraie fenêtre), graphes détachés, direct arrêté."""
         lab = getattr(self, "_sdrlab", None)
         self.lab_view_on = False
+        if getattr(self, "home_bar", None) is not None:        # 8.2.1 : l'accueil, caché pendant le labo, revient
+            self.home_bar.setVisible(bool(getattr(self, "home_on", True)))
         hb_ = getattr(self, "_panel_help_box", None)          # 8.2.1 : sa fiche « ❓ C'est quoi ? » aussi
         if hb_ is not None:
             try:

@@ -3225,3 +3225,13 @@ EXACT.update({
     "■ Arrêter le SDR": "■ Stop the SDR",
 })
 SAME_TEMPLATES += ["1er calcul de la chaîne : {}"]
+EXACT.update({
+    "Trop fort": "Too strong",
+    "Ligne violette : au-dessus, un signal est si fort qu'il peut saturer les récepteurs (ou le tinySA) : alarme « TROP FORT ». Réglable dans ⚙ Réglages › Seuils.":
+        "Purple line: above it, a signal is so strong it can overload the receivers (or the tinySA): « TOO STRONG » alarm. Set in ⚙ Settings › Thresholds.",
+    "⚙ Régler le seuil « trop fort »…": "⚙ Set the « too strong » threshold…",
+    "Ne plus surveiller « trop fort »": "Stop watching « too strong »",
+})
+TEMPLATES.update({"⚠ Pas de tinySA reconnu (port {}) : branche-le en USB, ou ▶ Démarrer pour essayer ce port.":
+                  "⚠ No tinySA recognised (port {}): plug it in over USB, or ▶ Start to try this port."})
+EXACT["temps ↓"] = "time ↓"

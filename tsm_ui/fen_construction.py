@@ -1340,7 +1340,9 @@ class FenConstruction:
         wi.setMouseEnabled(x=True, y=False)
         wi.setXLink(pi)
         wi.getAxis("left").setWidth(65)
-        wi.setLabel("left", "temps")
+        wi.setLabel("left", "temps ↓")
+        wi.getAxis("left").enableAutoSIPrefix(False)      # 8.2.1 (test « débutant ») : l'axe montrait « (x0.001) » et des
+        wi.getAxis("left").setStyle(showValues=False)    # numéros de ligne (−400…400) qui ne veulent rien dire
         wi.getAxis("bottom").enableAutoSIPrefix(False)
         self.wf_img = pg.ImageItem()
         wi.addItem(self.wf_img)

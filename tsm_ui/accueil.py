@@ -162,7 +162,12 @@ class HomeBar(QtWidgets.QWidget):
         elif info.get("running"):
             pi.setText(f"● Relié · {info.get('port_txt', '')}")
         elif info.get("port"):
-            pi.setText(f"Prêt : {info.get('port_txt', '')}")
+            pt = info.get("port_txt", "")
+            if "tinySA" in pt or pt.startswith(("🌐", "📡")):
+                pi.setText(f"Prêt : {pt}")
+            else:                                   # 8.2.1 (test « débutant ») : un port série quelconque (COM1, ttyS0)
+                pi.setText(f"⚠ Pas de tinySA reconnu (port {pt.split(' — ')[0]}) : branche-le en USB, ou ▶ Démarrer pour "
+                           f"essayer ce port.")
         else:
             pi.setText("○ Aucun tinySA trouvé : branche-le en USB et allume-le.")
         prob = info.get("problem")
@@ -784,6 +789,9 @@ class SpecLegend(QtWidgets.QFrame):
         elif key == "tnt":
             m.addAction("📺 Canaux TNT du lieu…").triggered.connect(lambda *_: o.open_tnt())
             m.addAction("Ne plus griser").triggered.connect(lambda *_: o.tnt_mark(None))
+        elif key == "strong":
+            m.addAction("⚙ Régler le seuil « trop fort »…").triggered.connect(lambda *_: o.open_settings("detect"))
+            m.addAction("Ne plus surveiller « trop fort »").triggered.connect(lambda *_: o.strong_chk.setChecked(False))
         elif key == "mk":
             m.addAction("📍 Choisir les repères…").triggered.connect(lambda *_: o.mk_menu.exec(QtGui.QCursor.pos()))
 
@@ -792,7 +800,7 @@ class SpecLegend(QtWidgets.QFrame):
         o = self.owner
         th = o.theme
         vis = {"curve": True, "hold": o.hold_chk.isChecked(), "thr": True, "tnt": bool(o._tnt_items),
-               "mk": bool(o.watch)}
+               "mk": bool(o.watch), "strong": bool(o.strong_line.isVisible())}
         sig = (tuple(sorted(vis.items())), bool(o.thr_auto), th.get("curve"), th.get("plot_bg"))
         if sig == self.sig:
             return
@@ -803,7 +811,8 @@ class SpecLegend(QtWidgets.QFrame):
             nm = "Seuil auto" if (key == "thr" and o.thr_auto) else name
             b.setText(("╍ " if key == "thr" and o.thr_auto else "━ ") + TR(nm))
             b.setStyleSheet("QToolButton { color: %s; font-size: 11px; padding: 1px 4px; border: none; } "
-                            "QToolButton::menu-indicator { image: none; width: 0; }" % th.get(ck, "#8e8e93"))
+                            "QToolButton::menu-indicator { image: none; width: 0; }"
+                            % th.get(ck, "#b06cff" if key == "strong" else "#8e8e93"))
         bg = QtGui.QColor(th.get("plot_bg", "#161618"))
         self.setStyleSheet("SpecLegend { background: rgba(%d,%d,%d,200); border-radius: 6px; }"
                            % (bg.red(), bg.green(), bg.blue()))
