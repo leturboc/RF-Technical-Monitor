@@ -4323,6 +4323,20 @@ step("open_relay", win.open_relay)
 wait(600)
 shot(win._relay_win, "relais")
 win._relay_win.close()
+# 8.2.4 (Clément : « la fenêtre relais est figée, on ne peut rien cliquer ») : ouverte depuis ⚙ Réglages (modal), elle était
+# bloquée par Qt. Elle ferme maintenant la fenêtre modale d'abord.
+_rel = {}
+_md = W.QDialog(win)
+def _from_modal():
+    _rel["modal_before"] = W.QApplication.activeModalWidget() is _md
+    win.open_relay()
+QtCore.QTimer.singleShot(200, _from_modal)
+QtCore.QTimer.singleShot(4000, _md.close)             # garde-fou : jamais bloqué
+_orig_exec(_md)
+wait(400)
+check("📡 relais ouvert depuis une fenêtre modale : modale fermée, relais visible et utilisable",
+      _rel.get("modal_before") and W.QApplication.activeModalWidget() is None and win._relay_win.isVisible(), str(_rel))
+win._relay_win.close()
 # 7.67 : 📏 scan pour la coordination (durée raccourcie), 🖨 dossier de préparation, 🔁 perturbations qui reviennent
 _rb0, _pt0, _hd0 = win.rbw_combo.currentIndex(), win.points_combo.currentIndex(), win.hold_chk.isChecked()
 _ns0 = len(win.site_scans)

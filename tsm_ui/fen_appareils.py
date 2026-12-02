@@ -705,10 +705,19 @@ class FenAppareils:
         self.update_dev2_label()
 
     def open_relay(self):
+        """📡 Relais réseau. Ouvert depuis ⚙ Réglages (fenêtre modale) : la fenêtre du relais, séparée, était bloquée par
+        Qt tant que Réglages restait ouvert (« figée, on ne peut rien cliquer »). On ferme donc Réglages d'abord."""
+        m_ = QtWidgets.QApplication.activeModalWidget()
+        if m_ is not None:
+            m_.close()
+            QtCore.QTimer.singleShot(0, self.open_relay)
+            return None
         if getattr(self, "_relay_win", None) is None:
             self._relay_win = RelayWindow()
         self._relay_win.show()
         self._relay_win.raise_()
+        self._relay_win.activateWindow()
+        return self._relay_win
 
     def update_band_dev_col(self):
         """Colonne « tinySA » de la table des bandes : choix (Auto / 1 / 2) et appareil réellement utilisé."""
