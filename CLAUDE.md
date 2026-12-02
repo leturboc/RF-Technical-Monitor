@@ -1823,6 +1823,23 @@ sont bloqués par le proxy. Sous Windows, **ne pas** lancer Qt en `offscreen` : 
   titres des graphes `justify="left"` ; tutos `TOURS` « sdr » et « labo » (8 tutos). Testé : test_v7, test_reseau,
   test_ecrans, test_i18n, gui_reel, parcours débutant complet (script de session). **Pas vérifié** : recherche du Pi sur
   un vrai réseau / un vrai Pi (un client relais en cours d'usage reçoit aussi « version » : autre client non testé).
+- **Wisycom en réseau (décembre 2026, 4 captures Wireshark de Clément : rack MRK980 en 192.168.20.2, MRK16 + 2 MCR54 en
+  .159 ports 2101-2103, MTK952A en .21-.23, MAT288 en .100 ; captures PAS dans le dépôt)** : protocole privé de Wisycom
+  Manager, DÉDUIT des captures. Découverte : « X » en UDP diffusé vers 65535 (depuis 65534), réponse texte
+  « A<MAC décimal>/<port>/…/Wisycom/<modèle> ». TCP 2101 : trames C0 … C1, échappement 7D + XOR 0x20 ; entête
+  00 00 src dst n° drapeau(00 demande / 40 réponse / 80 envoi spontané, alors « n° 40 00 00 src 80 ») classe commande
+  longueur(2) ; le PC = FE. Réglage canal : classe 40 cmd 01, données <canal 0..> 00 <n°> <groupe 04> [valeur] (sans
+  valeur = lecture, avec = écriture — l'appli N'ÉCRIT JAMAIS). Groupe 04 : 00 nom, 17 fréquence Hz, 03 squelch
+  (affiché + 3), 05 tone squelch (0 = off), 08 compandeur (22 ENS, 28 ENC, 27 ENR). Mesures : classe 00 cmd 0B -> 40
+  octets, bloc de 14 par canal dès l'octet 2 : état (0x80 pas de porteuse, 0x40 pile faible qui clignote), RF A +2 /
+  RF B +4 en dBµV (confirmé par Clément), audio +8 (échelle inconnue), pile barres +12 / % +13. Wisycom Manager
+  s'abonne (classe 02 cmd 00 « 01 20 00 » = toutes les 32 ms, accusé = un octet 00) : l'appli, elle, DEMANDE les
+  mesures 2 fois / s (et accuse quand même un envoi spontané). PURE `wisy_*` (frame, split, decode, apply, init,
+  discovery_parse, is_receiver), `RX_BRANDS["wisycom"]` proto « wisy » port 2101 ; `ReceiverClient._run_wisy`,
+  `wisy_discover`, `ReceiversDialog.find_btn` / `find_wisy` ; alerte `LOW_BATT`. Testé : trames réelles copiées
+  (test_sdr), faux MRK980 TCP + fausse découverte (test_sdr_qt), gui_reel. **Jamais contre un vrai rack** ; MTK952
+  (autre entête + octet de contrôle) non pris en charge ; canal 2 jamais vu avec un émetteur allumé ; MCR54 / MRK16
+  supposés identiques au MRK980.
 - Appel des micros : `LineCheckDialog` (non modal, `self._linecheck`, nourri par `on_sweep`, force `detect_unknown`),
   PURE `lc_new` / `lc_feed` / `lc_summary` / `lc_hints` (inconnu à ±3 MHz d'une manquante) / `lc_text` ; Ctrl+L.
 - Page web v2 (« façon Ontime », demande de Clément) : `WEB_PAGE` (r-string, `__VIEWS__` / `__ICON__` remplacés),

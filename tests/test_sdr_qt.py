@@ -423,10 +423,83 @@ check("Sennheiser SSC (UDP, JSON) : nom, fréquence, RF dBm, antenne, pile", sc2
       and not s1.get("alerts"), str(s1))
 sc2.stop()
 sscstop.set()
-wc = m.ReceiverClient("127.0.0.1", None, "wisycom")
+import socket, threading  # noqa: E402
+# Wisycom : faux MRK980 (répond comme le vrai rack des captures de Clément ; ne doit RIEN recevoir en écriture)
+wsrv = socket.socket(); wsrv.bind(("127.0.0.1", 0)); wsrv.listen(1)
+wstop, wwrites = threading.Event(), []
+def _wisy_rack():
+    c, _a = wsrv.accept(); c.settimeout(0.2); buf = b""
+    c.sendall(b"\x00\x00")
+    vals = {(0, 0x00): b"HF 1 TEST\x00", (0, 0x17): (566000000).to_bytes(4, "little"), (0, 0x03): b"\x0c",
+            (0, 0x05): b"\x01", (0, 0x08): b"\x16", (1, 0x00): b"ARR 4\x00", (1, 0x17): (470575000).to_bytes(4, "little"),
+            (1, 0x03): b"\x0f", (1, 0x05): b"\x00", (1, 0x08): b"\x1c"}
+    met = bytearray(40); met[0] = 0x40; met[2] = 0x44; met[4] = 47; met[6] = 50; met[10] = 120; met[14] = 2; met[15] = 20
+    met[16] = 0x84
+    while not wstop.is_set():
+        try:
+            d = c.recv(4096)
+        except socket.timeout:
+            continue
+        except OSError:
+            break
+        if not d:
+            break
+        frs, buf = m.wisy_split(buf + d)
+        for fr in frs:
+            x = m.wisy_decode(fr)
+            if not x:
+                continue
+            if x["cls"] == 0x40 and x["cmd"] == 1 and len(x["data"]) > 4:
+                wwrites.append(x)
+                continue
+            if x["cls"] == 0 and x["cmd"] == 2:
+                rep = b"MRK980 0\x00\x05-     "
+            elif x["cls"] == 0 and x["cmd"] == 0x0B:
+                rep = bytes(met)
+            elif x["cls"] == 0x40 and x["cmd"] == 1:
+                rep = x["data"] + vals.get((x["data"][0], x["data"][2]), b"\x00")
+            else:
+                continue
+            c.sendall(b"\x00" * 6 + m.wisy_frame(0xFE, x["seq"], x["cls"], x["cmd"], rep, src=x["dst"], flag=0x40))
+    c.close()
+threading.Thread(target=_wisy_rack, daemon=True).start()
+wc = m.ReceiverClient("127.0.0.1", wsrv.getsockname()[1], "wisycom")
 wc.start()
-wc.join(2)
-check("Wisycom : rien envoyé, explication donnée", not wc.ok and "Wisycom" in wc.err, wc.err)
+for _ in range(40):
+    time.sleep(0.1)
+    w1 = wc.snapshot().get(1, {})
+    if w1.get("name") and w1.get("rf") is not None:
+        break
+w2 = wc.snapshot().get(2, {})
+check("Wisycom (faux MRK980, TCP 2101) : nom, fréquence, RF dBµV, pile, compandeur, squelch", wc.ok
+      and w1.get("name") == "HF 1 TEST" and w1.get("freq") == 566.0 and w1.get("rf") == 50 and w1.get("rf_unit") == "dBµV"
+      and w1.get("batt_pct") == 20 and w1.get("compander") == "ENS" and w1.get("squelch") == 9, str(w1))
+check("Wisycom : alerte pile faible remontée", any("LOW_BATT" in a for a in (w1.get("alerts") or [])), str(w1.get("alerts")))
+check("Wisycom : canal 2 lu (ARR 4, 470,575 MHz, ENC), sans porteuse", w2.get("name") == "ARR 4" and w2.get("freq") == 470.575
+      and w2.get("compander") == "ENC" and w2.get("carrier") is False, str(w2))
+check("Wisycom : lecture seule (aucune écriture envoyée)", not wwrites, str(wwrites[:2]))
+wc.stop(); wstop.set()
+# découverte : un faux appareil répond sur le port 65535 de la machine
+dsock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+try:
+    dsock.bind(("127.0.0.1", m.WISY_DISC_PORT))
+    def _disc():
+        dsock.settimeout(3)
+        try:
+            d, a = dsock.recvfrom(64)
+            if d == b"X":
+                dsock.sendto(b"A60.36.240.48.17.174/2101/N**M*/**/Wisycom/MRK980", a)
+                dsock.sendto(b"A0.36.119.11.20.66/2101/N**M*/**/Wisycom/MTK952A", a)
+        except OSError:
+            pass
+    threading.Thread(target=_disc, daemon=True).start()
+    _f = m.wisy_discover(1.5, "127.0.0.1")
+    check("Wisycom : découverte (« X » -> réponses, MRK lisible, MTK non)", [(x["model"], x["rx"]) for x in _f]
+          == [("MRK980", True), ("MTK952A", False)], str(_f))
+except OSError as e:
+    print("   (découverte sautée : port 65535 pris)", e)
+finally:
+    dsock.close()
 
 print("\nÉCHECS:", fails)
 sys.exit(1 if fails else 0)

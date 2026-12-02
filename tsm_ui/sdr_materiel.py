@@ -2781,7 +2781,8 @@ class ReceiverClient(threading.Thread):
             return
         while not self._halt.is_set():
             try:
-                (self._run_tcp if RX_BRANDS[self.brand]["proto"] == "tcp" else self._run_udp)()
+                pr = RX_BRANDS[self.brand]["proto"]
+                (self._run_tcp if pr == "tcp" else self._run_wisy if pr == "wisy" else self._run_udp)()
             except OSError as e:
                 self.ok, self.err = False, str(e)
             self._halt.wait(5)
@@ -2810,6 +2811,54 @@ class ReceiverClient(threading.Thread):
                         p = shure_parse(m)
                         if p and shure_apply(self.state, p):
                             self._got(p["ch"], t_rx, p["key"] in ("ALL", "RF_ANTENNA"))
+        finally:
+            s.close()
+
+    def _run_wisy(self):
+        """Wisycom (MRK980, MCR54…) : protocole de Wisycom Manager, TCP 2101. LECTURE seule : réglages lus à la
+        connexion puis toutes les 30 s, mesures demandées 2 fois par seconde. Rien n'est jamais écrit dans le récepteur."""
+        s = socket.create_connection((self.host, self.port), timeout=3)
+        try:
+            s.settimeout(0.25)
+            seq = [0]
+
+            def send(req):
+                seq[0] = (seq[0] + 1) & 255
+                dst, cls, cmd, data = req
+                s.sendall(wisy_frame(dst, seq[0], cls, cmd, data))
+            for r in wisy_init():
+                send(r)
+            self.ok, self.err, buf = True, "", b""
+            t_rx = t_meter = t_cfg = time.time()
+            while not self._halt.is_set():
+                now = time.time()
+                if now - t_meter >= 0.5:
+                    t_meter = now
+                    send(wisy_meter_req())
+                if now - t_cfg >= 30.0:
+                    t_cfg = now
+                    for r in wisy_init():
+                        send(r)
+                try:
+                    d = s.recv(8192)
+                except socket.timeout:
+                    if time.time() - t_rx > 15:
+                        raise OSError("plus de réponse depuis 15 s")
+                    continue
+                if not d:
+                    raise OSError("connexion fermée par le récepteur")
+                t_rx = time.time()
+                frs, buf = wisy_split(buf + d)
+                with self.lock:
+                    for fr in frs:
+                        x = wisy_decode(fr)
+                        if x and x.get("flag") == 0x80:
+                            try:
+                                s.sendall(b"\x00")          # accusé d'un envoi spontané (comme Wisycom Manager)
+                            except OSError:
+                                pass
+                        for ch in wisy_apply(self.state, x, t_rx):
+                            self._got(ch, t_rx)
         finally:
             s.close()
 
@@ -2859,6 +2908,39 @@ class ReceiverClient(threading.Thread):
                     for c, v in self.state.items()}
 
 
+def wisy_discover(timeout=2.0, bcast="255.255.255.255"):
+    """Cherche les appareils Wisycom du réseau (comme Wisycom Manager : « X » diffusé vers le port 65535, réponses
+    reçues sur le port 65534) -> [dict(host, port, model, mac, rx)] ; rx = récepteur lisible (MRK / MCR)."""
+    found = []
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        try:
+            s.bind(("", WISY_DISC_PORT - 1))
+        except OSError:
+            s.bind(("", 0))
+        s.settimeout(0.2)
+        s.sendto(b"X", (bcast, WISY_DISC_PORT))
+        end = time.time() + timeout
+        while time.time() < end:
+            try:
+                d, a = s.recvfrom(2048)
+            except socket.timeout:
+                continue
+            x = wisy_discovery_parse(d)
+            if x:
+                x.update(host=a[0], rx=wisy_is_receiver(x["model"]))
+                if not any((y["host"], y["port"], y["model"]) == (x["host"], x["port"], x["model"]) for y in found):
+                    found.append(x)
+    except OSError:
+        pass
+    finally:
+        s.close()
+    return sorted(found, key=lambda x: (not x["rx"], tuple(int(p) for p in x["host"].split(".") if p.isdigit()),
+                                        x["port"]))
+
+
 class ShureClient(ReceiverClient):
     """Récepteur Shure (TCP 2202) — nom gardé de l'étape 11."""
 
@@ -2894,7 +2976,11 @@ class ReceiversDialog(QtWidgets.QDialog):
         self.add_btn.setToolTip("Ajoute ce récepteur et s'y connecte (retenu dans les réglages).")
         self.add_btn.clicked.connect(lambda *_: self.add())
         self.addr.returnPressed.connect(self.add)
-        lay.addLayout(o._row("Marque :", self.brand, "Adresse :", self.addr, self.add_btn))
+        self.find_btn = QtWidgets.QPushButton("🔎 Trouver mes Wisycom")
+        self.find_btn.setToolTip("Cherche les récepteurs Wisycom (MRK, MCR) sur le réseau de ce PC, comme Wisycom Manager,\n"
+                                 "et les ajoute. Les ears MTK et les combineurs MAT ne sont pas lus.")
+        self.find_btn.clicked.connect(lambda *_: self.find_wisy())
+        lay.addLayout(o._row("Marque :", self.brand, "Adresse :", self.addr, self.add_btn, self.find_btn))
         self.why = QtWidgets.QLabel("")
         self.why.setWordWrap(True)
         lay.addWidget(self.why)
@@ -2929,8 +3015,34 @@ class ReceiversDialog(QtWidgets.QDialog):
         self.refresh()
         fit_dialog(self, 900, 460)
 
+    def find_wisy(self, found=None):
+        """🔎 Découverte Wisycom (found : résultat déjà connu, pour les tests) -> nombre de récepteurs ajoutés."""
+        if found is None:
+            self.why.setText(TR("Recherche des Wisycom sur le réseau…"))
+            QtWidgets.QApplication.processEvents()
+            found = wisy_discover()
+        rx = [x for x in found if x["rx"]]
+        cur = receiver_addrs(self.owner.sdr_cfg.get("shure", ""))
+        new = [("wisycom", x["host"], x["port"]) for x in rx]
+        add = [x for x in new if x not in cur]
+        if add:
+            self.owner.receivers_start(receiver_addrs_text(cur + add))
+            self._fill_mine()
+        other = sorted({x["model"] for x in found if not x["rx"]})
+        msg = (TR("{} récepteur(s) Wisycom trouvé(s), {} ajouté(s).").format(len(rx), len(add)) if found
+               else TR("Aucun Wisycom trouvé : même réseau que les racks ? Pare-feu Windows (port UDP 65534) ? "
+                       "Wisycom Manager fermé ?"))
+        if other:
+            msg += " " + TR("Pas lus : {} (ears / combineurs).").format(", ".join(other))
+        self.why.setText(msg)
+        self.why.setStyleSheet("" if rx else f"color: {self.owner.tone_color('warn')};")
+        self.refresh()
+        return len(add)
+
     def _brand_changed(self):
         b = RX_BRANDS.get(self.brand.currentData()) or {}
+        if hasattr(self, "find_btn"):
+            self.find_btn.setVisible(self.brand.currentData() == "wisycom")
         ok = bool(b.get("proto"))
         self.add_btn.setEnabled(ok)
         self.addr.setEnabled(ok)
@@ -2986,8 +3098,10 @@ class ReceiversDialog(QtWidgets.QDialog):
                     str(x["ch"]), x.get("name") or "—",
                     "—" if x.get("freq") is None else f"{x['freq']:.3f}",
                     "—" if x.get("rf") is None else f"{x['rf']:g} {un}", x.get("ant") or "—", x.get("div") or "—",
-                    "—" if x.get("audio") is None else (f"{x['audio']:g} dBFS" if un == "dBm" else f"{x['audio']:g} %"),
-                    "—" if x.get("batt") is None else "▮" * int(x["batt"]) + "▯" * max(0, 5 - int(x["batt"])),
+                    "—" if x.get("audio") is None else (f"AF {x['audio']:g}" if x.get("audio_unit") == "wisy" else
+                                                        f"{x['audio']:g} dBFS" if un == "dBm" else f"{x['audio']:g} %"),
+                    "—" if x.get("batt") is None else "▮" * int(x["batt"]) + "▯" * max(0, 5 - int(x["batt"]))
+                    + ("" if x.get("batt_pct") is None else f" {x['batt_pct']} %"),
                     (w["name"] or f"{w['freq']:.3f}") if w else "—",
                     " · ".join(x.get("alerts") or []) or "—"]
             for c, v in enumerate(vals):

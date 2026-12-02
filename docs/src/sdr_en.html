@@ -353,7 +353,10 @@ fault.</div>
   <li><b>📦 Replay an incident</b>: the report and IQ of an incident, the mic's timeline followed during playback.</li>
   <li><b>📶 Network receivers</b>: RF levels, batteries and alerts read straight from Shure receivers (ULX-D, QLX-D,
     Axient Digital…) and Sennheiser (evolution G3 / G4, EW-DX, 6000 via Sound Control), compared with what the tinySA
-    and SDR measure. Wisycom publishes no protocol: no direct reading.</li>
+    and SDR measure. <b>Wisycom</b> (MRK980, MCR54 in an MRK16): <b>🔎 Find my Wisycom</b> looks for them on the
+    network; the app reads, without changing anything, each channel's name, frequency, RF A / B (dBµV), carrier, audio
+    level (Wisycom scale), battery (bars, %, « low battery »), compander and squelch. MTK IEM transmitters and MAT
+    combiners are not read.</li>
   <li><b>📱 Listening on the phone</b>: the “Listening” view of the web page (hidden by default) plays the SDR on a
     phone of the network, with the PIN code.</li>
   <li><b>📱 SDR and Lab on the phone</b>: the “📡 SDR” view shows the SDR station's spectrum (average and peaks), its

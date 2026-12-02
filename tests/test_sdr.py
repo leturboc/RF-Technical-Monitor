@@ -674,7 +674,7 @@ ok("diagnostic court pour la colonne", ns["diag_short"]("RF trop faible : risque
 # ---------------------------------------------------------------- V8 étape 13 : récepteurs d'autres marques
 ra = ns["receiver_addrs"]("10.0.0.5, g4:10.0.0.6, sennheiser:10.0.0.7:1234; ssc:10.0.0.8, wisycom:10.0.0.9, 10.0.0.5")
 ok("récepteurs : marques et ports", ra == [("shure", "10.0.0.5", 2202), ("g4", "10.0.0.6", 53212), ("g4", "10.0.0.7", 1234),
-   ("ssc", "10.0.0.8", 45), ("wisycom", "10.0.0.9", 0)], str(ra))
+   ("ssc", "10.0.0.8", 45), ("wisycom", "10.0.0.9", 2101)], str(ra))
 ok("récepteurs : relus de la config à l'identique", ns["receiver_addrs"](ns["receiver_addrs_text"](ra)) == ra
    and ns["receiver_addrs_text"](ra).startswith("10.0.0.5, g4:10.0.0.6"))
 g4 = {}
@@ -1499,6 +1499,53 @@ ok("guide : texte de l'intermod (probable, comment vérifier)", "PROBABLE" in ns
 ok("guide : un micro de ma liste n'est jamais pris pour une intermod",
    not ns["spectrum_guide"](F_, L_, [("HF 3", 510.0, 0.0), ("HF 9", 498.0, 0.0)], [])["ims"])
 ok("guide : spectre vide = rien", ns["spectrum_guide"]([], [])["floor"] is None)
+
+# ---------------------------------------------------------------- Wisycom (protocole lu sur les captures de Clément, 12/2026)
+_W = bytes.fromhex(
+    "c0000000fed640000210004d524b393830203000052d2020202020c1"                         # modèle
+    "c0000001fee240400111000000000448462031205445535420202000c1"                       # nom du canal 1
+    "c0000001fef94040010800000017048079bc21c1"                                         # fréquence 566 MHz
+    "c0000001fee54040010500000003040cc1" "c0000001fee740400105000000050401c1"          # squelch 12 -> 9, tone squelch
+    "c0000001feea40400105000000080416c1"                                               # compandeur 22 = ENS
+    "c0000000fedc40000b28004000040033543254b7131802280202148400000601009030000000000000002a470000000000ff06c1"
+    "c0074000000080000b28004000040006fe3254b7a3fb013f030214840000060000b0a000000000000000294700000000000006c1")
+_fr, _rest = ns["wisy_split"](b"\x00\x00" + _W[:-3])
+ok("Wisycom : trames découpées, reste gardé", len(_fr) == 7 and _rest.startswith(b"\xc0"), f"{len(_fr)} {_rest[:4]}")
+_fr, _rest = ns["wisy_split"](_W)
+_ws = {}
+for _f in _fr:
+    ns["wisy_apply"](_ws, ns["wisy_decode"](_f), 100.0)
+_c1 = _ws.get(1, {})
+ok("Wisycom : canal 1 lu (nom, 566 MHz, squelch 9, ENS, modèle)", _c1.get("name") == "HF 1 TEST" and _c1.get("freq") == 566.0
+   and _c1.get("squelch") == 9 and _c1.get("compander") == "ENS" and _c1.get("tsq") == 1
+   and _c1.get("model") == "MRK980 0", str(_c1))
+ok("Wisycom : mesures (porteuse, RF A / B en dBµV, pile 2 barres / 20 %)", _c1.get("carrier") is True
+   and _c1.get("rf_unit") == "dBµV" and _c1.get("rf_b") == 50 and _c1.get("rf") >= 50 and _c1.get("batt_pct") == 20
+   and _c1.get("batt_bars") == 2, str(_c1))
+ok("Wisycom : canal 2 sans émetteur = pas de porteuse, pile inconnue", _ws[2]["carrier"] is False and _ws[2]["batt"] is None)
+_ws2 = {}
+_low = bytes(40)
+_low = bytearray(_low); _low[2] = 0x44; _low[4] = 30; _low[14] = 2; _low[15] = 20; _low[16] = 0x84
+ns["wisy_apply"](_ws2, dict(flag=0x80, dst=0xFE, cls=0, cmd=0x0B, data=bytes(_low)), 10.0)
+ok("Wisycom : pile faible (clignote) -> alerte gardée 5 s", _ws2[1]["alarms"] == {"LOW_BATT": "pile faible"})
+_low[2] = 0x04
+ns["wisy_apply"](_ws2, dict(flag=0x80, dst=0xFE, cls=0, cmd=0x0B, data=bytes(_low)), 12.0)
+ok("… toujours là pendant le clignotement", "LOW_BATT" in _ws2[1]["alarms"])
+ns["wisy_apply"](_ws2, dict(flag=0x80, dst=0xFE, cls=0, cmd=0x0B, data=bytes(_low)), 16.0)
+ok("… puis retombée", _ws2[1]["alarms"] == {})
+_e = bytes(range(0xBE, 0xC3)) + b"\x7d\x00"
+ok("Wisycom : échappement aller-retour (C0 / C1 / 7D)", ns["wisy_unescape"](ns["wisy_escape"](_e)) == _e
+   and b"\xc0" not in ns["wisy_escape"](_e) and b"\xc1" not in ns["wisy_escape"](_e))
+_q = ns["wisy_frame"](2, 0xC0, 0x40, 1, bytes((1, 0, 0x17, 4)))
+ok("Wisycom : demande de lecture = celle de Wisycom Manager (n° échappé)", _q == bytes.fromhex("c00000fe027de000400104000100170 4c1".replace(" ", "")),
+   _q.hex(" "))
+ok("Wisycom : découverte lue", ns["wisy_discovery_parse"](b"A60.36.240.48.17.174/2101/N**M*/**/Wisycom/MRK980")
+   == dict(mac="3C:24:F0:30:11:AE", port=2101, model="MRK980")
+   and ns["wisy_discovery_parse"]("bidule") is None)
+ok("Wisycom : MRK / MCR lus, MTK / MAT non", [ns["wisy_is_receiver"](x) for x in ("MRK980", "MCR54", "MTK952A", "MAT288")]
+   == [True, True, False, False])
+ok("Wisycom : adresse « wisycom:ip » -> port 2101", ns["receiver_addrs"]("wisycom:192.168.20.2, wisy:10.0.0.5:2103")
+   == [("wisycom", "192.168.20.2", 2101), ("wisycom", "10.0.0.5", 2103)])
 
 print("\nÉCHECS:", fails)
 sys.exit(1 if fails else 0)

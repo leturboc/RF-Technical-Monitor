@@ -8840,14 +8840,13 @@ def _svg_iq_spectrum(F, L, f0, w=900, h=220, half=1.0):
 #   shure   : texte « < GET 1 RX_RF_LVL > », TCP 2202 (ULX-D, QLX-D, SLX-D, Axient Digital).
 #   g4      : Sennheiser evolution G3 / G4 / 2000 (« Push 60 100 3 » puis lignes « RF1 45 », « Bat 3 »…), UDP 53212.
 #   ssc     : Sennheiser Sound Control (JSON en UDP 45 : EW-DX, Digital 6000, SpeechLine…), chemins lus en vrac.
-#   wisycom, other : pas de protocole public -> rien envoyé, explication affichée.
+#   wisycom : protocole binaire de Wisycom Manager (TCP 2101), décodé sur des captures réseau (MRK980) : LECTURE seule.
+#   other   : pas de protocole public -> rien envoyé, explication affichée.
 RX_BRANDS = {
     "shure": dict(name="Shure (ULX-D, QLX-D, SLX-D, Axient Digital)", port=2202, proto="tcp"),
     "g4": dict(name="Sennheiser evolution G3 / G4 / 2000", port=53212, proto="udp"),
     "ssc": dict(name="Sennheiser EW-DX / Digital 6000 / SpeechLine (SSC)", port=45, proto="udp"),
-    "wisycom": dict(name="Wisycom (MRK, MCR)", port=None, proto=None,
-                    why="Wisycom n'a pas de protocole public (Wisycom Manager parle en privé avec ses récepteurs). "
-                        "Pour l'ajouter : une capture réseau (Wireshark) entre Wisycom Manager et un récepteur."),
+    "wisycom": dict(name="Wisycom (MRK980, MRK16 / MCR54) · lecture seule", port=2101, proto="wisy"),
     "other": dict(name="Autre marque (Sony, Audio-Technica, Lectrosonics, Mipro…)", port=None, proto=None,
                   why="Pas de protocole réseau public connu pour cette marque. Avec une doc ou une capture réseau "
                       "(Wireshark) de son logiciel, on peut l'ajouter."),
@@ -9010,6 +9009,182 @@ def ssc_apply(state, obj):
         ok = True
     return ok
 
+
+
+# ------------------------------------------------------------------ Wisycom (MRK980…) : lu sur des captures réseau
+# Protocole PRIVÉ de Wisycom Manager, déduit de captures Wireshark (rack MRK980, 12/2026) : rien d'officiel.
+# Découverte : « X » en UDP diffusé vers le port 65535 (depuis le port 65534) ; chaque appareil répond en texte
+# « A<MAC en décimal>/<port TCP>/<état>/**/Wisycom/<modèle> ». Liaison : TCP 2101 (MCR54 d'un MRK16 : 2102, 2103…).
+# Trame : C0 <contenu échappé> C1 ; échappement 7D + (octet XOR 0x20) pour C0 / C1 / 7D.
+# Contenu : 00 00 <source> <destination> <n°> <drapeau 00 demande | 40 réponse | 47 refus> <classe> <commande>
+#           <longueur sur 2 octets, poids faible d'abord> <données>. Le PC est « FE ».
+# Réglage d'un canal (classe 40, commande 01) : données <canal 0..> 00 <n° du réglage> <groupe> [valeur] (sans valeur =
+# lecture). Groupe 04 : 00 nom (texte), 17 fréquence (Hz, 4 octets), 03 squelch (dBµV + 3), 05 tone squelch
+# (0 = coupé), 08 compandeur (22 ENS, 28 ENC, 27 ENR). Mesures : classe 00, commande 0B -> 40 octets, un bloc de 14
+# octets par canal à partir de l'octet 2 : état (0x80 = pas de porteuse, 0x40 = pile faible, clignote), RF A (+2),
+# RF B (+4) en dBµV, audio (+8, échelle Wisycom), pile en barres (+12) et en % (+13).
+WISY_PORT = 2101
+WISY_DISC_PORT = 65535
+WISY_PC = 0xFE
+WISY_COMPANDERS = {22: "ENS", 28: "ENC", 27: "ENR"}
+WISY_BATT_HOLD_S = 5.0          # « pile faible » clignote : gardée 5 s après le dernier clignotement
+
+
+def wisy_escape(b):
+    o = bytearray()
+    for c in bytes(b):
+        if c in (0xC0, 0xC1, 0x7D):
+            o += bytes((0x7D, c ^ 0x20))
+        else:
+            o.append(c)
+    return bytes(o)
+
+
+def wisy_unescape(b):
+    o, i, b = bytearray(), 0, bytes(b)
+    while i < len(b):
+        if b[i] == 0x7D and i + 1 < len(b):
+            o.append(b[i + 1] ^ 0x20)
+            i += 2
+        else:
+            o.append(b[i])
+            i += 1
+    return bytes(o)
+
+
+def wisy_frame(dst, seq, cls, cmd, data=b"", src=WISY_PC, flag=0):
+    """Trame complète (avec C0 … C1) prête à envoyer."""
+    data = bytes(data)
+    body = bytes((0, 0, src & 255, dst & 255, seq & 255, flag & 255, cls & 255, cmd & 255,
+                  len(data) & 255, (len(data) >> 8) & 255)) + data
+    return b"\xc0" + wisy_escape(body) + b"\xc1"
+
+
+def wisy_split(buf):
+    """Octets reçus -> ([contenus des trames, déséchappés], reste à garder). Ce qui est hors C0 … C1 est ignoré."""
+    out, buf = [], bytes(buf)
+    while True:
+        s = buf.find(b"\xc0")
+        if s < 0:
+            return out, b""
+        e = buf.find(b"\xc1", s + 1)
+        if e < 0:
+            return out, buf[s:][-8192:]
+        out.append(wisy_unescape(buf[s + 1:e]))
+        buf = buf[e + 1:]
+
+
+def wisy_decode(fr):
+    """Contenu d'une trame -> dict(src, dst, seq, flag, cls, cmd, data) ; None si trop court / longueur fausse."""
+    fr = bytes(fr)
+    if len(fr) < 10:
+        return None
+    n = fr[8] | (fr[9] << 8)
+    if len(fr) - 10 != n:
+        return None
+    if fr[5] == 0x80:              # envoi spontané (abonnement de Wisycom Manager) : <n°> 40 00 00 <source> 80 …
+        return dict(src=fr[4], dst=WISY_PC, seq=fr[0], flag=0x80, cls=fr[6], cmd=fr[7], data=fr[10:])
+    return dict(src=fr[2], dst=fr[3], seq=fr[4], flag=fr[5], cls=fr[6], cmd=fr[7], data=fr[10:])
+
+
+def wisy_param_req(ch, pid, grp=4):
+    """(destination, classe, commande, données) d'une LECTURE du réglage pid / groupe du canal ch (0, 1…)."""
+    return (ch + 1, 0x40, 0x01, bytes((ch, 0, pid, grp)))
+
+
+def wisy_init(nch=2):
+    """Demandes envoyées à la connexion : modèle, puis nom / fréquence / squelch / tone squelch / compandeur de chaque
+    canal -> [(destination, classe, commande, données)]."""
+    out = [(0, 0x00, 0x02, b"")]
+    for ch in range(nch):
+        for pid in (0x00, 0x17, 0x03, 0x05, 0x08):
+            out.append(wisy_param_req(ch, pid))
+    return out
+
+
+def wisy_meter_req():
+    return (0, 0x00, 0x0B, b"")
+
+
+def _s8(v):
+    return v - 256 if v > 127 else v
+
+
+def wisy_apply(state, x, now=0.0):
+    """Une trame décodée (wisy_decode) venue d'un récepteur Wisycom -> met à jour state {canal (1, 2…): dict} :
+    name, freq (MHz), rf / rf_a / rf_b (dBµV, rf_unit), ant (AX / XB), carrier, audio (échelle Wisycom, audio_unit),
+    batt (0-5), batt_pct, batt_bars, alarms (« LOW_BATT »), compander, squelch, tsq, model. -> [canaux touchés]."""
+    if not x or x.get("flag") not in (0x40, 0x80) or x.get("dst") != WISY_PC:
+        return []
+    d = x["data"]
+    if x["cls"] == 0x00 and x["cmd"] == 0x0B and len(d) >= 16:
+        out = []
+        for ch in range(min(2, (len(d) - 2) // 14)):
+            b = d[2 + 14 * ch: 16 + 14 * ch]
+            st = state.setdefault(ch + 1, {})
+            st["rf_unit"], st["audio_unit"] = "dBµV", "wisy"
+            carrier = not (b[0] & 0x80)
+            st["carrier"] = carrier
+            a, bb = max(0, _s8(b[2])), max(0, _s8(b[4]))
+            st["rf_a"], st["rf_b"] = a, bb
+            st["rf"] = max(a, bb)
+            st["ant"] = ("AX" if a >= bb else "XB") if carrier else "-"
+            st["audio"] = b[8] if carrier else None
+            if carrier:
+                st["batt_bars"], st["batt_pct"] = b[12], b[13]
+                st["batt"] = int(round(max(0, min(100, b[13])) / 20.0))
+            else:
+                st["batt"] = st["batt_pct"] = st["batt_bars"] = None
+            al = st.setdefault("alarms", {})
+            if carrier and b[0] & 0x40:
+                st["_batt_low_t"] = now
+            if carrier and now - st.get("_batt_low_t", -1e9) <= WISY_BATT_HOLD_S:
+                al["LOW_BATT"] = "pile faible"
+            else:
+                al.pop("LOW_BATT", None)
+            out.append(ch + 1)
+        return out
+    if x["cls"] == 0x00 and x["cmd"] == 0x02 and d:
+        m = d.split(b"\x00")[0].decode("latin-1").strip()
+        if m:
+            for ch in (1, 2):
+                state.setdefault(ch, {})["model"] = m
+        return [1, 2] if m else []
+    if x["cls"] == 0x40 and x["cmd"] == 0x01 and len(d) > 4 and d[3] == 0x04:
+        ch, pid, v = d[0] + 1, d[2], d[4:]
+        st = state.setdefault(ch, {})
+        if pid == 0x00:
+            st["name"] = v.split(b"\x00")[0].decode("latin-1").strip()
+        elif pid == 0x17 and len(v) >= 4:
+            st["freq"] = int.from_bytes(v[:4], "little") / 1e6
+        elif pid == 0x03:
+            st["squelch"] = v[0] - 3
+        elif pid == 0x05:
+            st["tsq"] = v[0]
+        elif pid == 0x08:
+            st["compander"] = WISY_COMPANDERS.get(v[0], str(v[0]))
+        else:
+            return []
+        return [ch]
+    return []
+
+
+def wisy_discovery_parse(text):
+    """Réponse de découverte « A60.36.240.48.17.174/2101/N**M*/**/Wisycom/MRK980 » -> dict(mac, port, model) ou None."""
+    try:
+        t = bytes(text).decode("latin-1") if isinstance(text, (bytes, bytearray)) else str(text)
+    except Exception:  # noqa: BLE001
+        return None
+    m = re.match(r"A([\d.]+)/(\d+)/[^/]*/[^/]*/Wisycom/(\S+)", t.strip())
+    if not m:
+        return None
+    mac = ":".join(f"{int(x):02X}" for x in m.group(1).split(".") if x.isdigit() and int(x) < 256)
+    return dict(mac=mac, port=int(m.group(2)), model=m.group(3))
+
+
+def wisy_is_receiver(model):
+    """Récepteurs lisibles (MRK, MCR). Les MTK (ears) et MAT (combineurs) parlent autrement : pas pris en charge."""
+    return str(model or "").upper().startswith(("MRK", "MCR"))
 
 # ------------------------------------------------------------------ V8 étape 14 : fiabilité (lot E, 2ᵉ audit)
 # 1. Une mesure ancienne ne doit JAMAIS passer pour actuelle. 2. Chaque micro dit comment il est surveillé.
