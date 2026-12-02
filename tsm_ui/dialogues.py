@@ -2657,10 +2657,10 @@ class EzrfImportDialog(QtWidgets.QDialog):
 
     def options(self):
         return dict(status=self.status.currentData() or "", profiles=self.prof.isChecked(), manual=self.manual(),
-                    skip_off=self.skip.isChecked(), interf=self.interf.isChecked() and self.interf.isVisibleTo(self),
-                    scan=self.scan.isChecked() and self.scan.isVisibleTo(self), replace=self.replace.isChecked(),
+                    skip_off=self.skip.isChecked(), interf=self.interf.isChecked() and not self.interf.isHidden(),
+                    scan=self.scan.isChecked() and not self.scan.isHidden(), replace=self.replace.isChecked(),
                     follow=self.follow.isChecked() and bool(self.path), kind=self.kind, map=self.mapping(),
-                    naming=self.naming_key(), planning=self.plan_chk.isChecked() and self.plan_chk.isVisibleTo(self))
+                    naming=self.naming_key(), planning=self.plan_chk.isChecked() and not self.plan_chk.isHidden())
 
 
 class RxProfileEdit(QtWidgets.QDialog):

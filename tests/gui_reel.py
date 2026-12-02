@@ -203,7 +203,7 @@ win._tour_chooser.close()
 win.set_coord(True)                           # les 6 tutos complets (outils de coordination montrés)
 step("🎓 tutos : choix", win.start_tour)
 _tc = win._tour_chooser
-check("tutos : 6 parcours proposés", len(_tc.buttons) == 6 and set(_tc.buttons) == set(m.TOUR_KEYS))
+check("tutos : 8 parcours proposés", len(_tc.buttons) == 8 and set(_tc.buttons) == set(m.TOUR_KEYS))
 shot(_tc, "tutos_choix")
 _tc.close()
 for _key in m.TOUR_KEYS:
@@ -2586,7 +2586,7 @@ _ezp = os.path.join(HERE, "data", "eazyrf_essai.ezrf3")
 def _ez_act(d):
     _ez_dlg.append(d)
     check("EazyRF : aperçu (arbre scènes › groupes, statut « doit émettre » proposé, scan coché)",
-          d.tree.topLevelItemCount() == 3 and d.scan.isChecked() and d.interf.isVisibleTo(d)
+          d.tree.topLevelItemCount() == 3 and d.scan.isChecked() and not d.interf.isHidden() and not d.adv_box.isVisibleTo(d)
           and any(st_["name"] == d.status.currentData() and st_.get("on") for st_ in win.statuses),
           f"{d.tree.topLevelItemCount()} {d.status.currentData()}")
     d.interf.setChecked(True)
@@ -3018,7 +3018,7 @@ _tnt.close()
 check("TNT : lieu gardé dans la config", win._collect_config(True)["tnt"]["place"] == "75007")
 _wz = win.open_wizard(2)
 wait(200)
-check("assistant : ouvert sur l'étape 3, 5 étapes", _wz.isVisible() and _wz.lst.count() == 5 and _wz.lst.currentRow() == 2)
+check("assistant : ouvert sur l'étape 3, 6 étapes", _wz.isVisible() and _wz.lst.count() == 6 and _wz.lst.currentRow() == 2)
 shot(_wz, "assistant_nouveau_show")
 _wz.close()
 check("légende posée sur le spectre", win.spec_legend.chips["curve"].isVisible())
