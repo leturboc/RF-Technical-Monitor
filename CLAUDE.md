@@ -1,7 +1,7 @@
 # TinySA Monitor — contexte pour Claude Code
 
 Application Windows (`tinysa_monitor.py` + `tsm_core.py` + dossier `tsm_ui/`, ~53 000 lignes en tout) pour tinySA Ultra : spectre en direct +
-monitoring de 100+ fréquences, pensée pour la coordination HF en festival. Version courante : **8.2.2 « RF Technical Monitor »** (publiée le 01/12/2026 sur main à la demande de Clément : téléphone (scan coord, vues SDR / Labo), export EazyRF, ergonomie (menu SDR, TNT, 🔇 / ■ SDR, lissage), débutant (❓ partout, aide à la lecture, intermod probable, SDR caché sans SDR), DPI. 8.2.1 publiée le 30/11/2026 ; release v8.2.0 : refonte en modules, labo plus léger et graphes au choix, IEM / FM stéréo, barre Surveillance · SDR · Combiné · Labo, démarrage sûr). 8.1.0 publiée le 26/11/2026.
+monitoring de 100+ fréquences, pensée pour la coordination HF en festival. Version courante : **8.2.3 « RF Technical Monitor »** (publiée le 02/12/2026 sur main à la demande de Clément : parcours débutant — spectre allégé, « sans signal », assistant tinySA, 🔎 Trouver mon Pi, alertes, import replié, labo rangé, tutos SDR / labo. 8.2.2 publiée le 01/12/2026 : téléphone (scan coord, vues SDR / Labo), export EazyRF, ergonomie (menu SDR, TNT, 🔇 / ■ SDR, lissage), débutant (❓ partout, aide à la lecture, intermod probable, SDR caché sans SDR), DPI. 8.2.1 publiée le 30/11/2026 ; release v8.2.0 : refonte en modules, labo plus léger et graphes au choix, IEM / FM stéréo, barre Surveillance · SDR · Combiné · Labo, démarrage sûr). 8.1.0 publiée le 26/11/2026.
 Stack : Python 3.12/3.13, PySide6, pyqtgraph, numpy, pyserial. Compilée en .exe avec PyInstaller (`build.bat` ou le
 workflow GitHub Actions `.github/workflows/build-exe.yml`).
 
@@ -1810,7 +1810,7 @@ sont bloqués par le proxy. Sous Windows, **ne pas** lancer Qt en `offscreen` : 
     1 s d'IQ (7 micros) -> blocs sautés. Maintenant : rotations de porteuse / pilote gardées (`_rot`), exp(jφ) par cos / sin
     en complex64 (`np.exp` complexe = 13× plus lent), bruit des blocs larges (TNT, numérique) mis en forme UNE fois
     (`_tex`, 8 blocs relus en boucle) : 0,28 s pour 1 s. Pas mesuré sur le PC de Clément.
-- **8.2.3 en préparation (Clément : « Goo faire tout ça !! » sur le rapport du test « débutant complet », 9 points)** :
+- **8.2.3 (publiée le 02/12/2026 ; Clément : « Goo faire tout ça !! » sur le rapport du test « débutant complet », 9 points)** :
   haut du spectre allégé (`site_lbl` en bas, `_place_site_lbl` ; noms des repères cachés quand l'aide à la lecture est
   allumée, nom du micro le plus proche dans le curseur ; aide = `guide_on` / `set_guide` / `_rguide` — `_guide` était
   déjà pris) ; un seul mot « sans signal » (`SIGNAL_LABELS["silent"]`, compteur de la liste, `ready_checks` clé
