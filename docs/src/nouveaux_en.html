@@ -16,8 +16,9 @@ of a setting. It is organised in six parts:</p>
     relying on them during a show.</td></tr>
   <tr><td><b>F. Help</b></td><td>FAQ, troubleshooting, A-to-Z glossary, shortcuts, where your files are.</td></tr>
 </table>
-<div class="box ok"><b>In the app too:</b> the <b>🎓 Tutorial</b> button offers six guided tours (discover the screen,
-first show from A to Z, reading the spectrum, coordinating, several stages, during the show); each step shows the
+<div class="box ok"><b>In the app too:</b> the <b>🎓 Tutorial</b> button offers eight guided tours (discover the screen,
+first show from A to Z, reading the spectrum, coordinating, several stages, during the show, the SDR station,
+the lab); each step shows the
 part of the screen concerned and explains <b>what it is / why / how</b>, with a « Do it » button that opens the tool.
 The <b>📚 Glossary</b> (☰ More › Help) explains every word.</div>
 <p>Words in bold between quotes (« ▶ Start », « 📶 Bands »…) are the exact button texts; <b>☰ More › Tool</b> means
@@ -75,7 +76,7 @@ signals). Away from LED screens, power supplies and computers, which raise the n
 
 <!--CH aide-in|Tutorials, glossary and tooltips-->
 <ul>
-  <li><b>🎓 Tutorial</b> (home bar, or ☰ More › Help): six guided tours. A bubble appears next to the part of the
+  <li><b>🎓 Tutorial</b> (home bar, or ☰ More › Help): eight guided tours. A bubble appears next to the part of the
     screen concerned (outlined in orange), with three headings: <b>🧐 What is it?</b>, <b>🎯 Why?</b>, <b>👉 How?</b>.
     When the step is about a tool, the <b>« Do it »</b> button opens it; the tutorial stays open beside it.
     <table>
@@ -88,6 +89,8 @@ signals). Away from LED screens, power supplies and computers, which raise the n
       <tr><td>🏟 Several stages, roaming tinySA</td><td>5 min</td><td>Stages, scans per location, Pi kit, Field
         view.</td></tr>
       <tr><td>🚨 During the show</td><td>4 min</td><td>Alarms, wall, hunt, schedule, night.</td></tr>
+      <tr><td>📡 The SDR station (beta)</td><td>4 min</td><td>Receiver, listening, muting the sound, stopping the SDR.</td></tr>
+      <tr><td>🧪 The lab</td><td>4 min</td><td>The transmitter › air › receiver chain, live, comparing.</td></tr>
     </table></li>
   <li><b>📚 Glossary</b> (☰ More › Help, or the tutorial's button): every word explained simply, with a search
     (« intermod », « dBm »…). It is also copied at the end of this manual.</li>
@@ -126,8 +129,10 @@ signals). Away from LED screens, power supplies and computers, which raise the n
 </table>
 <h3>The « new show » assistant</h3>
 <p><b>🧭 Assistant</b> (on the home bar, or first in 📋 Prepare, and by itself after « New show ») walks you through,
-in order: <b>1. the show</b> (name, country, venue postcode), <b>2. your mics</b> (import, paste, add), <b>3. scan the
-venue</b> (5 minutes recommended, elapsed time shown), <b>4. DTT channels</b> (« Measure and grey out »), <b>5. ready
+in order: <b>1. the show</b> (name, country, venue postcode — asked only once, it is also used to find nearby DTT
+transmitters), <b>2. plug in the tinySA</b> (pick its USB port, or its network address if it is a Pi, or demo mode to
+try), <b>3. your mics</b> (import, paste, add), <b>4. scan the
+venue</b> (5 minutes recommended, elapsed time shown), <b>5. DTT channels</b> (« Measure and grey out »), <b>6. ready
 for the show</b> (check, start, Show mode). Each step says <b>why</b> and <b>how</b>, with the buttons that do it;
 ✓ = done. You can skip a step, come back, and keep working in the app while the assistant is open.</p>
 <h3>The app suggests what's next</h3>
@@ -245,6 +250,10 @@ transmitter, the one in the tent sees the LED screens. By keeping a scan per sta
 chapter « Two tinySAs, network relay › Portable hunting kit » (install once, <code>relais-raspberry-pi.zip</code> file
 supplied with each version). With <b>a single tinySA</b>, it is the 1st tinySA (port list › « 🌐 Network tinySA… » ›
 the Pi's address). With two, the 2nd.</p>
+<p><b>Don't know the Pi's address?</b> In the network addresses window, <b>🔎 Find my Pi</b> searches your network (same
+Wi-Fi as the PC) for devices that answer like a tinySA relay (port 5025) and lists them: one click to add it. Nothing
+found? The Pi takes 1 to 2 minutes to boot; check it is on the same Wi-Fi; otherwise its address is in your box /
+router page.</p>
 <h3>3.2 Prepare the web page</h3>
 <ol class="steps">
   <li>On the PC: <b>📣 Alerts and web page</b> (🎚 Monitor) › web page tab: enable it, set a <b>PIN code</b> (4

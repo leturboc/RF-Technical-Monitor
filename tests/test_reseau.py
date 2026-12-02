@@ -40,7 +40,7 @@ exec("import bisect, csv, io, itertools, math, os, re, select, socket, threading
 ns.update(MIN_PTS=51, HYST=3.0, RBW_LIST=[1, 3, 10, 30, 100], APP_NAME="t", TINYSA_VID=0, TINYSA_PID=0)
 exec(chunk("# ===== PURE-BEGIN", "# ===== PURE-END"), ns)
 exec(chunk("class TinySA:", "# ----"), ns)
-exec(chunk("def local_ips():", "class Notifier:"), ns)
+exec(chunk("def pi_probe(", "class Notifier:"), ns)   # 8.2.1 : + 🔎 Trouver mon Pi
 TinySA, SerialRelay = ns["TinySA"], ns["SerialRelay"]
 
 
@@ -56,6 +56,17 @@ check("relais démarré", relay.is_alive() and relay.serial_ok and relay.tcp_por
 
 kind, url = ns["parse_device_addr"](f"127.0.0.1:{relay.tcp_port}")
 check("adresse réseau → url socket://", kind == "net" and url == f"socket://127.0.0.1:{relay.tcp_port}", url)
+# 8.2.1 : 🔎 Trouver mon Pi (le relais répond à « version » comme un tinySA ; un port fermé = rien)
+_rep = ns["pi_probe"]("127.0.0.1", relay.tcp_port, timeout=1.0)
+check("Trouver mon Pi : le relais répond comme un tinySA", _rep and "tinysa" in _rep.lower(), repr(_rep))
+check("Trouver mon Pi : port fermé = rien", ns["pi_probe"]("127.0.0.1", 9, timeout=0.3) is None)
+_fp = ns["find_pis"]([("127.0.0.1", relay.tcp_port), ("127.0.0.1", 9)])
+check("Trouver mon Pi : seule l'adresse du relais est trouvée", len(_fp) == 1 and _fp[0]["tinysa"]
+      and _fp[0]["addr"] == f"127.0.0.1:{relay.tcp_port}", str(_fp))
+_pc = ns["pi_candidates"](["192.168.1.20", "8.8.8.8"])
+check("Trouver mon Pi : noms habituels puis le /24 privé (sans ce PC, sans réseau public)",
+      _pc[0][0] == "tinysa-sac.local" and ("192.168.1.20", 5025) not in _pc and ("192.168.1.42", 5025) in _pc
+      and not any(h.startswith("8.8.8.") for h, _p in _pc) and len(_pc) == len(ns["PI_NAMES"]) + 253, str(len(_pc)))
 
 t0 = time.time()
 dev = TinySA(url)

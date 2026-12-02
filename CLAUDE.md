@@ -1810,6 +1810,19 @@ sont bloqués par le proxy. Sous Windows, **ne pas** lancer Qt en `offscreen` : 
     1 s d'IQ (7 micros) -> blocs sautés. Maintenant : rotations de porteuse / pilote gardées (`_rot`), exp(jφ) par cos / sin
     en complex64 (`np.exp` complexe = 13× plus lent), bruit des blocs larges (TNT, numérique) mis en forme UNE fois
     (`_tex`, 8 blocs relus en boucle) : 0,28 s pour 1 s. Pas mesuré sur le PC de Clément.
+- **8.2.3 en préparation (Clément : « Goo faire tout ça !! » sur le rapport du test « débutant complet », 9 points)** :
+  haut du spectre allégé (`site_lbl` en bas, `_place_site_lbl` ; noms des repères cachés quand l'aide à la lecture est
+  allumée, nom du micro le plus proche dans le curseur ; aide = `guide_on` / `set_guide` / `_rguide` — `_guide` était
+  déjà pris) ; un seul mot « sans signal » (`SIGNAL_LABELS["silent"]`, compteur de la liste, `ready_checks` clé
+  « silent » via `silent_names`, Marge « — » sans signal) ; assistant à 6 étapes (2 = « Brancher le tinySA »,
+  `wizard_status` tiny_ok / tiny_txt ; le code postal est dans `ShowInfoDialog(place=)` -> `tnt_cfg["place"]`, plus dans
+  l'assistant) ; **🔎 Trouver mon Pi** (PURE `PI_NAMES`, `pi_candidates` ; `tsm_ui/appareils.py` `pi_probe` (envoie
+  « version », relais = texte / rien = "" / fermé = None) + `find_pis` (64 fils) ; `NetProfilesDialog.find_btn`, saute
+  l'adresse surveillée) ; Alertes : seuls les champs du service choisi (`_svc` -> `setRowVisible`) ; import d'un plan :
+  `adv_btn` / `adv_box` « ▸ Options avancées » ; labo ① en 3 cadres (Émetteur / Dans l'air / Récepteur, FlowLayout),
+  titres des graphes `justify="left"` ; tutos `TOURS` « sdr » et « labo » (8 tutos). Testé : test_v7, test_reseau,
+  test_ecrans, test_i18n, gui_reel, parcours débutant complet (script de session). **Pas vérifié** : recherche du Pi sur
+  un vrai réseau / un vrai Pi (un client relais en cours d'usage reçoit aussi « version » : autre client non testé).
 - Appel des micros : `LineCheckDialog` (non modal, `self._linecheck`, nourri par `on_sweep`, force `detect_unknown`),
   PURE `lc_new` / `lc_feed` / `lc_summary` / `lc_hints` (inconnu à ±3 MHz d'une manquante) / `lc_text` ; Ctrl+L.
 - Page web v2 (« façon Ontime », demande de Clément) : `WEB_PAGE` (r-string, `__VIEWS__` / `__ICON__` remplacés),

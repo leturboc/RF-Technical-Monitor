@@ -373,7 +373,7 @@ check("pas de lambda à argument optionnel sur triggered / toggled / clicked", b
 sv = ns["signal_view"]
 check("doit émettre + signal = OK (vert)", sv("occ", keep_on=True), ("OK", "ok"))
 check("doit émettre + muet = orange, puis ABSENT rouge", (sv("free", keep_on=True), sv("free", keep_on=True, absent=True)),
-      (("muet", "warn"), ("⚠ ABSENT", "bad")))
+      (("sans signal", "warn"), ("⚠ ABSENT", "bad")))
 check("doit rester libre + signal = CONFLIT (rouge)", sv("occ", keep_free=True), ("⚠ CONFLIT", "bad"))
 check("doit rester libre + rien = ✔ libre (ton « libre », distinct de OK)", sv("free", keep_free=True), ("✔ libre", "free"))
 check("sans statut + rien = libre (ton « libre »)", sv("free"), ("libre", "free"))
@@ -1560,12 +1560,12 @@ ok("7.57 : nom de fichier sûr", ns["user_filename"]('Clé: "A/B"?') == "Clé AB
 ok("7.57 : un profil n'emporte rien du show", not (set(ns["USER_KEYS"]) & {"watch", "scenes", "bands", "statuses", "dev2", "devx",
                                                                              "site_scans", "web", "notify"}))
 # 7.59 : assistant, propositions
-_ws = ns["wizard_status"](dict(name="Roc", country_name="France", place="83600", n_watch=12, running=True, scan_s=400,
+_ws = ns["wizard_status"](dict(name="Roc", country_name="France", place="83600", tiny_ok=True, n_watch=12, running=True, scan_s=400,
                                tnt_done=True, tnt_tv=3, ready="ok"))
 ok("7.59 : assistant : tout fait", all(d for _k, d, _t in _ws) and "Roc" in _ws[0][2] and "83600" in _ws[0][2], str(_ws))
 _ws0 = ns["wizard_status"](dict(running=False, scan_s=None))
-ok("7.59 : assistant : rien de fait", not any(d for _k, d, _t in _ws0) and _ws0[2][2] == "Pas de scan en cours")
-ok("7.59 : scan trop court = pas fait", not ns["wizard_status"](dict(scan_s=100))[2][1])
+ok("7.59 : assistant : rien de fait", not any(d for _k, d, _t in _ws0) and _ws0[3][2] == "Pas de scan en cours")
+ok("7.59 : scan trop court = pas fait", not ns["wizard_status"](dict(scan_s=100))[3][1])
 _hd = ns["hint_due"]
 ok("7.59 : proposition TNT après 5 min de scan", _hd(dict(running=True, scan_s=310, tnt_tv=2, tnt_chs=[23, 30]), set())[0] == "tnt")
 ok("7.59 : pas deux fois, pas si déjà grisé, pas trop tôt",

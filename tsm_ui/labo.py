@@ -98,7 +98,7 @@ def _lab_plot(title, xl, yl):
     global _LEGEND_FIT
     p = pg.PlotWidget()
     p._tsm_title = title                                 # 8.2.1 : clé du lissage / de la moyenne choisis pour ce graphe
-    p.setTitle(TR(title), size="8pt")
+    p.setTitle(TR(title), size="8pt", justify="left")    # 8.2.1 : à gauche, les boutons ❓ ⋯ (à droite) ne le mangent plus
     p.setLabel("bottom", TR(xl))
     p.setLabel("left", TR(yl))
     p.showGrid(x=True, y=True, alpha=0.2)
@@ -792,15 +792,21 @@ class SdrLab(QtCore.QObject):
             cb_.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.ch_src.setMinimumWidth(80)
         self.ch_src.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Fixed)
-        g = QtWidgets.QGridLayout()
-        for i, (lab, wid) in enumerate(((TR("Son"), self.ch_src), (TR("Modulation"), self.ch_mode),
-                                        (TR("Déviation"), self.ch_dev), (TR("Émetteur"), self.ch_tx),
-                                        (TR("Récepteur"), self.ch_rx), (TR("C/N"), self.ch_snr),
-                                        (TR("Panne"), self.ch_fault))):
-            g.addWidget(QtWidgets.QLabel(lab), i // 4, 2 * (i % 4))
-            g.addWidget(wid, i // 4, 2 * (i % 4) + 1)
-        for c_ in (1, 3, 5, 7):                            # 8.2.1 : la place en plus va aux listes, pas aux trous
-            g.setColumnStretch(c_, 1)
+        # 8.2.1 (test « débutant » : 7 réglages à plat, sans ordre) : rangés dans l'ordre du trajet du signal, trois
+        # encadrés qui passent à la ligne si le panneau est étroit
+        gw_ = QtWidgets.QWidget()
+        g = FlowLayout(gw_)
+        for title_, rows_ in ((TR("🎤 Émetteur (le pack)"), ((TR("Son"), self.ch_src), (TR("Compresseur"), self.ch_tx),
+                                                            (TR("Modulation"), self.ch_mode), (TR("Déviation"), self.ch_dev))),
+                              (TR("📶 Dans l'air"), ((TR("Signal / bruit (C/N)"), self.ch_snr), (TR("Panne"), self.ch_fault))),
+                              (TR("📻 Récepteur"), ((TR("Expanseur"), self.ch_rx),))):
+            box_ = QtWidgets.QGroupBox(title_)
+            f_ = QtWidgets.QFormLayout(box_)
+            f_.setContentsMargins(8, 4, 8, 4)
+            for lab, wid in rows_:
+                f_.addRow(lab, wid)
+            box_.setMinimumWidth(230)
+            g.addWidget(box_)
         self.ch_real = QtWidgets.QPushButton(TR("📡 Signal de A"))
         self.ch_real.setToolTip(TR("Capture 1 s d'IQ du poste SDR autour du récepteur A et montre la même chaîne sur ce "
                                    "VRAI signal (sans le son d'origine : pas d'« erreur » mesurable)."))
@@ -822,7 +828,7 @@ class SdrLab(QtCore.QObject):
                                    "toute seule."))
         self.ch_live.toggled.connect(lambda on: self.chain_live(on))
         h.addWidget(self.ch_live)
-        v.addLayout(g)
+        v.addWidget(gw_)
         v.addWidget(hw_)
         self.ch_help = QtWidgets.QLabel("")
         self.ch_help.setWordWrap(True)

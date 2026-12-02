@@ -1716,7 +1716,7 @@ class LabelsDialog(QtWidgets.QDialog):
 class ShowInfoDialog(QtWidgets.QDialog):
     """Infos d'un show : nom, lieu, dates, notes (pour le retrouver l'année suivante)."""
 
-    def __init__(self, parent, meta, title="Infos du show", country=None):
+    def __init__(self, parent, meta, title="Infos du show", country=None, place=None):
         super().__init__(parent)
         self.setWindowTitle(title)
         self.resize(480, 400)
@@ -1736,6 +1736,12 @@ class ShowInfoDialog(QtWidgets.QDialog):
         f = QtWidgets.QFormLayout()
         f.addRow("Nom du show :", self.name)
         f.addRow("Lieu / scène :", self.venue)
+        self.place = None                              # 8.2.1 : le code postal ici (avant : 2ᵉ champ dans l'assistant)
+        if place is not None:
+            self.place = QtWidgets.QLineEdit(place)
+            self.place.setPlaceholderText("Code postal (75007) ou GPS (48.8584, 2.2945) — facultatif")
+            self.place.setToolTip("Sert à trouver les émetteurs TNT proches (📺 Canaux TNT › Émetteurs proches).")
+            f.addRow("Code postal du lieu :", self.place)
         f.addRow("Du :", self.d_from)
         f.addRow("Au :", self.d_to)
         # 7.57 (Clément : « demander où se situe le show pour déduire la bande ») : pays -> plan de fréquences du pays,
@@ -1769,6 +1775,9 @@ class ShowInfoDialog(QtWidgets.QDialog):
 
     def country(self):
         return self.country_combo.currentData() if self.country_combo is not None else None
+
+    def place_text(self):
+        return self.place.text().strip() if self.place is not None else None
 
 
 class UserProfilesDialog(QtWidgets.QDialog):

@@ -798,6 +798,55 @@ class ScanWorker(QtCore.QThread):
 # --------------------------------------------------------------------------
 # Relais réseau : partage un tinySA branché en USB sur un autre PC
 # --------------------------------------------------------------------------
+def pi_probe(host, port=RELAY_PORT, timeout=0.35):
+    """8.2.1 : est-ce un relais tinySA ? Connexion TCP puis « version » : -> la réponse (texte) ou None. Rien d'autre
+    n'est envoyé (pas de balayage, pas de réglage)."""
+    try:
+        s = socket.create_connection((host, port), timeout=timeout)
+    except OSError:
+        return None
+    try:
+        s.settimeout(1.2)
+        s.sendall(b"version\r")
+        buf, t0 = b"", time.time()
+        while time.time() - t0 < 1.5 and b"ch>" not in buf:
+            try:
+                d = s.recv(512)
+            except OSError:
+                break
+            if not d:
+                break
+            buf += d
+        txt = buf.decode("latin-1", "replace")
+        return txt if ("tinysa" in txt.lower() or "ch>" in txt) else ""
+    finally:
+        try:
+            s.close()
+        except OSError:
+            pass
+
+
+def find_pis(cands, stop=None, progress=None, workers=64):
+    """Essaie chaque (hôte, port) en parallèle -> [dict(addr, reply, tinysa)] des machines qui ont répondu sur le port
+    du relais (tinysa = la réponse ressemble à un tinySA). stop() = annuler ; progress(fait, total)."""
+    import concurrent.futures as _cf
+    found, done = [], 0
+    with _cf.ThreadPoolExecutor(max_workers=workers) as ex:
+        futs = {ex.submit(pi_probe, h, p): (h, p) for h, p in cands}
+        for fu in _cf.as_completed(futs):
+            done += 1
+            if progress:
+                progress(done, len(futs))
+            if stop and stop():
+                break
+            r = fu.result()
+            if r is not None:
+                h, p = futs[fu]
+                found.append(dict(addr=h if p == RELAY_PORT else f"{h}:{p}", reply=r.strip()[:80],
+                                  tinysa="tinysa" in r.lower()))
+    return found
+
+
 def local_ips():
     """Adresses IPv4 de ce PC sur le réseau local (pour les afficher à l'utilisateur)."""
     ips = []

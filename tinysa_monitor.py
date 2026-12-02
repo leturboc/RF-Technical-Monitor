@@ -365,7 +365,7 @@ from tsm_core import (  # noqa: F401
     unit_to_dbfs, unknown_bursts, user_apply, user_doc, user_filename, user_presets_merge, user_presets_norm,
     vfo_center, vfo_inside, vrx_auto, wall_grid, wall_visible, watch_diff, watch_rows, web_link, web_page_lang,
     web_spectrum, web_state, web_views_norm, what_is, what_is_text, wizard_status, wr_pick_ddc,
-    wr_snapshot_spectrum, wsm_to_wwb_text, wwb_scan_text, xfer_spectrum, xfer_spectrum_many, LAB_VALIDITY, lab_validity, CSCAN_RBWS, sdr_web_request, web_series, PANEL_HELP, panel_help_html, panel_help_tip, zoom_points, audio_fft_db, log_pick, lab_layout_norm, GUIDE_ZONES, spectrum_guide, guide_im_text, TRACE_SMOOTH, TRACE_AVG, trace_filter_norm, trace_filter,
+    wr_snapshot_spectrum, wsm_to_wwb_text, wwb_scan_text, xfer_spectrum, xfer_spectrum_many, LAB_VALIDITY, lab_validity, CSCAN_RBWS, sdr_web_request, web_series, PANEL_HELP, panel_help_html, panel_help_tip, zoom_points, audio_fft_db, log_pick, lab_layout_norm, PI_NAMES, pi_candidates, GUIDE_ZONES, spectrum_guide, guide_im_text, TRACE_SMOOTH, TRACE_AVG, trace_filter_norm, trace_filter,
 )
 
 

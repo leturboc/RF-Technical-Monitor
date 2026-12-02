@@ -1181,7 +1181,12 @@ class FenOutils:
         except Exception:  # noqa: BLE001
             pass
         code = self.country_combo.currentData() or "FR"
+        hi = self.home_info()
+        pt = self.home.cards["port"][1].text() if getattr(self, "home", None) else ""
+        tiny_ok = bool(hi.get("demo") or (hi.get("running") and not hi.get("lost"))
+                       or (hi.get("port") and ("tinySA" in hi.get("port_txt", "") or hi.get("port_txt", "").startswith("🌐"))))
         return dict(name=self.show_meta.get("name", ""), country_name=dict(COUNTRIES).get(code, code),
+                    tiny_ok=tiny_ok, tiny_txt=pt,
                     place=self.tnt_cfg.get("place", ""), n_watch=len(self.watch), running=self.is_running(),
                     scan_s=self._scan_s(), tnt_done=bool(self._tnt_items) or self._tnt_measured,
                     tnt_tv=len(self._tnt_items), ready=q)

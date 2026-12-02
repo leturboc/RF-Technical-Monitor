@@ -721,10 +721,13 @@ class FenConfig:
 
     def edit_show_info(self, title="Infos du show"):
         cur = getattr(self, "country", None) or self.country_combo.currentData() or "FR"
-        dlg = ShowInfoDialog(self, self.show_meta, title, country=cur)
+        dlg = ShowInfoDialog(self, self.show_meta, title, country=cur, place=self.tnt_cfg.get("place", ""))
         if not dlg.exec():
             return False
         self.show_meta = dlg.values()
+        pl = dlg.place_text() if hasattr(dlg, "place_text") else None
+        if pl is not None:
+            self.tnt_cfg = tnt_cfg_norm(dict(self.tnt_cfg, place=pl))
         self.update_title()
         new = dlg.country() if hasattr(dlg, "country") else None
         if new and (new != cur or title == "Nouveau show"):

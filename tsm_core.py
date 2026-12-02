@@ -2224,7 +2224,7 @@ def key_dec(s):
 SIGNAL_LABELS = (     # clé, situation (pour la fenêtre « Mots affichés »), texte par défaut
     ("ok", "Doit émettre : signal reçu", "OK"),
     ("ok_weak", "Doit émettre : signal faible", "OK (faible)"),
-    ("silent", "Doit émettre : plus de signal (avant ABSENT)", "muet"),
+    ("silent", "Doit émettre : plus de signal (avant ABSENT)", "sans signal"),   # 8.2.1 : un seul mot partout
     ("absent", "Doit émettre : silencieux trop longtemps", "⚠ ABSENT"),
     ("conflict", "Doit rester libre : un signal est là", "⚠ CONFLIT"),
     ("intermod", "Doit rester libre : le signal est un produit d'intermod de tes émetteurs", "⚠ INTERMOD"),
@@ -5474,6 +5474,27 @@ def build_report_html(d):
 # Plusieurs tinySA : adresses (USB ou réseau) et répartition des bandes
 # --------------------------------------------------------------------------
 RELAY_PORT = 5025            # port TCP par défaut du relais réseau (RF-Technical-Monitor.exe --relais)
+PI_NAMES = ("tinysa-sac.local", "tinysa-sac", "raspberrypi.local")   # 8.2.1 : noms essayés d'abord (relais/LISEZMOI.md)
+
+
+def pi_candidates(ips, names=PI_NAMES, port=RELAY_PORT):
+    """8.2.1 « 🔎 Trouver mon Pi » : adresses à essayer -> [(hôte, port)] : les noms habituels du Pi, puis chaque
+    machine du réseau local (/24) de ce PC, réseaux privés seulement (10.x, 172.16-31.x, 192.168.x), sans ce PC."""
+    out, seen = [(n, port) for n in names], set()
+    mine = set(ips or ())
+    for ip in ips or ():
+        p = str(ip).split(".")
+        if len(p) != 4 or not all(x.isdigit() for x in p):
+            continue
+        a, b = int(p[0]), int(p[1])
+        if not (a == 10 or (a == 172 and 16 <= b <= 31) or (a == 192 and b == 168)):
+            continue
+        base = ".".join(p[:3])
+        if base in seen:
+            continue
+        seen.add(base)
+        out += [(f"{base}.{k}", port) for k in range(1, 255) if f"{base}.{k}" not in mine]
+    return out
 
 
 def parse_device_addr(s, default_port=RELAY_PORT):
@@ -12808,6 +12829,12 @@ TOURS = [
     ("live", "🚨 Pendant le show", 4,
      "Réagir à une alarme, appeler les micros, le mur pour la régie, chasser un brouilleur, trouver une fréquence "
      "de secours, laisser tourner la nuit."),
+    ("sdr", "📡 Le SDR : écouter tes micros", 5,
+     "Ce qu'un SDR ajoute au tinySA (entendre un micro, le voir sans trou), l'essayer sans matériel, brancher le "
+     "sien, écouter, couper le son ou l'arrêter."),
+    ("labo", "🧪 Le labo : comprendre un micro HF", 5,
+     "Le trajet d'un micro sans fil (compresseur, FM, air, expanseur), comparer les compandeurs, mesurer en direct, "
+     "les modulations et les pannes, sans rien casser."),
 ]
 TOUR_KEYS = [k for k, *_ in TOURS]
 
@@ -12815,17 +12842,21 @@ TOUR_KEYS = [k for k, *_ in TOURS]
 # légende cliquable posée sur le spectre, propositions au bon moment (bandeau au-dessus du spectre).
 WIZARD_STEPS = (
     ("show", "1. Le show", "Le pays donne la bande UHF des micros et les canaux TV ; le lieu (code postal) sert à "
-     "trouver les émetteurs TNT proches.", "Donne un nom au show, choisis le pays, tape le code postal du lieu."),
-    ("micros", "2. Mes micros", "La liste des fréquences à surveiller : ce que tu as coordonné (plan importé) ou ce que "
+     "trouver les émetteurs TNT proches.", "Donne un nom au show, choisis le pays et tape le code postal du lieu (tout "
+     "est dans la même fenêtre)."),
+    ("tiny", "2. Brancher le tinySA", "Sans tinySA, rien n'est mesuré. Il se branche en USB sur ce PC, ou sur un "
+     "Raspberry Pi (le PC le joint alors par le réseau).", "USB : branche-le, allume-le, puis choisis-le dans la carte ① "
+     "en haut (marqué « ✔ tinySA »). Raspberry Pi : « 🔎 Trouver mon Pi ». Pas de tinySA : essaie en démo."),
+    ("micros", "3. Mes micros", "La liste des fréquences à surveiller : ce que tu as coordonné (plan importé) ou ce que "
      "tu ajoutes à la main.", "Importe ton plan (EazyRF, WWB, WSM, Wisycom, DPA, tableau), colle une liste ou ajoute "
      "tes fréquences. Tu peux aussi le faire après le scan (« Depuis le scan »)."),
-    ("scan", "3. Scanner le lieu", "Avant de surveiller, il faut savoir ce qui occupe déjà les ondes : TNT, autres "
+    ("scan", "4. Scanner le lieu", "Avant de surveiller, il faut savoir ce qui occupe déjà les ondes : TNT, autres "
      "équipes, talkies, écrans LED.", "Branche le tinySA là où seront les récepteurs, clique « Scanner ici » et laisse "
      "tourner au moins 5 minutes (idéalement pendant les essais lumière et écrans)."),
-    ("tnt", "4. Les canaux TNT", "La TNT occupe des canaux entiers : il vaut mieux ne pas y poser de micros, ou alors "
+    ("tnt", "5. Les canaux TNT", "La TNT occupe des canaux entiers : il vaut mieux ne pas y poser de micros, ou alors "
      "bien au-dessus.", "Clique « Mesurer et griser » : les canaux pris par la TNT sont grisés sur le spectre. Tu peux "
      "en griser ou dégriser à la main dans le détail."),
-    ("ready", "5. Prêt pour le show", "Une dernière vérification : tinySA, liste, son, alertes, enregistrement.",
+    ("ready", "6. Prêt pour le show", "Une dernière vérification : tinySA, liste, son, alertes, enregistrement.",
      "Ouvre « Prêt pour le show ? », règle ce qui est en orange ou rouge, puis démarre la surveillance."),
 )
 WIZARD_SCAN_S = 300          # durée de scan conseillée (5 min)
@@ -12839,6 +12870,7 @@ def wizard_status(i):
     out.append(("show", bool(nm),
                 (f"Show « {nm} » · {i.get('country_name') or '?'}" if nm else "Pas encore de nom")
                 + (f" · lieu {i['place']}" if i.get("place") else "")))
+    out.append(("tiny", bool(i.get("tiny_ok")), i.get("tiny_txt") or "Pas encore choisi"))   # 8.2.1
     n = int(i.get("n_watch") or 0)
     out.append(("micros", n > 0, f"{n} fréquence(s) dans ta liste" if n else "Liste vide"))
     sc = i.get("scan_s")

@@ -64,6 +64,9 @@ class FenListe:
             gc = self.group_color(w["scene"], w["group"]) if layer else None
             keep_free = self.is_keep_free(w["status"])
             m_txt, m_tone, m_tip = snr_view(w.get("margin") if w.get("level") is not None else None, keep_free)
+            if w.get("level") is not None and w.get("state") not in ("occ", "weak") and (w.get("margin") or 0) < 3:
+                m_txt, m_tone, m_tip = "—", "none", TR("Rien au-dessus du bruit à cette fréquence : pas de marge à "
+                                                        "mesurer.")   # 8.2.1 : avant, « +0 dB » en rouge
             # 7.54.1 (Clément : « je vois plus le éteint ») : 💤 dans la case Statut et ligne grisée, même si le micro
             # émet encore (la case Signal, elle, montre ce qui est mesuré)
             if w.get("muted"):

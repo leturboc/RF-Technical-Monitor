@@ -2379,6 +2379,21 @@ class EzrfImportDialog(QtWidgets.QDialog):
                                "disparaît, et c'est un émetteur pour Vérifier le plan.")
         form.addRow("Statut :", self.status)
         lay.addLayout(form)
+        # 8.2.1 (test « débutant » : 6 cases à cocher d'affilée) : l'essentiel visible (remplacer / suivre), le reste
+        # (réglages d'origine bien choisis) dans « Options avancées », replié
+        self.adv_btn = QtWidgets.QToolButton()
+        self.adv_btn.setText(TR("▸ Options avancées (profils, rayées, scan, planning…)"))
+        self.adv_btn.setCheckable(True)
+        self.adv_btn.setAutoRaise(True)
+        self.adv_btn.setToolTip(TR("Les réglages d'import déjà choisis pour toi : profils d'appareil, fréquences rayées, "
+                                   "interférences, scan du document, planning d'après les horaires."))
+        self.adv_box = QtWidgets.QWidget()
+        adv = QtWidgets.QVBoxLayout(self.adv_box)
+        adv.setContentsMargins(16, 0, 0, 0)
+        self.adv_box.setVisible(False)
+        self.adv_btn.toggled.connect(lambda on: (self.adv_box.setVisible(on), self.adv_btn.setText(
+            TR("▾ Options avancées (profils, rayées, scan, planning…)") if on
+            else TR("▸ Options avancées (profils, rayées, scan, planning…)"))))
         self.prof = QtWidgets.QCheckBox("Créer les profils d'appareil avec les réglages du plan (écart, filtre, "
                                         "tolérances, pas)")
         self.prof.setChecked(True)
@@ -2386,31 +2401,31 @@ class EzrfImportDialog(QtWidgets.QDialog):
                              "plan et Coordonner utilisent alors ses réglages (écart, filtre, tolérances).")
         if not any("sep" in p for p in doc["devices"].values()):
             self.prof.setText("Relier les appareils à mes profils (même nom)")
-        lay.addWidget(self.prof)
+        adv.addWidget(self.prof)
         self.skip = QtWidgets.QCheckBox(f"Ignorer les fréquences rayées / hors fonction ({n_off})")
         self.skip.setChecked(True)
         self.skip.setToolTip("Fréquences barrées, libérées ou dont l'appareil / la section est hors fonction "
                              "dans EazyRF.")
         self.skip.setVisible(n_off > 0)
-        lay.addWidget(self.skip)
+        adv.addWidget(self.skip)
         self.interf = QtWidgets.QCheckBox(f"Ajouter les interférences notées dans EazyRF ({len(doc['interf'])}) "
                                           "comme émetteurs extérieurs")
         self.interf.setToolTip("Sans statut ni alarme, nommées « Ext. … » : Vérifier le plan et Coordonner en "
                                "tiennent compte.")
         self.interf.setVisible(bool(doc["interf"]))
-        lay.addWidget(self.interf)
+        adv.addWidget(self.interf)
         sc_n = len(doc["scan"][0]) if doc["scan"] else 0
         self.scan = QtWidgets.QCheckBox(f"Garder le scan du document dans Scans par lieu ({sc_n} points)")
         self.scan.setChecked(bool(sc_n))
         self.scan.setToolTip("Le scan de fond enregistré dans le document EazyRF : affiché en pointillés sur le "
                              "spectre, utilisable par Coordonner.")
         self.scan.setVisible(bool(sc_n))
-        lay.addWidget(self.scan)
+        adv.addWidget(self.scan)
         self.plan_chk = QtWidgets.QCheckBox("🎬 Créer le planning d'après les horaires des noms (« 15:00 - 15:40 »)")
         self.plan_chk.setToolTip("Chaque groupe dont le nom contient un horaire devient un créneau de 🎬 Planning : en dehors\n"
                                  "de son passage (avec les marges du planning), ses micros éteints ne déclenchent pas\n"
                                  "d'alarme ABSENT. Tu peux tout modifier ensuite dans 🎚 Surveiller › 🎬 Planning.")
-        lay.addWidget(self.plan_chk)
+        adv.addWidget(self.plan_chk)
         self._upd_plan_chk()
         self.follow = QtWidgets.QCheckBox(f"🔗 Suivre ce fichier : quand tu le réenregistres dans {kind}, proposer les "
                                           f"changements")
@@ -2422,6 +2437,8 @@ class EzrfImportDialog(QtWidgets.QDialog):
         self.replace = QtWidgets.QCheckBox("Remplacer ma liste (sinon : ajouter)")
         self.replace.setToolTip("Coché : la liste actuelle est vidée avant l'import (Ctrl+Z pour revenir).")
         lay.addWidget(self.replace)
+        lay.addWidget(self.adv_btn)
+        lay.addWidget(self.adv_box)
         if doc["tv"]:
             tv = QtWidgets.QLabel("Canaux TV actifs dans le document : " + ", ".join(map(str, doc["tv"]))
                                   + " (grisés sur le spectre et dans 📺 Canaux TNT ; suivis si tu suis le fichier).")

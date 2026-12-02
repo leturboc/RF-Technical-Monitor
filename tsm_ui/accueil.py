@@ -939,18 +939,20 @@ class ShowWizard(QtWidgets.QDialog):
             b.setToolTip(tip)
             b.clicked.connect(lambda *_: (fn(), self.refresh()))
             return b
-        self.place = QtWidgets.QLineEdit(o.tnt_cfg.get("place", ""))
-        self.place.setPlaceholderText("Code postal du lieu (75007) ou GPS (48.8584, 2.2945) — facultatif")
-        self.place.setToolTip("Sert à trouver les émetteurs TNT proches (📺 Canaux TNT › Émetteurs proches). "
-                              "Gardé avec le show.")
-        self.place.editingFinished.connect(
-            lambda: setattr(o, "tnt_cfg", tnt_cfg_norm(dict(o.tnt_cfg, place=self.place.text()))))
-        page(btn("✏ Nom, dates et pays du show…", lambda: o.edit_show_info("Infos du show"),
-                 "Le nom, les dates et le pays du show (le pays règle la bande UHF et les canaux TV)."), self.place)
+        page(btn("✏ Nom, lieu, dates et pays du show…", lambda: o.edit_show_info("Infos du show"),
+                 "Le nom, le lieu (code postal), les dates et le pays du show (le pays règle la bande UHF et les "
+                 "canaux TV)."))
+        # 8.2.1 (test « débutant » : l'assistant ne disait pas de brancher le tinySA, 1re chose à faire)
+        page(btn("🔄 USB : chercher les ports (puis choisis dans la carte ① en haut)", o.refresh_ports,
+                 "Relit les ports USB : le tinySA apparaît marqué « ✔ tinySA » dans la carte ① de l'accueil."),
+             btn("🌐 Mon tinySA est sur un Raspberry Pi : 🔎 le trouver…", o.open_net_profiles,
+                 "La fenêtre des adresses réseau, avec « 🔎 Trouver mon Pi » qui le cherche sur le Wi-Fi."),
+             btn("🧪 Je n'ai pas de tinySA : essayer en démo", lambda: o.switch_source(True),
+                 "Des signaux simulés, pour découvrir l'appli sans matériel (marqué démo partout)."))
         page(btn("📥 Importer un plan ou une liste…", o.import_watch, "EazyRF, WWB, WSM, Wisycom, DPA, CSV…"),
              btn("📋 Coller une liste…", o.paste_watch, "Colle une liste copiée d'un tableur ou d'un mail."),
              btn("⌨ Ajouter des micros…", o.add_watch_dialog, "Tape ou colle « HF1 558.2, HF2 574… »."),
-             btn("📡 Depuis le scan…", o.open_scan_add, "Ajoute les signaux vus dans le scan (après l'étape 3)."))
+             btn("📡 Depuis le scan…", o.open_scan_add, "Ajoute les signaux vus dans le scan (après l'étape 4)."))
         page(btn("▶ Scanner ici", o.step_scan, "Démarre le balayage et repart de pics gardés vides."))
         page(btn("📺 Mesurer et griser", self.measure_tnt, "Repère les canaux TNT dans le scan et les grise."),
              btn("Voir le détail (griser à la main, émetteurs proches)…", o.open_tnt,
@@ -2101,6 +2103,73 @@ def tour_steps(o, key="ecran"):
              "🪄 Trouver N fréquences › « Spectre : scène … » ou « tout le site ».", ("🪄 Trouver N fréquences…",
                                                                                     "open_coord")),
         ]
+    if key == "sdr":                                 # 8.2.1 (Clément : « pas de tuto SDR ni labo »)
+        sp = getattr(o, "space_btns", {}) or {}
+        sd = getattr(o, "sdr_docks", {}) or {}
+        return [
+            (sp.get("sdr"), "1. C'est quoi un SDR ?",
+             "Une radio branchée en USB (HackRF, SDRplay, RTL-SDR…) qui reçoit d'un coup quelques MHz, sans trou, et "
+             "sait démoduler : tu ENTENDS un micro analogique. Le tinySA, lui, balaye large mais n'a pas de son.",
+             "Le tinySA dit « il y a un signal ici » ; le SDR te fait écouter CE signal : ton micro, un talkie, un "
+             "brouilleur.",
+             "Les boutons Surveillance · SDR · Combiné · Labo en haut changent tout l'écran d'un clic. Sans SDR, ils "
+             "sont cachés (🔌 Matériel › SDR › « J'ai un SDR »).", None),
+            (g("mode_btn"), "2. L'essayer sans matériel",
+             "Le SDR démo fabrique les signaux de tes micros, avec du son (voix, musique, ton générateur).",
+             "Pour apprendre avant d'acheter ou avant le jour J.",
+             "« 📡 SDR ▾ » › 🧪 Tout simuler : tinySA démo + SDR démo, tout est marqué SIMULÉ.",
+             ("🧪 Tout simuler", "simulate")),
+            (dock("dock_sdr_rx") if g("dock_sdr_rx") is not None else (sd.get("rx").widget() if sd.get("rx") else None),
+             "3. Le Récepteur : écouter",
+             "Le grand chiffre = la fréquence écoutée (récepteur A). Le cadran = sa force. Dessous : l'écoute "
+             "(appareil, compandeur).",
+             "Choisir le bon appareil rend le son juste (le compandeur de la marque).",
+             "Double-clic sur un micro de « Mes fréquences » : le SDR s'y cale. Molette sur un chiffre = le changer. "
+             "Touches 1…9 du pavé = tes favoris.", None),
+            (g("sdr_mute_btn"), "4. Couper le son, arrêter le SDR",
+             "Deux boutons en haut dès qu'un SDR tourne : 🔊 / 🔇 coupe le son PARTOUT, ■ arrête tous les postes SDR.",
+             "Un son qui sort d'un coup, ça fait sursauter : on doit pouvoir couper vite, d'où qu'on soit.",
+             "🔇 garde ton volume pour plus tard ; ■ laisse le tinySA surveiller.", None),
+            (g("mode_btn"), "5. Brancher ton vrai SDR",
+             "L'assistant fait tout dans l'ordre : choisir le modèle, le trouver, régler le gain, écouter un micro, "
+             "caler ses niveaux sur le tinySA.",
+             "Un gain mal réglé = un son saturé ou noyé dans le souffle.",
+             "« 📡 SDR ▾ » › 🔌 Premier branchement SDR.", ("🔌 Premier branchement SDR", "open_sdr_setup")),
+        ]
+    if key == "labo":
+        sp = getattr(o, "space_btns", {}) or {}
+        ld = getattr(o, "lab_docks", {}) or {}
+        lw = lambda k: (ld[k].widget() if ld.get(k) is not None else None)   # noqa: E731
+        return [
+            (sp.get("lab"), "1. Le labo : à quoi ça sert",
+             "Un banc d'essai : le même son passe dans un micro HF simulé (ou ton vrai SDR), et des graphes montrent "
+             "chaque étape.",
+             "Comprendre pourquoi un micro « pompe », souffle ou coupe, et quel compandeur choisir à l'écoute.",
+             "Le bouton « Labo » en haut : l'écran ne montre plus que le labo ; « Surveillance » pour revenir.",
+             ("🧪 Ouvrir le labo", "lab_view")),
+            (lw("chain"), "2. ① Chaîne complète",
+             "Le trajet d'un micro : 🎤 Émetteur (son, compresseur, FM) → 📶 dans l'air (bruit, panne) → 📻 Récepteur "
+             "(expanseur). Les 7 graphes suivent cet ordre.",
+             "Voir ce qui change si l'émetteur et le récepteur n'ont pas le même compandeur, ou si le signal est "
+             "faible.",
+             "Change un réglage, ▶ Calculer, puis 🔊 Entrée / 🔊 Sortie pour comparer à l'oreille. ❓ sur un graphe = "
+             "ce qu'il montre.", None),
+            (lw("cmp"), "3. ② Compandeurs",
+             "Plusieurs compandeurs comparés sur le même son : transfert, transitoires, couleur (EQ), phase.",
+             "Choisir le réglage d'écoute le plus proche de ton matériel.",
+             "Coche les modèles, ▶ Comparer ; « Rapport comparatif » écrit tout dans un fichier.", None),
+            (lw("live"), "4. ③ En direct",
+             "Le son que reçoit le SDR en ce moment, passé dans chaque modèle coché. Le bandeau du haut dit s'il "
+             "arrive (● EN DIRECT), s'il attend, ou s'il n'y a pas de SDR.",
+             "Comparer à l'oreille et sur les courbes, sur un VRAI micro.",
+             "🎵 Générateur audio dans le bandeau : un son de test pour le micro ; 🔇 coupe le son.",
+             ("🎵 Générateur audio", "open_audio_gen")),
+            (lw("mod"), "5. ④ Modulations et ⑤ Pannes",
+             "④ : à quoi ressemblent micro FM, talkie, porteuse, AM, numérique, TNT sur un spectre. ⑤ : des pannes "
+             "simulées (brouilleur, coupure, saturation…) dans le SDR démo.",
+             "Reconnaître un signal sur le spectre, et voir une panne avant de la vivre.",
+             "④ se calcule tout seul ; ⑤ : choisis une panne, observe le direct.", None),
+        ]
     if key == "live":
         return [
             (dock("dock_alarm"), "1. Le tableau des alarmes",
@@ -2174,7 +2243,7 @@ def tour_steps(o, key="ecran"):
          "Clic sur une scène = n'afficher qu'elle ; « Global » = tout.", None),
         (g("thr_bar"), "Les seuils",
          "La petite barre au-dessus du spectre : à partir de quel niveau une fréquence est « occupée » ou "
-         "« faible », et au bout de combien de temps un micro muet devient « absent ».",
+         "« faible », et au bout de combien de temps un micro sans signal devient « ABSENT ».",
          "Ce sont eux qui décident quand une alarme part.",
          "Commence par « Auto » à côté du seuil « occupé ».", None),
         (g("alarm_btn"), "Les alarmes 🔔",

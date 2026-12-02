@@ -17,8 +17,9 @@ d'un réglage. Il est rangé en six parties :</p>
   <tr><td><b>F. Aide</b></td><td>Questions fréquentes, dépannage, lexique de A à Z, raccourcis, où sont tes
     fichiers.</td></tr>
 </table>
-<div class="box ok"><b>Dans l'appli aussi :</b> le bouton <b>🎓 Tuto</b> propose six visites guidées (découvrir
-l'écran, premier show de A à Z, lire le spectre, coordonner, plusieurs scènes, pendant le show) ; chaque étape
+<div class="box ok"><b>Dans l'appli aussi :</b> le bouton <b>🎓 Tuto</b> propose huit visites guidées (découvrir
+l'écran, premier show de A à Z, lire le spectre, coordonner, plusieurs scènes, pendant le show, le poste SDR, le
+labo) ; chaque étape
 montre la partie de l'écran concernée et explique <b>c'est quoi / pourquoi / comment</b>, avec un bouton
 « Fais-le » qui ouvre l'outil. Le <b>📚 Lexique</b> (☰ Plus › Aide) explique chaque mot.</div>
 <p>Les petits mots en gras entre guillemets (« ▶ Démarrer », « 📶 Bandes »…) sont les textes exacts des boutons ;
@@ -76,7 +77,7 @@ signaux). Loin des écrans LED, alimentations et ordinateurs, qui font monter le
 
 <!--CH aide-in|Les tutos, le lexique et les bulles d'aide-->
 <ul>
-  <li><b>🎓 Tuto</b> (accueil, ou ☰ Plus › Aide) : six visites guidées. Une bulle s'affiche à côté de la
+  <li><b>🎓 Tuto</b> (accueil, ou ☰ Plus › Aide) : huit visites guidées. Une bulle s'affiche à côté de la
     partie de l'écran concernée (entourée en orange), avec trois rubriques : <b>🧐 C'est quoi ?</b>, <b>🎯
     Pourquoi ?</b>, <b>👉 Comment ?</b>. Quand l'étape parle d'un outil, le bouton <b>« Fais-le »</b> l'ouvre ; le
     tuto reste ouvert à côté.
@@ -90,6 +91,8 @@ signaux). Loin des écrans LED, alimentations et ordinateurs, qui font monter le
       <tr><td>🏟 Plusieurs scènes, tinySA volant</td><td>5 min</td><td>Scènes, scans par lieu, kit Pi, vue
         Terrain.</td></tr>
       <tr><td>🚨 Pendant le show</td><td>4 min</td><td>Alarmes, mur, chasse, planning, nuit.</td></tr>
+      <tr><td>📡 Le poste SDR (bêta)</td><td>4 min</td><td>Récepteur, écoute, couper le son, arrêter le SDR.</td></tr>
+      <tr><td>🧪 Le labo</td><td>4 min</td><td>La chaîne émetteur › air › récepteur, le direct, comparer.</td></tr>
     </table></li>
   <li><b>📚 Lexique</b> (☰ Plus › Aide, ou bouton du tuto) : tous les mots expliqués simplement, avec une recherche
     (« intermod », « dBm »…). Il est aussi recopié à la fin de ce manuel.</li>
@@ -130,9 +133,11 @@ signaux). Loin des écrans LED, alimentations et ordinateurs, qui font monter le
 </table>
 <h3>L'assistant « nouveau show »</h3>
 <p><b>🧭 Assistant</b> (sur l'accueil, ou 📋 Préparer en tête de menu, et tout seul après « Nouveau show ») te guide
-dans l'ordre : <b>1. le show</b> (nom, pays, code postal du lieu), <b>2. tes micros</b> (importer, coller, ajouter),
-<b>3. scanner le lieu</b> (5 minutes conseillées, le temps écoulé s'affiche), <b>4. les canaux TNT</b> (« Mesurer et
-griser »), <b>5. prêt pour le show</b> (vérification, démarrer, mode Show). Chaque étape dit <b>pourquoi</b> et
+dans l'ordre : <b>1. le show</b> (nom, pays, code postal du lieu — demandé une seule fois, il sert aussi à chercher les
+émetteurs TNT proches), <b>2. brancher le tinySA</b> (choisir son port USB, ou son adresse réseau si c'est un Pi, ou le
+mode démo pour essayer), <b>3. tes micros</b> (importer, coller, ajouter),
+<b>4. scanner le lieu</b> (5 minutes conseillées, le temps écoulé s'affiche), <b>5. les canaux TNT</b> (« Mesurer et
+griser »), <b>6. prêt pour le show</b> (vérification, démarrer, mode Show). Chaque étape dit <b>pourquoi</b> et
 <b>comment</b>, avec les boutons qui le font ; ✓ = fait. Tu peux sauter une étape, y revenir, et travailler dans
 l'appli pendant que l'assistant est ouvert.</p>
 <h3>L'appli te propose la suite</h3>
@@ -257,6 +262,10 @@ chaque scène avec <b>son</b> spectre, ou tout le site d'un coup.</p>
 complète au chapitre « Deux tinySA, relais réseau › Kit de chasse portable » (installation une seule fois, fichier
 <code>relais-raspberry-pi.zip</code> fourni avec chaque version). Avec <b>un seul tinySA</b>, il est le 1er tinySA
 (liste des ports › « 🌐 tinySA en réseau… » › l'adresse du Pi). Avec deux, le 2ᵉ.</p>
+<p><b>Tu ne connais pas l'adresse du Pi ?</b> Dans la fenêtre des adresses réseau, <b>🔎 Trouver mon Pi</b> cherche sur
+ton réseau (même Wi-Fi que le PC) les appareils qui répondent comme un relais tinySA (port 5025) et les propose : un
+clic pour l'ajouter. Rien trouvé ? Le Pi met 1 à 2 minutes à démarrer ; vérifie qu'il est sur le même Wi-Fi ; sinon
+son adresse est dans la page de ta box / ton routeur.</p>
 <h3>3.2 Préparer la page web</h3>
 <ol class="steps">
   <li>Sur le PC : <b>📣 Alertes et page web</b> (🎚 Surveiller) › onglet page web : active-la, règle un

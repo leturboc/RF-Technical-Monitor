@@ -1311,7 +1311,7 @@ class FenConstruction:
                                 connect="finite")
         self.sitecurve = pg.PlotCurveItem(connect="finite")      # 📍 scan gardé du lieu choisi (ou fusion en Global)
         pi.addItem(self.sitecurve, ignoreBounds=True)
-        self.site_lbl = pg.TextItem("", anchor=(0, 0), fill=pg.mkBrush(0, 0, 0, 150))
+        self.site_lbl = pg.TextItem("", anchor=(0, 1), fill=pg.mkBrush(0, 0, 0, 150))   # 8.2.1 : en bas à gauche
         self.site_lbl.setZValue(60)
         self.site_lbl.setVisible(False)
         pi.addItem(self.site_lbl, ignoreBounds=True)

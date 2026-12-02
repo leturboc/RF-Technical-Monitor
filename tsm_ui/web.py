@@ -464,6 +464,7 @@ class AlertsDialog(QtWidgets.QDialog):
         nf.addRow("Langue des alertes :", self.n_lang)
         nf.addRow(test)
         nf.addRow(self.n_lbl)
+        self._nf, self._chat_row = nf, chat_row
         self.service.currentIndexChanged.connect(lambda *_: self._svc())
         wb = QtWidgets.QGroupBox("🌐 Page web pour l'équipe (réseau local)")
         wf = QtWidgets.QFormLayout(wb)
@@ -583,6 +584,14 @@ class AlertsDialog(QtWidgets.QDialog):
             wd.setEnabled(ntfy)
         for wd in (self.tg_token, self.tg_chat, self.find_chat):
             wd.setEnabled(not ntfy)
+        nf = getattr(self, "_nf", None)                # 8.2.1 (test « débutant ») : seulement les lignes du service
+        if nf is not None:                             # choisi (avant : ntfy et Telegram mélangés, grisés)
+            try:
+                for wd, on in ((self.server, ntfy), (self.topic, ntfy), (self.tg_token, not ntfy)):
+                    nf.setRowVisible(wd, on)
+                nf.setRowVisible(self._chat_row, not ntfy)
+            except Exception:  # noqa: BLE001  (Qt trop ancien : on garde le grisé)
+                pass
 
     def values(self):
         return (dict(mode=self.mode.currentData(), service=self.service.currentData(),

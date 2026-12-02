@@ -465,7 +465,7 @@ class FenScenes:
     def _place_site_lbl(self):
         if getattr(self, "site_lbl", None) is not None and self.site_lbl.isVisible():
             (x0, x1), (y0, y1) = self.spec.getPlotItem().vb.viewRange()
-            self.site_lbl.setPos(x0 + (x1 - x0) * 0.01, y1 - (y1 - y0) * 0.24)   # sous les noms des fréquences
+            self.site_lbl.setPos(x0 + (x1 - x0) * 0.01, y0 + (y1 - y0) * 0.03)  # 8.2.1 : en bas (le haut est chargé)
 
     def scene_color(self, name):
         sc = self.scene_by_name(name)

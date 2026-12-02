@@ -393,7 +393,9 @@ class FenSpectre:
             if key not in groups:
                 it.setData(np.array([]), np.array([]))
 
-        show = self.names_chk.isChecked() and 0 < len(vis) <= MAX_LABELS
+        show = (self.names_chk.isChecked() and 0 < len(vis) <= MAX_LABELS
+                and not (getattr(self, "sdr_cfg", None) is not None and self.guide_on()))   # 8.2.1 : avec l'aide à la
+        # lecture, les noms passent au survol (bulle du curseur) : le haut du spectre n'empile plus 4 couches de texte
         pi = self.spec.getPlotItem()
         while len(self.labels) < MAX_LABELS:
             lab = pg.TextItem("", anchor=(0.5, 0))
@@ -495,7 +497,12 @@ class FenSpectre:
             k = int(np.nanargmin(np.abs(x - xm)))
         except ValueError:
             return
-        self.readout.setText(f"{x[k]:.3f} MHz   {self.lvl(float(y[k]), suffix=True)}")
+        (vx0, vx1), _ = self.spec.getPlotItem().vb.viewRange()
+        tol = max(0.05, 0.012 * (vx1 - vx0))         # 8.2.1 : le nom du micro le plus proche, au survol
+        near = min(self.watch, key=lambda w: abs(w["freq"] - xm), default=None)
+        nm = (f"   · {near.get('name') or ''}" if near is not None
+              and abs(near["freq"] - xm) <= max(tol, (near.get("bw") or 0) / 2) else "")
+        self.readout.setText(f"{x[k]:.3f} MHz   {self.lvl(float(y[k]), suffix=True)}{nm}")
         self.readout.setToolTip(TR("Sur 50 Ω : {}").format(rf_linear_text(float(y[k]))))   # 8.1 : µV, pW…
 
     def capture(self):

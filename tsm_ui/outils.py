@@ -2236,7 +2236,12 @@ class NetProfilesDialog(QtWidgets.QDialog):
         b_test.setToolTip("Essaie de joindre le relais à chaque adresse (celles choisies, ou toutes) : « répond » = le\n"
                           "Pi est allumé, sur ce réseau, et son relais tourne.")
         b_test.clicked.connect(lambda *_: self.test())
-        lay.addLayout(o._row(b_add, b_del, None, b_test))
+        self.find_btn = QtWidgets.QPushButton("🔎 Trouver mon Pi")    # 8.2.1 (test « débutant » : qui connaît l'IP de
+        self.find_btn.setToolTip("Cherche le relais sur ce réseau : d'abord tinysa-sac.local, puis chaque machine du\n"   # son Pi ?)
+                                 "réseau local sur le port 5025 (quelques secondes). Ce qui répond comme un tinySA est\n"
+                                 "ajouté à la liste. Le Pi doit être allumé, sur le même Wi-Fi que ce PC, relais installé.")
+        self.find_btn.clicked.connect(lambda *_: self.find())
+        lay.addLayout(o._row(self.find_btn, b_add, b_del, None, b_test))
         b_1 = QtWidgets.QPushButton("Utiliser pour le 1er tinySA")
         b_1.setToolTip("Le 1er tinySA (liste des ports en haut) passe sur cette adresse.")
         b_1.clicked.connect(lambda *_: self.use(0))
@@ -2257,6 +2262,40 @@ class NetProfilesDialog(QtWidgets.QDialog):
                                                                  if net_profile_name(o.net_profiles, cur) else ""))
                          if cur else "Le 1er tinySA est en USB (ou pas encore choisi).")
         self.finished.connect(lambda *_: self.save())
+
+    def find(self):
+        """🔎 Trouver mon Pi : en arrière-plan ; ce qui répond comme un tinySA est ajouté (s'il n'y est pas déjà)."""
+        o = self.owner
+        cur = o.net_addr if (o.port_net and o.is_running()) else ""      # jamais l'adresse en cours de surveillance
+        cands = [c for c in pi_candidates(local_ips()) if not cur or f"{c[0]}:{c[1]}" != parse_device_addr(cur)[1]
+                 .replace("socket://", "")]
+        self.find_btn.setEnabled(False)
+        self.msg.setText(TR("🔎 Recherche du Pi sur le réseau ({} adresses)…").format(len(cands)))
+        o.run_heavy(lambda: find_pis(cands), self._found, what=TR("Trouver mon Pi"))
+
+    def _found(self, res, err):
+        try:
+            self.find_btn.setEnabled(True)
+        except RuntimeError:
+            return
+        if err is not None:
+            self.msg.setText(TR("⚠ Recherche impossible : {}").format(err))
+            return
+        tiny = [r for r in res or [] if r["tinysa"]]
+        have = {r["addr"] for r in self.rows()}
+        for r in tiny:
+            if r["addr"] not in have:
+                self.add_row(TR("Pi trouvé · {}").format(r["addr"]), r["addr"])
+        if tiny:
+            self.msg.setText(TR("✔ {} relais tinySA trouvé(s) : {}. Choisis-le puis « Utiliser pour le 1er tinySA ».")
+                             .format(len(tiny), ", ".join(r["addr"] for r in tiny)))
+        elif res:
+            self.msg.setText(TR("Des machines répondent sur le port 5025 ({}) mais pas comme un tinySA : le relais "
+                                "tourne-t-il, le tinySA est-il branché au Pi ?").format(", ".join(r["addr"] for r in res)))
+        else:
+            self.msg.setText(TR("Aucun Pi trouvé. Vérifie : le Pi est allumé (1 à 2 min au démarrage), sur le MÊME Wi-Fi "
+                                "que ce PC, le relais installé (install_pi.sh). Sinon, son adresse IP est dans la page "
+                                "de ta box / routeur : « ＋ Ajouter »."))
 
     def add_row(self, name="", addr=""):
         r = self.table.rowCount()
