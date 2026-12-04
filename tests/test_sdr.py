@@ -1499,6 +1499,15 @@ ok("guide : texte de l'intermod (probable, comment vérifier)", "PROBABLE" in ns
 ok("guide : un micro de ma liste n'est jamais pris pour une intermod",
    not ns["spectrum_guide"](F_, L_, [("HF 3", 510.0, 0.0), ("HF 9", 498.0, 0.0)], [])["ims"])
 ok("guide : spectre vide = rien", ns["spectrum_guide"]([], [])["floor"] is None)
+_gg = dict(zones=[("noise", -110, -100, "x")], ims=[dict(f=1)], labels=[dict(f=500 + i, lv=-80 + i, kind="mic", text="micro ?")
+           for i in range(10)] + [dict(f=600, lv=-60, kind="tv", text="tv")])
+_gf = ns["guide_filter"](_gg, None)
+ok("guide : 6 « micro ? » au plus par défaut, les plus forts", sum(1 for x in _gf["labels"] if x["kind"] == "mic") == 6
+   and min(x["lv"] for x in _gf["labels"] if x["kind"] == "mic") == -76)
+_gf = ns["guide_filter"](_gg, dict(unk=False, tv=False, zones=False, im=False))
+ok("guide : tout se coupe (micro ?, TNT, zones, intermod)", not _gf["labels"] and not _gf["zones"] and not _gf["ims"])
+ok("guide : réglage bancal -> défaut", ns["guide_parts_norm"](dict(unk_max=7, tv="x")) == dict(zones=True, tv=True, unk=True,
+   im=True, unk_max=6))
 
 # ---------------------------------------------------------------- Wisycom (protocole lu sur les captures de Clément, 12/2026)
 _W = bytes.fromhex(

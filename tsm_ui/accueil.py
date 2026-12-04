@@ -545,6 +545,9 @@ class ShowModeWindow(QtWidgets.QWidget):
             if lv and w.get("margin") is not None and o.is_keep_on(w["status"]):
                 lv += f" · {w['margin']:+.0f} dB"              # marge au-dessus du bruit
             th_ = o.theme
+            bt, blow = o.rx_batt(w) if hasattr(o, "rx_batt") else ("", False)     # 8.2.5 : pile du récepteur
+            if blow and tone != "bad":
+                tone, col = "warn", o.tone_color("warn")
             if tone == "bad":                    # problème : tuile pleine, elle doit se voir de loin
                 card = f"background:{col}; color:{contrast_text(col)}; border-radius:12px; padding:6px"
                 stc = contrast_text(col)
@@ -555,7 +558,9 @@ class ShowModeWindow(QtWidgets.QWidget):
             t.setText(f"<div style='font-size:22px; font-weight:600'>{_hesc(w['name'] or '')}</div>"
                       f"<div style='font-size:17px; opacity:.8'>{w['freq']:.3f} MHz</div>"
                       f"<div style='font-size:16px; font-weight:600; color:{stc}'>{_hesc(txt)}"
-                      f"<span style='font-weight:400'>{(' · ' + lv) if lv else ''}</span></div>")
+                      f"<span style='font-weight:400'>{(' · ' + lv) if lv else ''}</span></div>"
+                      + (f"<div style='font-size:15px; font-weight:{700 if blow else 400}'>{_hesc(bt)}"
+                         f"{(' · ' + _hesc(TR('pile faible'))) if blow else ''}</div>" if bt else ""))
             t.setStyleSheet(card)
 
     def tile_menu(self, i, tile, pos):

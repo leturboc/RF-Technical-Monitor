@@ -1298,6 +1298,36 @@ class FenSpectre:
         self._guide_sig = None
         self.guide_refresh()
 
+    def set_guide_part(self, key, value):
+        """▾ de l'aide à la lecture : montrer / cacher une partie (zones, tv, unk, im) ou le nombre de « micro ? »."""
+        p = guide_parts_norm(self.sdr_cfg.get("guide_parts"))
+        p[key] = value
+        self.sdr_cfg["guide_parts"] = guide_parts_norm(p)
+        self._guide_sig = self._guide_zsig = None
+        self._guide_clear()
+        self.guide_refresh()
+
+    def _build_guide_menu(self):
+        m = self.guide_menu
+        m.clear()
+        p = guide_parts_norm(self.sdr_cfg.get("guide_parts"))
+        a = m.addAction("🎓 Afficher l'aide à la lecture")
+        a.setCheckable(True)
+        a.setChecked(self.guide_on())
+        a.toggled.connect(lambda *_, a=a: self.set_guide(a.isChecked()))
+        m.addSection(TR("Ce qu'elle montre"))
+        for k, txt in GUIDE_PARTS:
+            a = m.addAction(txt)
+            a.setCheckable(True)
+            a.setChecked(p[k])
+            a.toggled.connect(lambda *_, a=a, k=k: self.set_guide_part(k, a.isChecked()))
+        sm = m.addMenu(TR("Nombre de « micro ? » au plus"))
+        for n in GUIDE_UNK_MAX:
+            a = sm.addAction(TR("aucun") if n == 0 else (TR("tous") if n == max(GUIDE_UNK_MAX) else str(n)))
+            a.setCheckable(True)
+            a.setChecked(p["unk_max"] == n)
+            a.toggled.connect(lambda *_, n=n: self.set_guide_part("unk_max", n))
+
     def _guide_clear(self, keep_zones=False):
         pi = self.spec.getPlotItem()
         for it in getattr(self, "_guide_lbls", []):
@@ -1323,9 +1353,11 @@ class FenSpectre:
             if xy is None or not len(xy[0]):
                 return
             ws = [(w.get("name") or "", float(w["freq"]), float(w.get("bw") or 0.0)) for w in self.watch]
-            g = spectrum_guide(xy[0], xy[1], ws, tnt_channel_list(self.country_code()))
+            g = guide_filter(spectrum_guide(xy[0], xy[1], ws, tnt_channel_list(self.country_code())),
+                             self.sdr_cfg.get("guide_parts"))
             self._rguide = g
-            sig = (tuple(g["zones"]), tuple((round(x["f"], 3), x["kind"], round(x["lv"])) for x in g["labels"]))
+            sig = (tuple(g["zones"]), tuple((round(x["f"], 3), x["kind"], round(x["lv"])) for x in g["labels"]),
+                   len(g["ims"]))
             if sig == getattr(self, "_guide_sig", None):
                 return
             zsig = tuple(g["zones"])

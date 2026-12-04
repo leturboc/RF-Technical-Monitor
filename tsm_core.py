@@ -7695,6 +7695,8 @@ def sdr_cfg_extra(sd):
         out["lab_layout"] = lab_layout_norm(sd["lab_layout"])
     if isinstance(sd.get("guide"), bool):               # 8.2.1 : 🎓 aide à la lecture du spectre
         out["guide"] = sd["guide"]
+    if isinstance(sd.get("guide_parts"), dict):         # 8.2.5 : ce que l'aide montre
+        out["guide_parts"] = guide_parts_norm(sd["guide_parts"])
     if isinstance(sd.get("ui"), bool):                  # 8.2.1 : outils SDR montrés dans la barre du haut
         out["ui"] = sd["ui"]
     if isinstance(sd.get("lab_filters"), dict):         # 8.2.1 : lissage / moyenne choisis par graphe
@@ -13273,6 +13275,41 @@ GLOSSARY += [                                       # 8.2.1 : mots vus à l'écr
 GUIDE_ZONES = (("far", -90.0, -75.0, "micro loin ou faible"), ("near", -60.0, -30.0, "micro proche"),
                ("strong", -25.0, 0.0, "trop fort : risque de saturation"))
 GUIDE_MAX_LABELS = 40
+# 8.2.5 (Clément : « les micro ? prennent tout l'écran et je sais pas où ça s'enlève ») : chaque partie de l'aide se coupe
+# (menu ▾ du bouton), et les « micro ? » sont limités aux plus forts.
+GUIDE_PARTS = (("zones", "Zones de niveau (bruit, micro loin, proche, trop fort)"),
+               ("tv", "📺 TNT et blocs larges"), ("unk", "« micro ? » : signaux qui ne sont pas dans ta liste"),
+               ("im", "⚡ Intermod probable"))
+GUIDE_UNK_MAX = (0, 3, 6, 12, 40)
+GUIDE_PARTS_DEFAULT = dict(zones=True, tv=True, unk=True, im=True, unk_max=6)
+
+
+def guide_parts_norm(d):
+    """Réglage de l'aide à la lecture -> {zones, tv, unk, im: bool, unk_max: nombre de « micro ? » au plus}."""
+    d = d if isinstance(d, dict) else {}
+    out = {k: bool(d.get(k, v)) for k, v in GUIDE_PARTS_DEFAULT.items() if k != "unk_max"}
+    try:
+        n = int(d.get("unk_max", GUIDE_PARTS_DEFAULT["unk_max"]))
+    except (TypeError, ValueError):
+        n = GUIDE_PARTS_DEFAULT["unk_max"]
+    out["unk_max"] = n if n in GUIDE_UNK_MAX else GUIDE_PARTS_DEFAULT["unk_max"]
+    return out
+
+
+def guide_filter(g, parts):
+    """Ce qui reste de spectrum_guide(...) une fois appliqués les choix de l'utilisateur (parts = guide_parts_norm)."""
+    p = guide_parts_norm(parts)
+    lbs = []
+    unk = sorted([x for x in g.get("labels", []) if x["kind"] == "mic"], key=lambda x: -x["lv"])
+    keep_unk = {id(x) for x in unk[:p["unk_max"]]} if p["unk"] else set()
+    for x in g.get("labels", []):
+        if x["kind"] in ("tv", "wide") and not p["tv"]:
+            continue
+        if x["kind"] == "mic" and id(x) not in keep_unk:
+            continue
+        lbs.append(x)
+    return dict(g, zones=list(g.get("zones", [])) if p["zones"] else [], labels=lbs,
+                ims=list(g.get("ims", [])) if p["im"] else [])
 
 
 def spectrum_guide(F, L, watch=(), tvch=(), max_im=12):

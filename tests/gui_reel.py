@@ -4337,6 +4337,28 @@ wait(400)
 check("📡 relais ouvert depuis une fenêtre modale : modale fermée, relais visible et utilisable",
       _rel.get("modal_before") and W.QApplication.activeModalWidget() is None and win._relay_win.isVisible(), str(_rel))
 win._relay_win.close()
+# 8.2.5 (Clément) : pile des récepteurs sur le mur / mode Show ; ▾ de l'aide à la lecture (couper les « micro ? »)
+_w5 = win.watch[0]
+_orx = win.receiver_for
+win._shure = {"x": object()}
+win.receiver_for = lambda f, tol=0.025, live_only=True: (dict(batt=1, batt_pct=20, alarms={"LOW_BATT": "pile faible"})
+                                                          if abs(f - _w5["freq"]) < 1e-6 else None)
+check("🔋 pile d'un micro lue sur son récepteur", win.rx_batt(_w5) == ("🪫 20 %", True), str(win.rx_batt(_w5)))
+win.wall._sig = [None] * len(win.wall._sig) if hasattr(win.wall, "_sig") else None
+win.wall.refresh()
+_tt = [t_.text() for t_ in win.wall.tiles]
+check("🔋 pile faible affichée sur la tuile du mur", any("20 %" in x for x in _tt), str(_tt[:1]))
+win.receiver_for = _orx
+win._shure = {}
+win.set_guide(True)
+win._build_guide_menu()
+check("🎓 ▾ aide à la lecture : menu (afficher, 4 parties, nombre de « micro ? »)", len([a_ for a_ in win.guide_menu.actions()
+      if a_.isCheckable()]) == 5)
+win.set_guide_part("unk", False)
+wait(1300)
+check("🎓 « micro ? » coupés", not any(x["kind"] == "mic" for x in (win._rguide or {}).get("labels", []))
+      and win._collect_config(True)["sdr"].get("guide_parts", {}).get("unk") is False)
+win.set_guide_part("unk", True)
 # 7.67 : 📏 scan pour la coordination (durée raccourcie), 🖨 dossier de préparation, 🔁 perturbations qui reviennent
 _rb0, _pt0, _hd0 = win.rbw_combo.currentIndex(), win.points_combo.currentIndex(), win.hold_chk.isChecked()
 _ns0 = len(win.site_scans)

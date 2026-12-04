@@ -3268,6 +3268,8 @@ EXACT.update({'📈 Spectre': '📈 Spectrum', "Une photo de la radio autour de 
 EXACT.update({
     "Aide à la lecture du spectre : zones de niveau (bruit de fond mesuré ici, micro loin,\nmicro proche, trop fort) et étiquettes sur ce que l'appli reconnaît (TNT, micro ?, tes\nmicros, intermod probable : clic dessus = l'explication). Ordres de grandeur, pas des seuils.":
         "Spectrum reading help: level zones (noise floor measured here, distant mic,\nnearby mic, too strong) and labels on what the app recognises (DTT, mic?, your\nmics, probable intermod: click it = the explanation). Orders of magnitude, not thresholds.",
+    "Aide à la lecture du spectre : zones de niveau (bruit de fond mesuré ici, micro loin,\nmicro proche, trop fort) et étiquettes sur ce que l'appli reconnaît (TNT, micro ?, tes\nmicros, intermod probable : clic dessus = l'explication). Ordres de grandeur, pas des seuils.\n▾ : choisir ce qui s'affiche (couper les « micro ? », les zones, la TNT…).":
+        "Spectrum reading help: level zones (noise floor measured here, distant mic,\nnearby mic, too strong) and labels on what the app recognises (DTT, mic?, your\nmics, probable intermod: click it = the explanation). Orders of magnitude, not thresholds.\n▾: choose what is shown (turn off the « mic? », the zones, DTT…).",
     "IM3 (2 émetteurs)": "IM3 (2 transmitters)", "IM3 (3 émetteurs)": "IM3 (3 transmitters)",
     "Pour vérifier : éteins un des émetteurs en cause ; si ce pic disparaît en même temps, c'est bien une intermod. Sinon, c'est un vrai émetteur qui tombe par hasard à cette fréquence.":
         "To check: switch off one of the transmitters involved; if this peak disappears at the same time, it really is an intermod. Otherwise it is a real transmitter that happens to fall on this frequency.",
@@ -3347,3 +3349,17 @@ EXACT.update({
     "Pas lus : {} (ears / combineurs).": "Not read: {} (IEMs / combiners).",
 })
 TEMPLATES.update({"AF {}": "AF {}"})
+
+# 8.2.5 : ▾ de l'aide à la lecture, pile des récepteurs
+EXACT.update({
+    "Zones de niveau (bruit, micro loin, proche, trop fort)": "Level zones (noise, distant mic, nearby, too strong)",
+    "📺 TNT et blocs larges": "📺 DTT and wide blocks",
+    "« micro ? » : signaux qui ne sont pas dans ta liste": "« mic? »: signals that are not in your list",
+    "⚡ Intermod probable": "⚡ Probable intermod",
+    "🎓 Afficher l'aide à la lecture": "🎓 Show the reading help",
+    "Ce qu'elle montre": "What it shows",
+    "Nombre de « micro ? » au plus": "Maximum number of « mic? »",
+    "aucun": "none", "tous": "all",
+})
+TEMPLATES.update({"<div style='font-size:15px; font-weight:{}'>{}{}</div>": "<div style='font-size:15px; font-weight:{}'>{}{}</div>",
+                  "<div style='font-size:{}px;font-weight:{}'>{}{}</div>": "<div style='font-size:{}px;font-weight:{}'>{}{}</div>"})

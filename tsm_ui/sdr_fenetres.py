@@ -882,6 +882,21 @@ class SdrReceiversMixin:
                 best = x
         return best
 
+    def rx_batt(self, w):
+        """Pile du micro lue par son récepteur en réseau (Shure, Sennheiser, Wisycom) -> (texte, faible) ou ("", False).
+        Seulement si le récepteur réglé sur cette fréquence a donné des nouvelles récentes."""
+        try:
+            if not getattr(self, "_shure", None):
+                return "", False
+            x = self.receiver_for(float(w["freq"]))
+        except Exception:  # noqa: BLE001
+            return "", False
+        if not x or (x.get("batt") is None and x.get("batt_pct") is None):
+            return "", False
+        low = bool((x.get("batt") is not None and x["batt"] <= 1) or (x.get("alarms") or {}).get("LOW_BATT"))
+        txt = f"{x['batt_pct']} %" if x.get("batt_pct") is not None else "▮" * int(x["batt"]) + "▯" * max(0, 5 - int(x["batt"]))
+        return ("🪫 " if low else "🔋 ") + txt, low
+
     def watch_near(self, f, tol=0.025):
         if f is None:
             return None

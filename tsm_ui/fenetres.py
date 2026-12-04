@@ -2233,7 +2233,8 @@ class WallWindow(QtWidgets.QWidget):
             lv = ow.lvl(w["level"], suffix=True)
             pct = w["occw"].pct()
             layer = "" if one_group else ow.layer_text(w)
-            sig = (st, conf, absn, lv, w["name"], w["status"], round(w["freq"], 3), fs, layer,
+            bt, blow = ow.rx_batt(w) if hasattr(ow, "rx_batt") else ("", False)     # 8.2.5 : pile du récepteur
+            sig = (st, conf, absn, lv, bt, w["name"], w["status"], round(w["freq"], 3), fs, layer,
                    None if pct is None else int(pct), th["ui_base"], th["st_occ"], th["st_free"], th["st_weak"])
             if self._sig[i] == sig:
                 continue
@@ -2248,6 +2249,9 @@ class WallWindow(QtWidgets.QWidget):
             html = (f"<div style='font-size:{fs}px;font-weight:bold'>{_html_esc(name)}</div>"
                     f"<div style='font-size:{max(8, int(fs * 0.72))}px'>{w['freq']:.3f} MHz</div>"
                     f"<div style='font-size:{int(fs * 0.95)}px'>{_html_esc(sig_txt)} · {lv}{occ}</div>")
+            if bt:
+                html += (f"<div style='font-size:{max(8, int(fs * 0.8))}px;font-weight:{700 if blow else 400}'>"
+                         f"{_html_esc(bt)}{' · ' + _html_esc(TR('pile faible')) if blow else ''}</div>")
             if layer:
                 html += f"<div style='font-size:{max(8, int(fs * 0.6))}px'>{_html_esc(layer)}</div>"
             self.tiles[i].setText(html)

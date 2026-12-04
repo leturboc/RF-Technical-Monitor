@@ -358,6 +358,7 @@ from tsm_core import (  # noqa: F401
     site_scans_norm, site_set_hidden, site_visible, sites_for_scope, snapshot_name, sniff_delimiter, snooze_left,
     snr_view, soft_style, sound_cfg_norm, spectrum_info, spectrum_status, spectrum_text, speed_table, split_band,
     split_freq_rows, ssc_apply, ssc_flatten, ssc_init,
+    guide_parts_norm, guide_filter, GUIDE_PARTS, GUIDE_UNK_MAX, GUIDE_PARTS_DEFAULT,
     wisy_escape, wisy_unescape, wisy_frame, wisy_split, wisy_decode, wisy_param_req, wisy_init, wisy_meter_req,
     wisy_apply, wisy_discovery_parse, wisy_is_receiver, WISY_PORT, WISY_DISC_PORT, WISY_PC, WISY_COMPANDERS, stair_fit, stair_signal, stair_validity, state_off,
     states_norm, station_norm, store_occupancy, stream_quality, strong_peaks, suggest_labels, suggest_own_thr,

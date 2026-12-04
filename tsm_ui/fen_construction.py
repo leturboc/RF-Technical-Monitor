@@ -1409,11 +1409,17 @@ class FenConstruction:
         self.more_spec_btn.setToolTip("Plus d'outils du spectre : repères, marqueurs M1 / M2, rémanence, capture, "
                                       "légende des courbes,\ncourbe de référence (mode expert).")
         self.more_spec_btn.toggled.connect(lambda *_: self.spec_more.setVisible(self.more_spec_btn.isChecked()))
-        self.guide_btn = QtWidgets.QPushButton("🎓 Aide à la lecture")   # 8.2.1 : zones de niveau + étiquettes
+        self.guide_btn = QtWidgets.QToolButton()          # 8.2.1 : zones de niveau + étiquettes ; 8.2.5 : menu ▾
+        self.guide_btn.setText("🎓 Aide à la lecture")
         self.guide_btn.setCheckable(True)
+        self.guide_btn.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        self.guide_menu = QtWidgets.QMenu(self.guide_btn)
+        self.guide_menu.aboutToShow.connect(self._build_guide_menu)
+        self.guide_btn.setMenu(self.guide_menu)
         self.guide_btn.setToolTip("Aide à la lecture du spectre : zones de niveau (bruit de fond mesuré ici, micro loin,\n"
                                   "micro proche, trop fort) et étiquettes sur ce que l'appli reconnaît (TNT, micro ?, tes\n"
-                                  "micros, intermod probable : clic dessus = l'explication). Ordres de grandeur, pas des seuils.")
+                                  "micros, intermod probable : clic dessus = l'explication). Ordres de grandeur, pas des seuils.\n"
+                                  "▾ : choisir ce qui s'affiche (couper les « micro ? », les zones, la TNT…).")
         self.guide_btn.toggled.connect(lambda on: self.set_guide(on))
         cl.addLayout(self._flow(("Vue :", self.view_combo), self.bands_btn, self.pts_btn, self.zoom_btn, self.hold_chk,
                                 reset_btn, self.guide_btn, self.more_spec_btn, self.readout))
