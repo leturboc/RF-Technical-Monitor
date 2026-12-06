@@ -4352,13 +4352,24 @@ win.receiver_for = _orx
 win._shure = {}
 win.set_guide(True)
 win._build_guide_menu()
-check("🎓 ▾ aide à la lecture : menu (afficher, 4 parties, nombre de « micro ? »)", len([a_ for a_ in win.guide_menu.actions()
-      if a_.isCheckable()]) == 5)
+check("🎓 ▾ aide à la lecture : menu (afficher, 4 parties, fond, sous-menus nombre / taille / opacité)",
+      len([a_ for a_ in win.guide_menu.actions() if a_.isCheckable()]) == 6
+      and len([a_ for a_ in win.guide_menu.actions() if a_.menu()]) == 4 and win.guide_set_btn.menu() is win.guide_menu)
 win.set_guide_part("unk", False)
 wait(1300)
 check("🎓 « micro ? » coupés", not any(x["kind"] == "mic" for x in (win._rguide or {}).get("labels", []))
       and win._collect_config(True)["sdr"].get("guide_parts", {}).get("unk") is False)
 win.set_guide_part("unk", True)
+win.set_guide_part("size", "l"); win.set_guide_part("op", 40); win.set_guide_part("bg", True)
+wait(1300)
+_gt = [it for it in win._guide_lbls if hasattr(it, "textItem")]
+check("🎓 apparence : grand texte, 40 %, fond", all(it.textItem.font().pointSize() == 12 for it in _gt)
+      and win._collect_config(True)["sdr"]["guide_parts"]["op"] == 40, str(len(_gt)))
+win.set_guide_part("im", False)
+wait(1300)
+check("🎓 intermod coupée : plus aucune étiquette « ⚡ intermod ? »",
+      not any(x["kind"] == "im" for x in (win._rguide or {}).get("labels", [])))
+win.guide_reset_parts()
 # 7.67 : 📏 scan pour la coordination (durée raccourcie), 🖨 dossier de préparation, 🔁 perturbations qui reviennent
 _rb0, _pt0, _hd0 = win.rbw_combo.currentIndex(), win.points_combo.currentIndex(), win.hold_chk.isChecked()
 _ns0 = len(win.site_scans)

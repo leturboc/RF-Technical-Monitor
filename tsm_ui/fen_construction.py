@@ -1421,6 +1421,14 @@ class FenConstruction:
                                   "micros, intermod probable : clic dessus = l'explication). Ordres de grandeur, pas des seuils.\n"
                                   "▾ : choisir ce qui s'affiche (couper les « micro ? », les zones, la TNT…).")
         self.guide_btn.toggled.connect(lambda on: self.set_guide(on))
+        self.guide_set_btn = QtWidgets.QToolButton()      # 8.2.6 : les mêmes réglages aussi dans ⋯
+        self.guide_set_btn.setText("🎓 Aide à la lecture : réglages")
+        self.guide_set_btn.setToolTip("Ce que montre l'aide à la lecture (zones, TNT, « micro ? », intermod) et "
+                                      "son apparence\n(taille du texte, opacité, fond). Même menu que le ▾ du bouton "
+                                      "« Aide à la lecture ».")
+        self.guide_set_btn.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.guide_set_btn.setMenu(self.guide_menu)
+        sml.addWidget(self.guide_set_btn)
         cl.addLayout(self._flow(("Vue :", self.view_combo), self.bands_btn, self.pts_btn, self.zoom_btn, self.hold_chk,
                                 reset_btn, self.guide_btn, self.more_spec_btn, self.readout))
         cl.addWidget(self.spec_more)

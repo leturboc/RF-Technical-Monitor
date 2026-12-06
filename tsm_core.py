@@ -13281,19 +13281,32 @@ GUIDE_PARTS = (("zones", "Zones de niveau (bruit, micro loin, proche, trop fort)
                ("tv", "📺 TNT et blocs larges"), ("unk", "« micro ? » : signaux qui ne sont pas dans ta liste"),
                ("im", "⚡ Intermod probable"))
 GUIDE_UNK_MAX = (0, 3, 6, 12, 40)
-GUIDE_PARTS_DEFAULT = dict(zones=True, tv=True, unk=True, im=True, unk_max=6)
+# 8.2.6 (Clément : « je peux pas modifier le visuel des micro ? / intermod ») : nombre d'intermod, taille, opacité, fond.
+GUIDE_IM_MAX = (1, 3, 6, 12)
+GUIDE_SIZES = (("s", "Petit", 7), ("m", "Normal", 9), ("l", "Grand", 12))
+GUIDE_OPACITY = (40, 70, 100)
+GUIDE_PARTS_DEFAULT = dict(zones=True, tv=True, unk=True, im=True, bg=False, unk_max=6, im_max=12, size="m", op=100)
 
 
 def guide_parts_norm(d):
     """Réglage de l'aide à la lecture -> {zones, tv, unk, im: bool, unk_max: nombre de « micro ? » au plus}."""
     d = d if isinstance(d, dict) else {}
-    out = {k: bool(d.get(k, v)) for k, v in GUIDE_PARTS_DEFAULT.items() if k != "unk_max"}
-    try:
-        n = int(d.get("unk_max", GUIDE_PARTS_DEFAULT["unk_max"]))
-    except (TypeError, ValueError):
-        n = GUIDE_PARTS_DEFAULT["unk_max"]
-    out["unk_max"] = n if n in GUIDE_UNK_MAX else GUIDE_PARTS_DEFAULT["unk_max"]
+    out = {k: bool(d.get(k, v)) for k, v in GUIDE_PARTS_DEFAULT.items() if isinstance(v, bool)}
+    for k, ok in (("unk_max", GUIDE_UNK_MAX), ("im_max", GUIDE_IM_MAX), ("op", GUIDE_OPACITY)):
+        try:
+            n = int(d.get(k, GUIDE_PARTS_DEFAULT[k]))
+        except (TypeError, ValueError):
+            n = GUIDE_PARTS_DEFAULT[k]
+        out[k] = n if n in ok else GUIDE_PARTS_DEFAULT[k]
+    sz = d.get("size")
+    out["size"] = sz if sz in [x[0] for x in GUIDE_SIZES] else GUIDE_PARTS_DEFAULT["size"]
     return out
+
+
+def guide_font_pt(parts):
+    """Taille du texte des étiquettes (points) d'après guide_parts_norm."""
+    p = guide_parts_norm(parts)
+    return next(pt for k, _t, pt in GUIDE_SIZES if k == p["size"])
 
 
 def guide_filter(g, parts):
@@ -13302,14 +13315,18 @@ def guide_filter(g, parts):
     lbs = []
     unk = sorted([x for x in g.get("labels", []) if x["kind"] == "mic"], key=lambda x: -x["lv"])
     keep_unk = {id(x) for x in unk[:p["unk_max"]]} if p["unk"] else set()
+    ims = sorted(g.get("ims", []), key=lambda m: -m.get("lv", -999.0))[:p["im_max"]] if p["im"] else []
+    keep_im = {round(m["f"], 6) for m in ims}
     for x in g.get("labels", []):
         if x["kind"] in ("tv", "wide") and not p["tv"]:
             continue
         if x["kind"] == "mic" and id(x) not in keep_unk:
             continue
+        if x["kind"] == "im" and round(x["f"], 6) not in keep_im:   # 8.2.6 : l'étiquette « ⚡ intermod ? » restait
+            continue                                                 # quand on coupait l'intermod
         lbs.append(x)
     return dict(g, zones=list(g.get("zones", [])) if p["zones"] else [], labels=lbs,
-                ims=list(g.get("ims", [])) if p["im"] else [])
+                ims=sorted(ims, key=lambda m: m["f"]))
 
 
 def spectrum_guide(F, L, watch=(), tvch=(), max_im=12):

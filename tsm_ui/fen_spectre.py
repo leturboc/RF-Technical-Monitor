@@ -1327,6 +1327,38 @@ class FenSpectre:
             a.setCheckable(True)
             a.setChecked(p["unk_max"] == n)
             a.toggled.connect(lambda *_, n=n: self.set_guide_part("unk_max", n))
+        sm = m.addMenu(TR("Nombre d'intermod au plus"))
+        for n in GUIDE_IM_MAX:
+            a = sm.addAction(TR("toutes") if n == max(GUIDE_IM_MAX) else str(n))
+            a.setCheckable(True)
+            a.setChecked(p["im_max"] == n)
+            a.toggled.connect(lambda *_, n=n: self.set_guide_part("im_max", n))
+        m.addSection(TR("Apparence des étiquettes"))
+        sm = m.addMenu(TR("Taille du texte"))
+        for k, txt, _pt in GUIDE_SIZES:
+            a = sm.addAction(TR(txt))
+            a.setCheckable(True)
+            a.setChecked(p["size"] == k)
+            a.toggled.connect(lambda *_, k=k: self.set_guide_part("size", k))
+        sm = m.addMenu(TR("Opacité"))
+        for n in GUIDE_OPACITY:
+            a = sm.addAction(f"{n} %")
+            a.setCheckable(True)
+            a.setChecked(p["op"] == n)
+            a.toggled.connect(lambda *_, n=n: self.set_guide_part("op", n))
+        a = m.addAction(TR("Fond sombre derrière le texte (plus lisible)"))
+        a.setCheckable(True)
+        a.setChecked(p["bg"])
+        a.toggled.connect(lambda *_, a=a: self.set_guide_part("bg", a.isChecked()))
+        m.addSeparator()
+        a = m.addAction(TR("↺ Revenir aux réglages d'origine"))
+        a.triggered.connect(lambda *_: self.guide_reset_parts())
+
+    def guide_reset_parts(self):
+        self.sdr_cfg["guide_parts"] = guide_parts_norm({})
+        self._guide_sig = self._guide_zsig = None
+        self._guide_clear()
+        self.guide_refresh()
 
     def _guide_clear(self, keep_zones=False):
         pi = self.spec.getPlotItem()
@@ -1357,7 +1389,7 @@ class FenSpectre:
                              self.sdr_cfg.get("guide_parts"))
             self._rguide = g
             sig = (tuple(g["zones"]), tuple((round(x["f"], 3), x["kind"], round(x["lv"])) for x in g["labels"]),
-                   len(g["ims"]))
+                   len(g["ims"]), tuple(sorted(guide_parts_norm(self.sdr_cfg.get("guide_parts")).items())))
             if sig == getattr(self, "_guide_sig", None):
                 return
             zsig = tuple(g["zones"])
@@ -1381,18 +1413,25 @@ class FenSpectre:
                     self._guide_zitems += [reg, ln]
             else:
                 self._guide_clear(keep_zones=True)
+            gp = guide_parts_norm(self.sdr_cfg.get("guide_parts"))
+            alpha = int(round(255 * gp["op"] / 100.0))
+            font = QtGui.QFont()
+            font.setPointSize(guide_font_pt(gp))
             for lb in g["labels"]:
                 if lb["kind"] in ("noise", "ok"):           # la zone « bruit de fond » et les repères de tes micros
                     continue                                # le disent déjà (moins de texte à l'écran)
-                col = self.GUIDE_LABEL_COLORS.get(lb["kind"], "#c7c7cc")
-                t = pg.TextItem(TR(lb["text"]), color=col, anchor=(0.5, 1.0))
+                col = QtGui.QColor(self.GUIDE_LABEL_COLORS.get(lb["kind"], "#c7c7cc"))
+                col.setAlpha(alpha)
+                t = pg.TextItem(TR(lb["text"]), color=col, anchor=(0.5, 1.0),
+                                fill=pg.mkBrush(20, 20, 24, int(alpha * 0.75)) if gp["bg"] else None)
+                t.setFont(font)
                 t.setPos(lb["f"], lb["lv"] + 2.0)
                 t.setZValue(30)
                 pi.addItem(t, ignoreBounds=True)
                 self._guide_lbls.append(t)
             for im in g["ims"]:                            # ⚡ pointillé du bruit jusqu'au pic + clic = explication
                 c = pg.PlotDataItem([im["f"], im["f"]], [g["floor"], im["lv"]],
-                                    pen=pg.mkPen("#bf5af2", width=1.5, style=Qt.PenStyle.DashLine))
+                                    pen=pg.mkPen(191, 90, 242, alpha, width=1.5, style=Qt.PenStyle.DashLine))
                 pi.addItem(c, ignoreBounds=True)
                 self._guide_lbls.append(c)
         except Exception as e:  # noqa: BLE001

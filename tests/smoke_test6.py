@@ -45,7 +45,7 @@ info = {"meta": None}
 
 
 class FakeInfo:
-    def __init__(self, parent, meta, title="", country=None):
+    def __init__(self, parent, meta, title="", country=None, **k):     # 8.2.3 : + place
         self.meta = dict(meta)
         self._country = country
 

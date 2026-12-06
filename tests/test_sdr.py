@@ -1506,8 +1506,16 @@ ok("guide : 6 « micro ? » au plus par défaut, les plus forts", sum(1 for x in
    and min(x["lv"] for x in _gf["labels"] if x["kind"] == "mic") == -76)
 _gf = ns["guide_filter"](_gg, dict(unk=False, tv=False, zones=False, im=False))
 ok("guide : tout se coupe (micro ?, TNT, zones, intermod)", not _gf["labels"] and not _gf["zones"] and not _gf["ims"])
-ok("guide : réglage bancal -> défaut", ns["guide_parts_norm"](dict(unk_max=7, tv="x")) == dict(zones=True, tv=True, unk=True,
-   im=True, unk_max=6))
+ok("guide : réglage bancal -> défaut", ns["guide_parts_norm"](dict(unk_max=7, tv="x", size="xxl", op=33)) == dict(
+   zones=True, tv=True, unk=True, im=True, bg=False, unk_max=6, im_max=12, size="m", op=100))
+_gi = dict(zones=[], ims=[dict(f=498.0, lv=-70), dict(f=505.0, lv=-60)],
+           labels=[dict(f=498.0, lv=-70, kind="im", text="⚡ intermod ?"), dict(f=505.0, lv=-60, kind="im", text="⚡ intermod ?")])
+_gf = ns["guide_filter"](_gi, dict(im=False))
+ok("guide : intermod coupée = plus d'étiquette « ⚡ intermod ? » non plus", not _gf["labels"] and not _gf["ims"])
+_gf = ns["guide_filter"](_gi, dict(im_max=1))
+ok("guide : 1 intermod au plus = la plus forte (pointillé ET étiquette)", [x["f"] for x in _gf["labels"]] == [505.0]
+   and [x["f"] for x in _gf["ims"]] == [505.0])
+ok("guide : taille du texte", ns["guide_font_pt"](dict(size="l")) > ns["guide_font_pt"](None) > ns["guide_font_pt"](dict(size="s")))
 
 # ---------------------------------------------------------------- Wisycom (protocole lu sur les captures de Clément, 12/2026)
 _W = bytes.fromhex(
