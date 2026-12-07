@@ -196,7 +196,7 @@ class FenListe:
         """Raccourci clavier : statut n° which (0 = le 1er), None = aucun, "on" = le 1er « doit émettre »."""
         rows = self._sel_rows()
         if not rows:
-            self.set_status("Sélectionne d'abord des fréquences dans la liste (clic, Maj+clic, Ctrl+A…).")
+            self.notice("Sélectionne d'abord des fréquences dans la liste (clic, Maj+clic, Ctrl+A…).")
             return
         if which == "on":
             st = next((x for x in self.statuses if x.get("on")), None)
@@ -241,6 +241,8 @@ class FenListe:
         a_zoom = m.addAction("🔍 Zoom live sur cette fréquence")
         a_lis = m.addAction("🎧 Écouter avec le SDR…")
         a_rt = m.addAction("⏱ Temps réel autour de cette fréquence…")
+        a_lis.setVisible(self.freq_actions_on())                  # 8.2.6 : pas d'outils SDR sans SDR
+        a_rt.setVisible(self.freq_actions_on())
         if getattr(self, "sdr_engs", None):
             self._sdr_follow_menu(m, [self.watch[r] for r in rows])     # 8.0.2 : suivre avec le SDR
         a_ren = m.addAction("Renommer…")
@@ -493,7 +495,7 @@ class FenListe:
         self.undo_track()                          # le dernier changement, même de moins d'une seconde
         st = self.undo_stack.back()
         if st is None:
-            self.set_status("Rien à annuler.")
+            self.notice("Rien à annuler.")
             return False
         self._undo_restore(st, "↶ Annulé")
         return True
@@ -501,7 +503,7 @@ class FenListe:
     def redo(self):
         st = self.undo_stack.fwd()
         if st is None:
-            self.set_status("Rien à rétablir.")
+            self.notice("Rien à rétablir.")
             return False
         self._undo_restore(st, "↷ Rétabli")
         return True

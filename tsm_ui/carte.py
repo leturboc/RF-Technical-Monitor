@@ -820,7 +820,6 @@ class MapWindow(QtWidgets.QWidget):
         self.banner.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.banner.hide()
         self.view.installEventFilter(self)
-        self.resize(1100, 720)
         fit_dialog(self, 1100, 720)
         self.timer = QtCore.QTimer(self)
         self.timer.setInterval(1000)

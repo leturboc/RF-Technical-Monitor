@@ -1164,7 +1164,7 @@ class FenSpectre:
         if not rows:
             rows = [i for i, w in enumerate(self.watch) if self.in_scope(w)]
             if not rows:
-                self.set_status("Aucune fréquence à nommer.")
+                self.notice("Aucune fréquence à nommer.")
                 return
             self.set_status(f"Aucune ligne sélectionnée : on nomme les {len(rows)} fréquence(s) de la couche active.")
         dlg = QuickNameDialog(self, rows)
@@ -1185,7 +1185,7 @@ class FenSpectre:
     def fill_down_names(self, rows=None):
         rows = list(rows) if rows else self._sel_rows()
         if len(rows) < 2:
-            self.set_status("Sélectionne au moins 2 lignes : la 1ʳᵉ donne le nom de départ (ex. HF 1) et les "
+            self.notice("Sélectionne au moins 2 lignes : la 1ʳᵉ donne le nom de départ (ex. HF 1) et les "
                             "suivantes prennent HF 2, HF 3…")
             return
         names = number_run(self.watch[rows[0]]["name"], len(rows))
@@ -1230,7 +1230,7 @@ class FenSpectre:
     def manual_path(self):
         """Le manuel (docs/manuel.html, en anglais docs/manual_en.html) : embarqué dans l'exe, ou à côté du
         script. None s'il manque."""
-        names = (["manual_en.html"] if self.lang == "en" else []) + ["manuel.html"]
+        names = (["manual_en.html"] if TR else []) + ["manuel.html"]   # langue AFFICHÉE (pas celle du prochain démarrage)
         for name in names:
             for base in (getattr(sys, "_MEIPASS", None), Path(__file__).resolve().parent):
                 if base:

@@ -154,6 +154,7 @@ class HomeBar(QtWidgets.QWidget):
                              % (f"2px solid {acc}" if k == nxt else f"1px solid {qss_rgba(th['ui_text'], 0.12)}",
                                 th["ui_base"]))
         pi = self.cards["port"][1]
+        pi.setToolTip("")
         if info.get("demo"):
             pi.setText("🎭 Mode démo : signaux simulés")
         elif info.get("lost"):
@@ -166,8 +167,9 @@ class HomeBar(QtWidgets.QWidget):
             if "tinySA" in pt or pt.startswith(("🌐", "📡")):
                 pi.setText(f"Prêt : {pt}")
             else:                                   # 8.2.1 (test « débutant ») : un port série quelconque (COM1, ttyS0)
-                pi.setText(f"⚠ Pas de tinySA reconnu (port {pt.split(' — ')[0]}) : branche-le en USB, ou ▶ Démarrer pour "
-                           f"essayer ce port.")
+                pi.setText(f"⚠ Pas de tinySA reconnu (port {pt.split(' — ')[0]})")     # 8.2.6 : court (était coupé)
+                pi.setToolTip(TR("Aucun port ne ressemble à un tinySA. Branche-le en USB et allume-le, ou ▶ Démarrer pour "
+                                 "essayer ce port quand même. Sans tinySA : 🧪 Simuler."))
         else:
             pi.setText("○ Aucun tinySA trouvé : branche-le en USB et allume-le.")
         prob = info.get("problem")
@@ -399,7 +401,7 @@ class ShowModeWindow(QtWidgets.QWidget):
         self.scr_btn.setVisible(len(QtGui.QGuiApplication.screens()) > 1)
         self.clock = QtWidgets.QLabel("")
         self.clock.setStyleSheet("font-size:22px; font-weight:bold")
-        self.quit_btn = QtWidgets.QPushButton("✖ Quitter")
+        self.quit_btn = QtWidgets.QPushButton("✖ Quitter le mode Show")      # 8.2.6 : « Quitter » seul faisait peur
         self.quit_btn.setStyleSheet(big)
         self.quit_btn.setToolTip("Revenir à l'écran normal (Échap). La surveillance continue.")
         self.quit_btn.clicked.connect(self.close)
@@ -529,6 +531,16 @@ class ShowModeWindow(QtWidgets.QWidget):
             for t in self.tiles:
                 t.deleteLater()
             self.tiles = []
+            if not ws:                                  # 8.2.6 : écran noir vide pour un débutant -> une phrase
+                t = QtWidgets.QLabel(TR("Aucun micro à afficher : ta liste est vide, ou tout est en pause.\n"
+                                        "Ajoute tes micros dans « Mes fréquences » (Échap pour revenir), puis ▶ Démarrer."))
+                t.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                t.setWordWrap(True)
+                t.setStyleSheet("color: gray")
+                f_ = t.font(); f_.setPointSize(15); t.setFont(f_)
+                t.setContentsMargins(40, 40, 40, 40)
+                self.grid.addWidget(t, 0, 0, 1, cols)
+                self.tiles.append(t)
             for i in range(len(ws)):
                 t = QtWidgets.QLabel()
                 t.setTextFormat(Qt.TextFormat.RichText)
@@ -2395,8 +2407,18 @@ class TourChooser(QtWidgets.QDialog):
                                 "en orange) et explique c'est quoi, pourquoi et comment, avec un bouton qui ouvre "
                                 "l'outil. Aucune connaissance nécessaire.")
         head.setWordWrap(True)
+        head.setMinimumHeight(head.sizeHint().height())
         lay.addWidget(head)
         self.buttons = {}
+        body = QtWidgets.QWidget()                   # 8.2.6 : la liste défile (sur 768 px les textes étaient écrasés)
+        outer, lay = lay, QtWidgets.QVBoxLayout(body)
+        lay.setContentsMargins(0, 0, 6, 0)
+        sc = QtWidgets.QScrollArea()
+        sc.setWidgetResizable(True)
+        sc.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        sc.setWidget(body)
+        outer.addWidget(sc, 1)
         for k, t, mins, desc in TOURS:
             if k in COORD_TOURS and not getattr(owner, "coord_on", False):
                 continue
@@ -2410,6 +2432,8 @@ class TourChooser(QtWidgets.QDialog):
             lay.addWidget(b)
             lay.addWidget(d_)
             self.buttons[k] = b
+        lay.addStretch(1)
+        lay = outer
         gl = QtWidgets.QPushButton("📚 Lexique : tous les mots de la HF expliqués")
         gl.setToolTip("dBm, max hold, intermodulation, RBW… expliqués simplement.")
         gl.clicked.connect(lambda *_: owner.open_glossary())
@@ -2419,7 +2443,7 @@ class TourChooser(QtWidgets.QDialog):
         close = QtWidgets.QPushButton("Fermer")
         close.clicked.connect(self.reject)
         lay.addLayout(owner._row(gl, man, None, close))
-        self.resize(560, 520)
+        fit_dialog(self, 600, 720)
 
 
 class GlossaryDialog(QtWidgets.QDialog):

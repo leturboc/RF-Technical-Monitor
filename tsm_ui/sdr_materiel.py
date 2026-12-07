@@ -1342,7 +1342,7 @@ class ListenDialog(QtWidgets.QDialog):
                                 "qui y tombent (si le SDR est ton appareil de surveillance). Un tinySA branché garde\n"
                                 "la surveillance de tout.")
         lay.addWidget(self.mon_lbl)
-        self.st_lbl = QtWidgets.QLabel("Pas encore testé avec un vrai SDR : dis-moi ce que ça donne !")
+        self.st_lbl = QtWidgets.QLabel("SDR : fonction en bêta.")
         self.st_lbl.setWordWrap(True)
         lay.addWidget(self.st_lbl)
         self.ws = list(owner.watch)

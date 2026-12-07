@@ -315,7 +315,7 @@ class FenOutils:
             rows = self._sel_rows()
             w = self.watch[rows[0]] if rows else self._alarm_watch()
         if w is None:
-            self.set_status("Choisis d'abord le micro à remplacer (dans la liste ou dans les alarmes).")
+            self.notice("Choisis d'abord le micro à remplacer (dans la liste ou dans les alarmes).")
             return None
         if self._replace is not None:
             try:

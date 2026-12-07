@@ -630,6 +630,9 @@ class QuickAddDialog(QtWidgets.QDialog):
         for st in o.statuses:
             self.status.addItem(st["name"], st["name"])
         self.status.setToolTip("Statut des nouveaux micros (« doit émettre » : alarme s'ils disparaissent).")
+        on_ = next((st["name"] for st in o.statuses if st.get("on")), None)      # 8.2.6 (test débutant) : des MICROS
+        if on_ is not None:                                                       # -> « doit émettre » d'office (sans
+            self.status.setCurrentIndex(max(0, self.status.findData(on_)))        # statut, un micro allumé = rouge)
         self.prefix = QtWidgets.QLineEdit("HF")
         self.prefix.setMaximumWidth(90)
         self.prefix.setToolTip("Nom donné aux fréquences sans nom : HF 1, HF 2…")

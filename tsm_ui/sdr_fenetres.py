@@ -1225,8 +1225,8 @@ class AudioPickDialog(QtWidgets.QDialog):
                                       "l'émission avec un HackRF."))
             why.setWordWrap(True)
             lay.addWidget(why)
-        f = QtWidgets.QFormLayout()
-        self.src = QtWidgets.QComboBox()
+        f = self.form = QtWidgets.QFormLayout()      # 8.2.6 : gardé (itemAt(0) = le texte « À quoi ça sert ? » en
+        self.src = QtWidgets.QComboBox()             # générateur seul -> étiquettes « De : », « À : »… restaient)
         for k_, t_ in AUDIO_SRCS:
             self.src.addItem(t_, k_)
         self.src.setCurrentIndex(max(0, self.src.findData(sp["src"])))
@@ -1322,6 +1322,7 @@ class AudioPickDialog(QtWidgets.QDialog):
         f.addRow("Niveau :", self.meter)
         self.meter_txt = QtWidgets.QLabel("")
         self.meter_txt.setWordWrap(True)
+        self.meter_txt.setMinimumHeight(2 * self.meter_txt.fontMetrics().lineSpacing() + 4)   # ne passe plus sous la barre
         self.meter_txt.setToolTip("Mesuré sur le son qui sera joué : moyen (RMS), crête, True Peak, et la déviation FM\n"
                                   "que ce niveau donne sur un micro (0 dBFS = déviation max du réglage d'écoute).")
         f.addRow(self.meter_txt)
@@ -1505,7 +1506,7 @@ class AudioPickDialog(QtWidgets.QDialog):
         self._stereo_hint()
         src = self.src.currentData()
         show = {"tone": ("f",), "sweep": ("f1", "f2", "dur", "log"), "app": ("app",), "wav": ("wav",)}.get(src, ())
-        lay = self.layout().itemAt(0).layout()
+        lay = self.form
         for k, w in self.rows.items():
             try:
                 lay.setRowVisible(w, k in show)
@@ -1963,8 +1964,12 @@ class SdrDemoMixin:
             if not self.demo_chk.isChecked():
                 self.switch_source(True)
             self.set_sdr_demo(True)
-            if self.rf_mode != "both":
+            narrow = self._narrow_screen()
+            if self.rf_mode != "both" and not narrow:
                 self.set_rf_mode("both")
+            elif narrow and self.rf_mode == "tiny":    # 8.2.6 (test débutant, portable 1366 px) : en Combiné le spectre
+                self.notice("🧪 Écran étroit : on reste sur la Surveillance (tinySA). Le SDR simulé tourne aussi : "
+                            "clique « SDR » ou « Combiné » en haut pour le voir.")   # tinySA devenait illisible
             if lab_how is not None and not self.lab_view_on:     # changer de mode quitte l'affichage Labo : on y revient
                 self.lab_view(True, lab_how)
             for e in (getattr(self, "sdr_engs", None) or {}).values():
@@ -1979,6 +1984,14 @@ class SdrDemoMixin:
                 self.switch_source(False, restart=False)
             self.set_status(TR("Simulation coupée : branche ton tinySA / SDR et ▶ Démarrer."))
         return self.simulating()
+
+    def _narrow_screen(self):
+        """Écran de moins de 1 600 px de large (portable) : le mode Combiné (3 colonnes) y écrase le spectre."""
+        try:
+            scr = self.screen() or QtWidgets.QApplication.primaryScreen()
+            return scr.availableGeometry().width() < 1600
+        except Exception:  # noqa: BLE001
+            return False
 
     def simulating(self):
         return bool(self.demo_chk.isChecked() and self.sdr_cfg.get("demo"))

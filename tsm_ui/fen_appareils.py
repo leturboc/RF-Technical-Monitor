@@ -753,7 +753,7 @@ class FenAppareils:
     def cut_band(self):
         r = self.band_table.currentRow()
         if r < 0 or r >= len(self.bands):
-            self.set_status("Sélectionne d'abord la bande à couper.")
+            self.notice("Sélectionne d'abord la bande à couper.")
             return
         b = self.bands[r]
         (a1, m1, st), (m2, z2, _st) = split_band(b["start"], b["stop"], b["step"])
@@ -837,7 +837,7 @@ class FenAppareils:
         if r < 0 or r >= len(self.bands):
             return
         if len(self.bands) <= 1:
-            self.set_status("Il faut garder au moins une bande.")
+            self.notice("Il faut garder au moins une bande.")
             return
         with self.lock:
             b = self.bands.pop(r)
@@ -995,7 +995,7 @@ class FenAppareils:
         if b is None or bool(b["enabled"]) == bool(on):
             return
         if not on and sum(1 for x in self.bands if x["enabled"]) <= 1:
-            self.set_status("Il faut garder au moins une bande à balayer.")
+            self.notice("Il faut garder au moins une bande à balayer.")
             return
         with self.lock:
             b["enabled"] = bool(on)

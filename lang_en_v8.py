@@ -109,6 +109,7 @@ EXACT = {
     'Note aussi chaque signal détecté dans le journal principal (et son export CSV).': 'Also writes each detected signal to the main log (and its CSV export).',
     'Ouvre le dossier des enregistrements IQ.': 'Opens the IQ recordings folder.',
     'Pas encore testé avec un vrai SDR : dis-moi ce que ça donne !': 'Not yet tested with a real SDR: tell me how it goes!',
+    'SDR : fonction en bêta.': 'SDR: beta feature.',
     'Pause / lecture.': 'Pause / play.',
     'Persistance': 'Persistence',
     'Pilote / données': 'Pilot / data',
@@ -3235,6 +3236,7 @@ EXACT.update({
 TEMPLATES.update({"⚠ Pas de tinySA reconnu (port {}) : branche-le en USB, ou ▶ Démarrer pour essayer ce port.":
                   "⚠ No tinySA recognised (port {}): plug it in over USB, or ▶ Start to try this port."})
 EXACT["temps ↓"] = "time ↓"
+TEMPLATES.update({"⚠ Pas de tinySA reconnu (port {})": "⚠ No tinySA recognised (port {})"})
 EXACT.update({"Colonnes affichées": "Columns shown",
               "Clic droit : choisir les colonnes affichées (Max, Seuil, Occupation, Spectre…).":
                   "Right-click: choose the columns shown (Max, Threshold, Occupancy, Spectrum…)."})
@@ -3374,3 +3376,31 @@ EXACT.update({
 })
 TEMPLATES.update({"<div style='font-size:15px; font-weight:{}'>{}{}</div>": "<div style='font-size:15px; font-weight:{}'>{}{}</div>",
                   "<div style='font-size:{}px;font-weight:{}'>{}{}</div>": "<div style='font-size:{}px;font-weight:{}'>{}{}</div>"})
+
+# 8.2.6 : test « débutant »
+EXACT.update({
+    "Niveaux et détection": "Levels and detection",
+    "✖ Quitter le mode Show": "✖ Exit Show mode",
+    "Aucun micro à afficher : ta liste est vide, ou tout est en pause.":
+        "No mic to show: your list is empty, or everything is paused.",
+    "Ajoute tes micros dans « Mes fréquences » (Échap pour revenir), puis ▶ Démarrer.":
+        "Add your mics in « My frequencies » (Esc to go back), then ▶ Start.",
+    "Aucun micro à afficher : ta liste est vide, ou tout est en pause.\nAjoute tes micros dans « Mes fréquences » (Échap pour "
+    "revenir), puis ▶ Démarrer.":
+        "No mic to show: your list is empty, or everything is paused.\nAdd your mics in « My frequencies » (Esc to go back), "
+        "then ▶ Start.",
+    "Aucun port ne ressemble à un tinySA. Branche-le en USB et allume-le, ou ▶ Démarrer pour essayer ce port quand même. "
+    "Sans tinySA : 🧪 Simuler.":
+        "No port looks like a tinySA. Plug it in over USB and switch it on, or ▶ Start to try this port anyway. "
+        "Without a tinySA: 🧪 Simulate.",
+})
+TEMPLATES.update({
+    "Essai du port {} : enregistrement de session proposé quand le tinySA sera reconnu.":
+        "Trying port {}: session recording will be offered once the tinySA is recognised.",
+})
+EXACT.update({
+    "🧪 Écran étroit : on reste sur la Surveillance (tinySA). Le SDR simulé tourne aussi : clique « SDR » ou « Combiné » en "
+    "haut pour le voir.":
+        "🧪 Narrow screen: staying on Monitoring (tinySA). The simulated SDR is running too: click « SDR » or « Combined » "
+        "at the top to see it.",
+})

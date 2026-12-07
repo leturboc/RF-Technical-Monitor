@@ -184,7 +184,7 @@ class FenAlarmes:
     def layout_dual(self):
         scr = self._other_screen()
         if scr is None:
-            self.set_status("Un seul écran détecté. Branche le 2ᵉ écran, ou tire les panneaux par leur barre de "
+            self.notice("Un seul écran détecté. Branche le 2ᵉ écran, ou tire les panneaux par leur barre de "
                             "titre : ils deviennent des fenêtres libres.")
             return
         self.layout_standard()
@@ -239,9 +239,12 @@ class FenAlarmes:
             w.show()
             self.panel_wins[key] = win
             d.hide()
-            win.resize(max(640, w.width()), max(420, w.height()))
+            ag0 = (self.screen() or QtWidgets.QApplication.primaryScreen()).availableGeometry()
+            win.resize(min(max(640, w.width()), ag0.width() - 80),
+                       min(max(420, w.height()), ag0.height() - 100))   # 8.2.6 : jamais plus grande que l'écran
             g = self.frameGeometry()
-            win.move(g.x() + 60, g.y() + 60)
+            win.move(max(ag0.x(), min(g.x() + 60, ag0.right() - win.width())),
+                     max(ag0.y(), min(g.y() + 60, ag0.bottom() - win.height())))
         if screen is not None:
             if win.isFullScreen():
                 win.showNormal()
@@ -298,10 +301,15 @@ class FenAlarmes:
                 lambda *_, d=d: self.panel_window(d, True, None, "normal"))
             for k, sc in enumerate(scrs):
                 nm = f"Écran {k + 1} ({sc.name()}, {sc.size().width()}×{sc.size().height()})"
-                sub.addAction(f"{nm} : agrandie").triggered.connect(
-                    lambda *_, d=d, sc=sc: self.panel_window(d, True, sc, "max"))
+                sub.addAction(f"{nm} : agrandie").triggered.connect(        # écran relu au clic : un QScreen gardé
+                    lambda *_, d=d, k=k: self.panel_window(d, True, self._screen_at(k), "max"))   # peut être détruit
                 sub.addAction(f"{nm} : plein écran").triggered.connect(
-                    lambda *_, d=d, sc=sc: self.panel_window(d, True, sc, "full"))
+                    lambda *_, d=d, k=k: self.panel_window(d, True, self._screen_at(k), "full"))
+
+    @staticmethod
+    def _screen_at(k):
+        scrs = QtWidgets.QApplication.screens()
+        return scrs[k] if 0 <= k < len(scrs) else (scrs[0] if scrs else None)
 
     def panel_attach_all(self):
         for d in self.panel_docks():
@@ -342,7 +350,7 @@ class FenAlarmes:
         scr = self._other_screen()
         self.open_wall()
         if scr is None:
-            self.set_status("Un seul écran détecté : branche le 2ᵉ écran (ou détache le mur et place-le à la souris).")
+            self.notice("Un seul écran détecté : branche le 2ᵉ écran (ou détache le mur et place-le à la souris).")
             return
         if self.wall_is_fullscreen():
             self.wall_fullscreen(False)
@@ -355,7 +363,7 @@ class FenAlarmes:
         scr = self._other_screen()
         self.open_wall()
         if scr is None:
-            self.set_status("Un seul écran détecté : le mur est ouvert en fenêtre (F11 pour le plein écran).")
+            self.notice("Un seul écran détecté : le mur est ouvert en fenêtre (F11 pour le plein écran).")
             return
         self.wall_fullscreen(True, scr)
 

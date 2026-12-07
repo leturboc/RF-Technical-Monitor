@@ -19,6 +19,15 @@ class FenConfig:
     def set_status(self, txt):
         self.stat_lbl.setText(txt)
 
+    def notice(self, txt):
+        """8.2.6 (test « débutant ») : « choisis d'abord… », « rien à annuler » : la barre d'état seule (en bas, en petit)
+        passait inaperçue -> aussi une bulle là où on vient de cliquer."""
+        self.set_status(txt)
+        try:
+            QtWidgets.QToolTip.showText(QtGui.QCursor.pos(), TR(txt), None, QtCore.QRect(), 5000)
+        except Exception:  # noqa: BLE001
+            pass
+
     # ------------------------------------------------------- configuration
     def _bump(self):
         self._ver += 1
@@ -1084,7 +1093,12 @@ class FenConfig:
         if not any(b["enabled"] for b in self.bands):
             QtWidgets.QMessageBox.warning(self, APP_NAME, "Coche au moins une bande à balayer.")
             return
-        if not self._session_prompt(auto):
+        pt = self.port_combo.currentText() if not demo else ""
+        unsure = not demo and not auto and not ("tinySA" in pt or pt.startswith(("🌐", "📡")))
+        if unsure:                                 # 8.2.6 (test débutant) : port qui ne ressemble pas à un tinySA ->
+            self.set_status(f"Essai du port {port} : enregistrement de session proposé quand le tinySA sera "
+                            f"reconnu.")            # pas de question « enregistrer la session ? » avant de savoir s'il y
+        elif not self._session_prompt(auto):        # a bien un tinySA (la fiche « problème » arrive juste après)
             return
         self._read_dev2()
         targets = [(0, port, "")]

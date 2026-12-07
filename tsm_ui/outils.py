@@ -609,7 +609,7 @@ class HuntDialog(QtWidgets.QDialog):
         rst.setToolTip("Oublie le plus fort niveau vu (pour recommencer à un autre endroit).")
         rst.clicked.connect(lambda *_: self._reset_best())
         xb = []
-        for txt, fn in owner.FREQ_ACTIONS:             # 7.68 : actions d'une autre version (V8 : 🎧 écouter ce signal)
+        for txt, fn in (owner.FREQ_ACTIONS if owner.freq_actions_on() else []):   # 7.68 : actions SDR (pas sans SDR)
             if callable(getattr(owner, fn, None)):
                 b_ = QtWidgets.QPushButton(txt)
                 b_.setToolTip(txt)
@@ -1399,6 +1399,12 @@ class SitesDialog(QtWidgets.QDialog):
         self.plot.setLabel("bottom", "Fréquence (MHz)")
         self.plot.setLabel("left", "Niveau (dBm)")
         self.plot.addLegend(offset=(10, 10))
+        try:                                     # 8.2.6 : vide, l'axe montrait 0–1 MHz / 0–1 dBm
+            self.plot.setXRange(*o._band_extent(), padding=0)
+            self.plot.setYRange(-120, -20, padding=0)
+            self.plot.enableAutoRange()
+        except Exception:  # noqa: BLE001
+            pass
         self.tabs.addTab(self.plot, "Spectres")
         # --- comparer deux lieux
         cw = QtWidgets.QWidget()
@@ -2460,8 +2466,10 @@ class DevicesDialog(QtWidgets.QDialog):
                 self.checks[(d, name)] = cb
         if len(nd) < 2:
             tip = QtWidgets.QLabel("Un 2ᵉ tinySA ? Réglages › 2ᵉ tinySA (USB ou réseau, ex. un Raspberry Pi).")
+            tip.setWordWrap(True)
             tip.setStyleSheet("color:gray")
-            self.grid.addWidget(tip, len(names) + 5, 0, 1, len(nd) + 1)
+            self.grid.addWidget(tip, max(len(names), 1) + 5, 0, 1, len(nd) + 1)   # 8.2.6 : sans scène, il se posait
+                                                                                  # sur « Crée d'abord tes scènes »
 
     def _toggle(self, d, name, on):
         self.owner.toggle_dev_scene(d, name, on)

@@ -373,7 +373,7 @@ class ImportDialog(QtWidgets.QDialog):
     def __init__(self, parent, text, source, scenes=None, preset=("", "")):
         super().__init__(parent)
         self.setWindowTitle("Importer des fréquences")
-        self.resize(760, 720)
+        fit_dialog(self, 760, 720)
         self.an = analyze_csv(text)
         self.scenes = scenes or []
         self._preset_group = preset[1]
@@ -1043,7 +1043,7 @@ class IntermodDialog(QtWidgets.QDialog):
         self.owner = owner
         self.rows = []
         self.setWindowTitle("Intermodulation : d'où ça peut venir ?")
-        self.resize(1040, 720)
+        fit_dialog(self, 1040, 720)
         R = owner._row
         lay = QtWidgets.QVBoxLayout(self)
         lay.addWidget(coord_note())
@@ -1886,7 +1886,7 @@ class ReplayDialog(QtWidgets.QDialog):
         self.sess_events = None
         self.sess_path = None
         self.setWindowTitle("Relecture : revoir le spectre")
-        self.resize(1320, 780)
+        fit_dialog(self, 1320, 780)      # 8.2.6 : dépassait un écran de portable
         th = owner.theme
         lay = QtWidgets.QVBoxLayout(self)
         self.src_lbl = QtWidgets.QLabel("")
@@ -1906,7 +1906,7 @@ class ReplayDialog(QtWidgets.QDialog):
         b_mem.setToolTip("Les 30 dernières minutes gardées en mémoire par le logiciel.")
         b_mem.clicked.connect(lambda *_: self.use_memory())
         self.ev_combo = QtWidgets.QComboBox()
-        self.ev_combo.setMinimumWidth(380)
+        self.ev_combo.setMinimumWidth(220)
         self.ev_combo.currentIndexChanged.connect(self.on_event_pick)
         lay.addLayout(owner._row(self.src_lbl, None, "Aller à :", self.ev_combo, b_open, b_last, b_mem, b_exp))
         self.plot = pg.PlotWidget()
@@ -1916,6 +1916,11 @@ class ReplayDialog(QtWidgets.QDialog):
         pi.setLabel("left", "Niveau", units="dBm")
         pi.setYRange(-120, -10, padding=0)
         pi.getAxis("bottom").enableAutoSIPrefix(False)
+        try:                                     # 8.2.6 : vide, l'axe montrait 0–1 MHz -> les bandes balayées
+            pi.setXRange(*owner._band_extent(), padding=0)
+            pi.enableAutoRange(x=True)
+        except Exception:  # noqa: BLE001
+            pass
         self.cmpcurve = pi.plot(pen=pg.mkPen("#c678dd", width=1.3, style=Qt.PenStyle.DashLine), connect="finite")
         self.cmp = None                          # session de comparaison : (nom, F, L max hold)
         self.maxcurve = pi.plot(pen=pg.mkPen(th["maxhold"], width=1), connect="finite")
@@ -1931,7 +1936,7 @@ class ReplayDialog(QtWidgets.QDialog):
         self.table.setWordWrap(False)
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setMinimumWidth(430)
+        self.table.setMinimumWidth(320)
         self.table.setMaximumWidth(520)
         mid = QtWidgets.QHBoxLayout()
         mid.addWidget(self.plot, 1)

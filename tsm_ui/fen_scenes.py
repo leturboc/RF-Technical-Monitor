@@ -685,7 +685,7 @@ class FenScenes:
     def layer_action(self, what):
         k = self._sel_layer_key()
         if k is None or self.scene_by_name(k[0]) is None:
-            self.set_status("Sélectionne d'abord une scène ou un groupe dans l'arbre.")
+            self.notice("Sélectionne d'abord une scène ou un groupe dans l'arbre.")
             return
         if what == "rename":
             self.rename_layer(k)

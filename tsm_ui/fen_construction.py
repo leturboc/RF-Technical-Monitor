@@ -316,10 +316,17 @@ class FenConstruction:
         lab.setMinimumWidth(40)
         return lab
 
+    def freq_actions_on(self):
+        """8.2.6 : les actions SDR (écouter, c'est quoi, temps réel) seulement si les outils SDR sont affichés."""
+        try:
+            return bool(self.sdr_ui_on())
+        except Exception:  # noqa: BLE001
+            return True
+
     def add_freq_actions(self, menu, f, w=None):
         """Ajoute les FREQ_ACTIONS au menu -> {action: nom de méthode}."""
         out = {}
-        if not f or not self.FREQ_ACTIONS:
+        if not f or not self.FREQ_ACTIONS or not self.freq_actions_on():
             return out
         menu.addSeparator()
         for txt, fn in self.FREQ_ACTIONS:
@@ -1047,7 +1054,7 @@ class FenConstruction:
         self.absent_spin.setSuffix(" s")
         self.absent_spin.setToolTip("Une fréquence au statut « Doit émettre » sans signal pendant ce délai déclenche\n"
                                     "⚠ ABSENT (micro éteint, pile vide, TX coupé…). Jamais moins de 2 cycles de balayage.")
-        dbox = QtWidgets.QGroupBox("Seuils : quand est-ce occupé ?")
+        dbox = QtWidgets.QGroupBox("Niveaux et détection")
         dform = QtWidgets.QFormLayout(dbox)
         self.unit_combo = self._combo([(t, k) for k, t in LEVEL_UNITS], "dbm")
         self.unit_combo.setToolTip("Unité des niveaux partout (seuils, liste, mur, spectre, alarmes, page web).\n"

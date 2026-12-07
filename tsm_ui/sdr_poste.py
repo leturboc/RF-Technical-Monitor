@@ -3314,7 +3314,7 @@ class RealtimeDialog(QtWidgets.QDialog):
         self._aq = deque(maxlen=200)                      # 8.1 : file de la carte son (AudioPump)
         self.owner = owner
         self.setWindowTitle("⏱ Temps réel (SDR)")
-        self.resize(1240, 800)
+        fit_dialog(self, 1240, 800)                       # 8.2.6 : dépassait un écran de portable
         th = owner.theme
         self.worker, self.audio, self.paused = None, None, []
         self.maxh, self.wf, self.pers = None, None, None
@@ -3503,7 +3503,7 @@ class RealtimeDialog(QtWidgets.QDialog):
         self.play_bar.setVisible(False)
         lay.addWidget(self.play_bar)
         self._src = None
-        self.st_lbl = QtWidgets.QLabel("Pas encore testé avec un vrai SDR : dis-moi ce que ça donne !")
+        self.st_lbl = QtWidgets.QLabel("SDR : fonction en bêta.")
         self.st_lbl.setWordWrap(True)
         lay.addWidget(self.st_lbl)
         self._lis_f = None
