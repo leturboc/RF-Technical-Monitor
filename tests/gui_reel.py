@@ -4194,7 +4194,7 @@ check("🔌 page web servie sur la carte choisie seulement (adresse de la carte,
       f"{getattr(win.web, 'host', None)} {win.web_ips()}")
 win.set_iface("web", "Carte débranchée")
 check("🔌 carte choisie absente -> toutes les cartes, et c'est dit", win.web is not None and win.web.host == "0.0.0.0"
-      and "absente" in win.statusBar().currentMessage(), win.statusBar().currentMessage())
+      and "absente" in win.stat_lbl.text(), win.stat_lbl.text())
 _ad = m.AlertsDialog(win)
 check("🔌 fenêtre Alertes : liste des cartes (Toutes + la carte), réglage relu", _ad.web_if.count() >= 3
       and _ad.values()[1]["iface"] == "Carte débranchée", str([_ad.web_if.itemText(i) for i in range(_ad.web_if.count())]))
