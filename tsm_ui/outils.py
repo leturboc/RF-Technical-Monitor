@@ -2845,6 +2845,18 @@ class LnaTestDialog(QtWidgets.QDialog):
                                    name=TR("avec LNA"))
         self.spur = pg.ScatterPlotItem(size=9, brush=pg.mkBrush("#ff6b6b"), pen=None)
         self.plot.addItem(self.spur)
+        try:
+            self.plot.plotItem.legend.addItem(self.spur, TR("faux signal (créé par le LNA)"))
+        except Exception:  # noqa: BLE001 — légende facultative
+            pass
+        self.todo = QtWidgets.QLabel("")              # la conclusion en clair, en gros (pas besoin de lire le tableau)
+        self.todo.setWordWrap(True)
+        f = self.todo.font()
+        f.setPointSizeF(f.pointSizeF() + 1.5)
+        f.setBold(True)
+        self.todo.setFont(f)
+        self.todo.setVisible(False)
+        v.addWidget(self.todo)
         v.addWidget(self.plot, 2)
         bot = QtWidgets.QHBoxLayout()
         self.apply_btn = QtWidgets.QPushButton("Appliquer le conseil")
@@ -2951,6 +2963,10 @@ class LnaTestDialog(QtWidgets.QDialog):
                     it.setForeground(QtGui.QColor(self.owner.tone_color(tone) if tone in ("ok", "bad", "warn") else "#8e8e93"))
                 self.table.setItem(i, c, it)
         self.table.resizeColumnsToContents()
+        hh = self.table.horizontalHeader()               # le conseil se lit en entier (avant : coupé + défilement)
+        hh.setSectionResizeMode(4, QtWidgets.QHeaderView.ResizeMode.Stretch)
+        self.table.setWordWrap(True)
+        self.table.resizeRowsToContents()
         if self.table.rowCount():
             self.table.selectRow(0)
 
@@ -2971,6 +2987,10 @@ class LnaTestDialog(QtWidgets.QDialog):
         sp = self.res[bid]["spurs"]
         self.spur.setData([x[0] for x in sp], [x[1] for x in sp])
         v, _t = lna_advice(self.res[bid]["verdict"])
+        vt, tone = LNA_VERDICTS.get(self.res[bid]["verdict"], LNA_VERDICTS["unsure"])
+        self.todo.setText(TR(vt) + " → " + TR(_t))
+        self.todo.setStyleSheet("QLabel { color: %s }" % (self.owner.tone_color(tone) if tone in ("ok", "bad", "warn") else "gray"))
+        self.todo.setVisible(True)
         self.apply_btn.setEnabled(v is not None)
         self.apply_btn.setText(TR("Appliquer : LNA {} sur cette bande").format(
             {False: "OFF", True: "ON", "auto": "Auto"}.get(v, "?")) if v is not None else TR("Appliquer le conseil"))

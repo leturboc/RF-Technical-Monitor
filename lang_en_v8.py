@@ -3453,6 +3453,7 @@ EXACT.update({
     "Conseil": "Advice",
     "Choisis une ligne pour voir les deux balayages.": "Pick a row to see both sweeps.",
     "sans LNA": "without LNA",
+    "faux signal (créé par le LNA)": "false signal (created by the LNA)",
     "avec LNA": "with LNA",
     "Appliquer le conseil": "Apply the advice",
     "Règle le LNA de la bande choisie comme conseillé.": "Sets the LNA of the chosen band as advised.",
