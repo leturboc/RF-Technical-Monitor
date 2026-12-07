@@ -4178,6 +4178,34 @@ check("un seul lieu : les bandes sont de nouveau partagées", not m.multi_site(w
 # page web servie par la vraie appli
 import json as _json
 import urllib.request as _ur
+# 8.2.9 (Clément : « les Wisycom sur l'Ethernet et la page web sur le Wi-Fi ») : carte réseau au choix
+_ni = m.net_interfaces
+m.net_interfaces = lambda: [dict(name="Boucle test", ip="127.0.0.1", mask="255.0.0.0", bcast="127.255.255.255")]
+win.web_cfg.update(on=True, port=0)
+win.set_iface("web", "Boucle test")
+_okw = False
+if win.web is not None:
+    try:
+        _okw = bool(_json.loads(_ur.urlopen(f"http://127.0.0.1:{win.web.port}/etat.json", timeout=5).read()).get("state"))
+    except Exception as _e:  # noqa: BLE001
+        print("   page sur la carte choisie :", _e)
+check("🔌 page web servie sur la carte choisie seulement (adresse de la carte, QR / adresses suivent)",
+      win.web is not None and win.web.host == "127.0.0.1" and _okw and win.web_ips() == ["127.0.0.1"],
+      f"{getattr(win.web, 'host', None)} {win.web_ips()}")
+win.set_iface("web", "Carte débranchée")
+check("🔌 carte choisie absente -> toutes les cartes, et c'est dit", win.web is not None and win.web.host == "0.0.0.0"
+      and "absente" in win.statusBar().currentMessage(), win.statusBar().currentMessage())
+_ad = m.AlertsDialog(win)
+check("🔌 fenêtre Alertes : liste des cartes (Toutes + la carte), réglage relu", _ad.web_if.count() >= 3
+      and _ad.values()[1]["iface"] == "Carte débranchée", str([_ad.web_if.itemText(i) for i in range(_ad.web_if.count())]))
+_ad.close()
+win.set_iface("web", "")
+win.set_iface("rx", "Boucle test")
+check("🔌 récepteurs reconnectés depuis la carte choisie", all(getattr(c, "src", None) == "127.0.0.1"
+                                                             for c in (getattr(win, "_shure", None) or {}).values()))
+win.set_iface("rx", "")
+m.net_interfaces = _ni
+check("🔌 vraies cartes de ce PC lues (QtNetwork)", isinstance(m.net_interfaces(), list), str(m.net_interfaces()))
 win.web_cfg.update(on=True, port=0)
 step("apply_web", win.apply_web)
 check("page web démarrée", win.web is not None and win.web.port > 0)

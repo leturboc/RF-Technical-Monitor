@@ -850,13 +850,14 @@ class SdrReceiversMixin:
         addrs = receiver_addrs(text)
         self.sdr_cfg["shure"] = receiver_addrs_text(addrs)
         cur = getattr(self, "_shure", None) or {}
+        src = self.iface_ip("rx")[0] or ""          # 8.2.9 : interface réseau choisie pour les récepteurs
         keep = {f"{b}:{h}:{p}" for b, h, p in addrs}
         for k in list(cur):
-            if k not in keep:
+            if k not in keep or getattr(cur[k], "src", "") != src:
                 cur.pop(k).stop()
         for b, h, p in addrs:
             if f"{b}:{h}:{p}" not in cur:
-                c = cur[f"{b}:{h}:{p}"] = ReceiverClient(h, p, b)
+                c = cur[f"{b}:{h}:{p}"] = ReceiverClient(h, p, b, src=src)
                 c.start()
         self._shure = cur
 

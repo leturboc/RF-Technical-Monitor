@@ -1564,6 +1564,16 @@ ok("8.2.9 Wisycom : réponse incorrecte refusée (MAC de 5 octets, octet > 255, 
    [_wp(x) for x in (b"A60.36.240.48.17/2101/N/**/Wisycom/MRK980", b"A60.36.240.48.17.300/2101/N/**/Wisycom/MRK980",
                      b"A60.36.240.48.17.174/0/N/**/Wisycom/MRK980", b"A60.36.240.48.17.174/70000/N/**/Wisycom/MRK980")]
    == [None] * 4)
+ok("8.2.9 cartes réseau : adresse de diffusion du sous-réseau", [ns["bcast_of"](*x) for x in (
+    ("192.168.1.20", "255.255.255.0"), ("10.0.5.7", "255.255.0.0"), ("172.16.3.4", "255.255.255.252"), ("x", "y"))]
+   == ["192.168.1.255", "10.0.255.255", "172.16.3.7", None])
+_ifs = [dict(name="Ethernet", ip="192.168.20.5", mask="255.255.255.0", bcast="192.168.20.255"),
+        dict(name="Wi-Fi", ip="10.1.1.8", mask="255.255.255.0", bcast="10.1.1.255")]
+ok("8.2.9 cartes réseau : choix par le NOM (l'adresse peut changer), puis par l'adresse ; absente / toutes -> None",
+   ns["iface_pick"](_ifs, "Wi-Fi")["ip"] == "10.1.1.8" and ns["iface_pick"](_ifs, "192.168.20.5")["name"] == "Ethernet"
+   and ns["iface_pick"](_ifs, "Bluetooth") is None and ns["iface_pick"](_ifs, "") is None)
+ok("8.2.9 cartes réseau : libellés", (ns["iface_label"](None), ns["iface_label"](_ifs[1]), ns["iface_label"](dict(name="Wi-Fi")))
+   == ("Toutes les interfaces (automatique)", "Wi-Fi — 10.1.1.8", "Wi-Fi (absente)"))
 _rp = ns["receiver_pick"]
 _c = [dict(freq=566.0, name="HF 1 CHANT"), dict(freq=566.0, name="HF 2 GUITARE"), dict(freq=600.0, name="SEUL")]
 ok("8.2.9 pile : un seul canal sur la fréquence -> lui", _rp(_c, 600.01, "n'importe")[0]["name"] == "SEUL")

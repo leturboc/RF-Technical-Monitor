@@ -543,6 +543,12 @@ class AlertsDialog(QtWidgets.QDialog):
         wf.addRow(help_w)
         wf.addRow(self.web_on)
         wf.addRow("Port :", self.web_port)
+        self.web_if = QtWidgets.QComboBox()           # 8.2.9 : interface réseau de la page web
+        self.web_if.setToolTip("Sur quelle carte réseau la page web est servie : par exemple le Wi-Fi pour les téléphones,\n"
+                               "pendant que les récepteurs restent sur l'Ethernet. « Toutes » = toutes les cartes du PC.\n"
+                               "Le nom de la carte est retenu : si son adresse change, elle est retrouvée.")
+        fill_iface_combo(self.web_if, net_interfaces(), w.get("iface", ""))
+        wf.addRow("Interface réseau :", self.web_if)
         wf.addRow("Mot de passe :", self.web_pw)
         wf.addRow("Code PIN (acquitter) :", self.web_pin)
         wf.addRow("🛠 Mot de passe Tech :", self.web_tech)
@@ -600,7 +606,8 @@ class AlertsDialog(QtWidgets.QDialog):
                      site=self.site.text().strip(), lang=self.n_lang.currentData() or "app"),
                 dict(on=self.web_on.isChecked(), port=self.web_port.value(), pin=self.web_pin.text().strip(),
                      password=self.web_pw.text(), views={k: c.isChecked() for k, c in self.view_chks.items()},
-                     tech=self.web_tech.text(), tech_approve=self.web_tech_ok.isChecked()))
+                     tech=self.web_tech.text(), tech_approve=self.web_tech_ok.isChecked(),
+                     iface=self.web_if.currentData() or ""))
 
     def show_tuto(self):
         d = QtWidgets.QDialog(self)

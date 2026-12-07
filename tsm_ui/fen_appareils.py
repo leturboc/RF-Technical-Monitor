@@ -649,14 +649,44 @@ class FenAppareils:
                                                                                         n_max=600)])
         return json.dumps(dict(t=round(t, 3), bands=web_spectrum(segs), scenes=scenes), ensure_ascii=False).encode("utf-8")
 
+    def iface_ip(self, key):
+        """8.2.9 : interface réseau choisie pour « web » (page web) ou « rx » (récepteurs en réseau) -> (adresse IP ou
+        None = toutes / automatique, nom de l'interface, absente). Absente = choisie mais pas là (câble débranché,
+        Wi-Fi coupé) : on retombe sur « toutes » et on le dit."""
+        want = (self.web_cfg.get("iface" if key == "web" else "rx_iface") or "").strip()
+        if not want:
+            return None, "", False
+        d = iface_pick(net_interfaces(), want)
+        return (d["ip"], d["name"], False) if d else (None, want, True)
+
+    def set_iface(self, key, name):
+        """8.2.9 : choisit la carte réseau de la page web (« web ») ou des récepteurs (« rx ») ; s'applique tout de
+        suite (page web relancée, récepteurs reconnectés)."""
+        self.web_cfg["iface" if key == "web" else "rx_iface"] = name or ""
+        if key == "web":
+            self.apply_web()
+        elif self.sdr_cfg.get("shure") or getattr(self, "_shure", None):
+            self.receivers_start(self.sdr_cfg.get("shure", ""))
+        ip, iname, missing = self.iface_ip(key)
+        lab = iface_label(dict(name=iname, ip=ip) if ip else None, TR)
+        if key == "web":
+            self.set_status(TR("Page web : interface « {} » absente, Windows choisit.").format(iname) if missing
+                            else TR("Page web sur : {}").format(lab))
+        else:
+            self.set_status(TR("Récepteurs en réseau : interface « {} » absente, Windows choisit.").format(iname)
+                            if missing else TR("Récepteurs en réseau sur : {}").format(lab))
+
     def apply_web(self):
         want = self.web_cfg["on"]
-        if self.web is not None and (not want or self.web.port != self.web_cfg["port"]):
+        ip, iname, missing = self.iface_ip("web")
+        host = ip or "0.0.0.0"
+        if self.web is not None and (not want or self.web.port != self.web_cfg["port"] or self.web.host != host):
             self.web.stop()
             self.web = None
         if want and self.web is None:
             self._web_json = self.web_json()
             ws = WebServer(self.web_cfg["port"], lambda lang="fr": self._web_json.get(lang, self._web_json["fr"]),
+                           host=host,
                            get_pin=lambda: self.web_cfg.get("pin", ""), on_ack=self._web_acks.put,
                            on_hunt=self._web_hunts.put, on_terrain=self._web_terrain.put,
                            on_tech=self._web_tech.put, on_tech_req=self._web_techreq.put,
@@ -669,12 +699,19 @@ class FenAppareils:
                 self.set_status(f"⚠ Page web : {ws.error}")
                 return
             self.web = ws
-            self.set_status("🌐 Page web active : " + self.web_urls_text())
+            self.set_status("🌐 Page web active : " + self.web_urls_text()
+                            + (" · " + TR("⚠ interface « {} » absente : page sur toutes les interfaces").format(iname)
+                               if missing else ""))
+
+    def web_ips(self):
+        """Adresses à donner pour la page web : celle de l'interface choisie, sinon toutes celles du PC."""
+        ip = self.iface_ip("web")[0]
+        return [ip] if ip else local_ips()
 
     def web_urls_text(self):
         if self.web is None:
             return "Page web désactivée."
-        ips = local_ips() or ["<adresse de ce PC>"]
+        ips = self.web_ips() or ["<adresse de ce PC>"]
         return "Adresse à ouvrir sur le téléphone : " + "  ou  ".join(f"http://{ip}:{self.web.port}" for ip in ips)
 
     def dev_name(self, d):

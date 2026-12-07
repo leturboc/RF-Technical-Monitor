@@ -9223,6 +9223,48 @@ RX_BATT_TIPS = {"🔋 ?": "Pile : plusieurs canaux de récepteur sont sur cette 
                 "🔋 —": "Pile : le récepteur répond mais ne donne pas de pile (micro éteint ou hors de portée)."}
 
 
+# 8.2.9 (Clément : « choisir l'interface réseau : scanner mes Wisycom sur l'Ethernet et mettre la page web sur le Wi-Fi »)
+IFACE_ALL = ""                     # réglage « toutes les interfaces (automatique) »
+
+
+def bcast_of(ip, mask):
+    """Adresse de diffusion du sous-réseau (192.168.1.20 / 255.255.255.0 -> 192.168.1.255) ; None si illisible."""
+    try:
+        a = [int(x) for x in str(ip).split(".")]
+        m = [int(x) for x in str(mask).split(".")]
+        if len(a) != 4 or len(m) != 4 or not all(0 <= x <= 255 for x in a + m):
+            return None
+        return ".".join(str(x | (255 - y)) for x, y in zip(a, m))
+    except (TypeError, ValueError):
+        return None
+
+
+def iface_label(d, tr=None):
+    """« Wi-Fi — 192.168.1.20 » ; une interface choisie mais absente : « Wi-Fi (absente) »."""
+    tr = tr or (lambda x: x)
+    if not d:
+        return tr("Toutes les interfaces (automatique)")
+    if not d.get("ip"):
+        return tr("{} (absente)").format(d.get("name") or "?")
+    return f"{d.get('name') or '?'} — {d['ip']}"
+
+
+def iface_pick(ifaces, want):
+    """Interface choisie (`want` = nom d'interface, ou une adresse IP) dans la liste actuelle [dict(name, ip, mask,
+    bcast)] -> la bonne entrée, ou None (« toutes », ou interface absente : débranchée, Wi-Fi coupé). Le nom passe
+    d'abord : l'adresse d'une interface change avec le réseau (DHCP), son nom non."""
+    want = str(want or "").strip()
+    if not want:
+        return None
+    for d in ifaces or ():
+        if d.get("name") == want:
+            return d
+    for d in ifaces or ():
+        if d.get("ip") == want:
+            return d
+    return None
+
+
 def receiver_pick(cands, f, name=None, tol=0.025):
     """8.2.9 (audit : « la pile d'un autre micro si deux canaux sont sur la même fréquence ») : canal de récepteur pour
     la fréquence f (MHz) et le micro `name`. cands = [dict(freq, name…)]. Un seul canal à ± tol -> lui ; plusieurs -> celui

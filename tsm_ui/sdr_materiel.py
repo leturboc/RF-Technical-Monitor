@@ -2756,8 +2756,9 @@ class ReceiverClient(threading.Thread):
     """V8 étapes 11 / 13 (14. / 15.) : télémétrie d'un récepteur en réseau, toutes marques gérées (RX_BRANDS) : Shure en
     TCP, Sennheiser G3 / G4 et SSC en UDP ; reconnexion toutes les 5 s, muet 15 s = coupé. Sans Qt (fil Python)."""
 
-    def __init__(self, host, port=None, brand="shure"):
+    def __init__(self, host, port=None, brand="shure", src=""):
         super().__init__(daemon=True)
+        self.src = src or ""                          # 8.2.9 : adresse de l'interface réseau choisie ("" = automatique)
         self.brand = brand if brand in RX_BRANDS else "shure"
         self.host, self.port = host, int(port or RX_BRANDS[self.brand]["port"] or 0)
         self.state, self.div, self.hist = {}, {}, {}
@@ -2788,7 +2789,8 @@ class ReceiverClient(threading.Thread):
             self._halt.wait(5)
 
     def _run_tcp(self):
-        s = socket.create_connection((self.host, self.port), timeout=3)
+        s = socket.create_connection((self.host, self.port), timeout=3,
+                                     source_address=(self.src, 0) if self.src else None)
         try:
             s.settimeout(1.0)
             for c in shure_init():
@@ -2817,7 +2819,8 @@ class ReceiverClient(threading.Thread):
     def _run_wisy(self):
         """Wisycom (MRK980, MCR54…) : protocole de Wisycom Manager, TCP 2101. LECTURE seule : réglages lus à la
         connexion puis toutes les 30 s, mesures demandées 2 fois par seconde. Rien n'est jamais écrit dans le récepteur."""
-        s = socket.create_connection((self.host, self.port), timeout=3)
+        s = socket.create_connection((self.host, self.port), timeout=3,
+                                     source_address=(self.src, 0) if self.src else None)
         try:
             s.settimeout(0.25)
             seq = [0]
@@ -2865,6 +2868,8 @@ class ReceiverClient(threading.Thread):
     def _run_udp(self):
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
+            if self.src:
+                s.bind((self.src, 0))
             s.settimeout(1.0)
             ssc = self.brand == "ssc"
             t_rx, t_req, first = time.time(), 0.0, True
@@ -2908,7 +2913,65 @@ class ReceiverClient(threading.Thread):
                     for c, v in self.state.items()}
 
 
-def wisy_discover(timeout=2.0, bcast="255.255.255.255", errors=None):
+def net_interfaces():
+    """8.2.9 : interfaces réseau IPv4 actives de ce PC -> [dict(name, ip, mask, bcast)] (« Ethernet », « Wi-Fi »…, nom
+    lisible de Windows). Lu par QtNetwork ; sans lui, les adresses de local_ips() (masque supposé /24)."""
+    out = []
+    try:
+        from PySide6.QtNetwork import QNetworkInterface, QAbstractSocket
+        F = QNetworkInterface.InterfaceFlag
+        for nif in QNetworkInterface.allInterfaces():
+            fl = nif.flags()
+            if not (fl & F.IsUp) or not (fl & F.IsRunning) or (fl & F.IsLoopBack):
+                continue
+            for e in nif.addressEntries():
+                ip = e.ip()
+                if ip.protocol() != QAbstractSocket.NetworkLayerProtocol.IPv4Protocol:
+                    continue
+                a = ip.toString()
+                if a.startswith(("127.", "169.254.")):
+                    continue
+                mask = e.netmask().toString() or "255.255.255.0"
+                bc = e.broadcast().toString() or bcast_of(a, mask) or "255.255.255.255"
+                out.append(dict(name=nif.humanReadableName() or nif.name(), ip=a, mask=mask, bcast=bc))
+    except Exception:  # noqa: BLE001 — QtNetwork absent : repli
+        out = []
+    if not out:
+        for i, a in enumerate(local_ips()):
+            out.append(dict(name=TR("Réseau {}").format(i + 1), ip=a, mask="255.255.255.0",
+                            bcast=bcast_of(a, "255.255.255.0") or "255.255.255.255"))
+    seen, uniq = set(), []
+    for d in out:                                  # deux adresses sur la même carte : noms distincts
+        n = d["name"]
+        k = 2
+        while n in seen:
+            n = f"{d['name']} ({k})"
+            k += 1
+        seen.add(n)
+        uniq.append(dict(d, name=n))
+    return uniq
+
+
+def fill_iface_combo(combo, ifaces, want, tr=None):
+    """Remplit une liste « Interface réseau » : Toutes (automatique) + chaque interface ; l'interface choisie mais
+    absente reste proposée (« (absente) ») pour ne pas perdre le réglage."""
+    tr = tr or TR
+    combo.blockSignals(True)
+    combo.clear()
+    combo.addItem(iface_label(None, tr), IFACE_ALL)
+    for d in ifaces:
+        combo.addItem(iface_label(d, tr), d["name"])
+    if want and combo.findData(want) < 0:
+        d = iface_pick(ifaces, want)
+        if d is not None:
+            want = d["name"]
+        else:
+            combo.addItem(iface_label(dict(name=want), tr), want)
+    combo.setCurrentIndex(max(0, combo.findData(want or IFACE_ALL)))
+    combo.blockSignals(False)
+
+
+def wisy_discover(timeout=2.0, bcast="255.255.255.255", errors=None, bind_ip=""):
     """Cherche les appareils Wisycom du réseau (comme Wisycom Manager : « X » diffusé vers le port 65535, réponses
     reçues sur le port 65534) -> [dict(host, port, model, mac, rx)] ; rx = récepteur lisible (MRK / MCR).
     8.2.9 (audit) : une erreur réseau (pas de carte, envoi refusé…) est ajoutée à `errors` au lieu de passer pour
@@ -2918,10 +2981,10 @@ def wisy_discover(timeout=2.0, bcast="255.255.255.255", errors=None):
     try:
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-        try:
-            s.bind(("", WISY_DISC_PORT - 1))
+        try:                                       # 8.2.9 : bind_ip = l'interface choisie (Ethernet des racks…)
+            s.bind((bind_ip or "", WISY_DISC_PORT - 1))
         except OSError:
-            s.bind(("", 0))
+            s.bind((bind_ip or "", 0))
         s.settimeout(0.2)
         s.sendto(b"X", (bcast, WISY_DISC_PORT))
         end = time.time() + timeout
@@ -2942,6 +3005,27 @@ def wisy_discover(timeout=2.0, bcast="255.255.255.255", errors=None):
         s.close()
     return sorted(found, key=lambda x: (not x["rx"], tuple(int(p) for p in x["host"].split(".") if p.isdigit()),
                                         x["port"]))
+
+
+def wisy_discover_on(ifaces, errors=None, timeout=2.0):
+    """8.2.9 : découverte Wisycom sur PLUSIEURS cartes réseau à la fois (une diffusion par carte, vers SON sous-réseau :
+    sous Windows, « 255.255.255.255 » ne part que par la carte par défaut). Sans carte connue : diffusion générale."""
+    ifaces = [d for d in ifaces or () if d and d.get("ip")]
+    if not ifaces:
+        return wisy_discover(timeout, errors=errors)
+    res, th = [], []
+    for d in ifaces:
+        t = threading.Thread(target=lambda d=d: res.extend(
+            wisy_discover(timeout, d.get("bcast") or "255.255.255.255", errors, d["ip"])), daemon=True)
+        t.start()
+        th.append(t)
+    for t in th:
+        t.join(timeout + 2.0)
+    out = []
+    for x in res:
+        if not any((y["host"], y["port"], y["model"]) == (x["host"], x["port"], x["model"]) for y in out):
+            out.append(x)
+    return sorted(out, key=lambda x: (not x["rx"], tuple(int(p) for p in x["host"].split(".") if p.isdigit()), x["port"]))
 
 
 class ShureClient(ReceiverClient):
@@ -2984,6 +3068,13 @@ class ReceiversDialog(QtWidgets.QDialog):
                                  "et les ajoute. Les ears MTK et les combineurs MAT ne sont pas lus.")
         self.find_btn.clicked.connect(lambda *_: self.find_wisy())
         lay.addLayout(o._row("Marque :", self.brand, "Adresse :", self.addr, self.add_btn, self.find_btn))
+        self.if_combo = QtWidgets.QComboBox()          # 8.2.9 : carte réseau des récepteurs (Ethernet des racks…)
+        self.if_combo.setToolTip("Sur quelle carte réseau parler aux récepteurs et chercher les Wisycom : par exemple\n"
+                                 "l'Ethernet des racks, pendant que la page web est sur le Wi-Fi. « Toutes » = automatique\n"
+                                 "(la recherche Wisycom part alors sur chaque carte du PC).")
+        fill_iface_combo(self.if_combo, net_interfaces(), o.web_cfg.get("rx_iface", ""))
+        self.if_combo.activated.connect(lambda *_: self.set_iface())
+        lay.addLayout(o._row("Interface réseau :", self.if_combo))
         self.why = QtWidgets.QLabel("")
         self.why.setWordWrap(True)
         lay.addWidget(self.why)
@@ -3018,6 +3109,16 @@ class ReceiversDialog(QtWidgets.QDialog):
         self.refresh()
         fit_dialog(self, 900, 460)
 
+    def set_iface(self):
+        """8.2.9 : nouvelle carte réseau pour les récepteurs : retenue, et les connexions repartent dessus."""
+        o = self.owner
+        o.set_iface("rx", self.if_combo.currentData() or "")
+        ip, name, missing = o.iface_ip("rx")
+        self.why.setStyleSheet(f"color: {o.tone_color('warn')};" if missing else "")
+        self.why.setText(TR("⚠ Interface « {} » absente (câble, Wi-Fi ?) : Windows choisit.").format(name) if missing
+                         else TR("Récepteurs sur : {}").format(iface_label(dict(name=name, ip=ip) if ip else None, TR)))
+        self.refresh()
+
     def find_wisy(self, found=None, err=None):
         """🔎 Découverte Wisycom (found : résultat déjà connu, pour les tests) -> nombre de récepteurs ajoutés.
         8.2.9 (audit) : la recherche (2 s) tourne hors de l'interface (run_heavy) ; une erreur réseau est dite."""
@@ -3036,7 +3137,10 @@ class ReceiversDialog(QtWidgets.QDialog):
                     self.find_wisy(res or [], err=(str(e) if e else (errs[0] if errs and not res else None)))
                 except RuntimeError:              # fenêtre fermée entre-temps
                     pass
-            self._wjob = self.owner.run_heavy(lambda: wisy_discover(errors=errs), done, what="Recherche Wisycom")
+            ifs = net_interfaces()
+            d_if = iface_pick(ifs, self.owner.web_cfg.get("rx_iface", ""))   # 8.2.9 : la carte choisie, sinon TOUTES
+            self._wjob = self.owner.run_heavy(lambda: wisy_discover_on([d_if] if d_if else ifs, errs), done,
+                                              what="Recherche Wisycom")
             return 0
         if err:
             self.why.setText(TR("Recherche impossible : {} (carte réseau ? pare-feu Windows ?)").format(err))
@@ -3161,6 +3265,7 @@ class ReceiversDialog(QtWidgets.QDialog):
         # 8.2.7 : fenêtre gardée puis rouverte : sa fermeture (croix) avait arrêté le rafraîchissement -> valeurs figées
         if not self.timer.isActive():
             self.timer.start()
+        fill_iface_combo(self.if_combo, net_interfaces(), self.owner.web_cfg.get("rx_iface", ""))   # 8.2.9 : cartes du moment
         super().showEvent(e)
 
     def closeEvent(self, ev):

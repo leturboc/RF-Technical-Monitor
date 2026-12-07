@@ -2629,7 +2629,7 @@ class QrDialog(QtWidgets.QDialog):
         self.ip_combo.blockSignals(True)
         self.view_combo.blockSignals(True)
         self.ip_combo.clear()
-        for ip in local_ips() or ["127.0.0.1"]:
+        for ip in o.web_ips() or ["127.0.0.1"]:          # 8.2.9 : l'interface choisie pour la page web
             self.ip_combo.addItem(ip, ip)
         self.view_combo.clear()
         self.view_combo.addItem("🏠 Accueil", "")

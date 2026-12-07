@@ -340,7 +340,7 @@ from tsm_core import (  # noqa: F401
     preset_value_text, presets_all, privacy_norm, probe_rate, probe_report, probe_seen, problem_card, problem_key,
     quick_names, quick_preset, rbw_combine, rbw_coord_line, rbw_merge, rbw_tag, rbw_text, read_rows, read_show,
     read_user, ready_checks, ready_summary, rec_mb_per_hour, rec_size_text, receiver_addrs, receiver_addrs_text,
-    receiver_alerts, receiver_pick, RX_BATT_TIPS, reconnect_delay, recurring_events, recurring_text, reg_allowed_pred, reg_detail, reg_issues,
+    receiver_alerts, receiver_pick, IFACE_ALL, bcast_of, iface_label, iface_pick, RX_BATT_TIPS, reconnect_delay, recurring_events, recurring_text, reg_allowed_pred, reg_detail, reg_issues,
     reg_known, reg_status, reg_summary, reg_tag, rehearsal_check, rehearsal_norm, resample_max, resolution_pairs,
     resource_view, retention_pick, rf_audio_diag, rf_diag_summary, rf_diagnose, rf_linear_text, rf_mode_norm,
     rgb_to_hex, rt_frames, rt_freqs, rt_useful, rx_all, rx_band, rx_custom_dump, rx_custom_norm, rx_from_library,

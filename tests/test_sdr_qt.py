@@ -496,6 +496,13 @@ try:
     _f = m.wisy_discover(1.5, "127.0.0.1")
     check("Wisycom : découverte (« X » -> réponses, MRK lisible, MTK non)", [(x["model"], x["rx"]) for x in _f]
           == [("MRK980", True), ("MTK952A", False)], str(_f))
+    threading.Thread(target=_disc, daemon=True).start()          # 8.2.9 : liée à une carte réseau choisie
+    _f2 = m.wisy_discover_on([dict(name="Test", ip="127.0.0.1", mask="255.0.0.0", bcast="127.0.0.1")])
+    check("8.2.9 Wisycom : découverte par la carte choisie (bind + diffusion de son sous-réseau)",
+          [(x["model"], x["host"]) for x in _f2] == [("MRK980", "127.0.0.1"), ("MTK952A", "127.0.0.1")], str(_f2))
+    _er = []
+    m.wisy_discover(0.3, "127.0.0.1", _er, "203.0.113.77")          # adresse qui n'est pas à ce PC
+    check("8.2.9 Wisycom : erreur réseau remontée (pas « aucun appareil »)", bool(_er), str(_er))
 except OSError as e:
     print("   (découverte sautée : port 65535 pris)", e)
 finally:

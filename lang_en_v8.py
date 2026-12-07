@@ -3608,3 +3608,35 @@ _T829 = {
 }
 EXACT.update(_T829)
 TEMPLATES.update(_T829)
+
+# 8.2.9 : choix de la carte réseau (page web / récepteurs)
+EXACT.update({
+    "« Toutes » = automatique. Le nom de la carte est retenu : si son adresse change, elle est retrouvée.":
+        "“All” = automatic. The card's name is remembered: if its address changes, it is found again.",
+    "Cartes réseau (Ethernet, Wi-Fi…)": "Network cards (Ethernet, Wi-Fi…)",
+    "Interface réseau :": "Network interface:",
+    "La carte réseau des récepteurs Wisycom / Shure / Sennheiser (par exemple l'Ethernet des racks) ; la recherche Wisycom part dessus.":
+        "The network card of the Wisycom / Shure / Sennheiser receivers (for example the racks' Ethernet); the Wisycom search goes out on it.",
+    "La carte réseau sur laquelle la page web est servie (par exemple le Wi-Fi des téléphones).":
+        "The network card the web page is served on (for example the phones' Wi-Fi).",
+    "Page web (téléphones) :": "Web page (phones):",
+    "Récepteurs en réseau :": "Network receivers:",
+    "Sur quelle carte réseau la page web est servie : par exemple le Wi-Fi pour les téléphones,\npendant que les récepteurs restent sur l'Ethernet. « Toutes » = toutes les cartes du PC.\nLe nom de la carte est retenu : si son adresse change, elle est retrouvée.":
+        "Which network card the web page is served on: for example the Wi-Fi for the phones,\nwhile the receivers stay on the Ethernet. “All” = all the PC's cards.\nThe card's name is remembered: if its address changes, it is found again.",
+    "Sur quelle carte réseau parler aux récepteurs et chercher les Wisycom : par exemple\nl'Ethernet des racks, pendant que la page web est sur le Wi-Fi. « Toutes » = automatique\n(la recherche Wisycom part alors sur chaque carte du PC).":
+        "Which network card to talk to the receivers on and to search for Wisycom: for example\nthe racks' Ethernet, while the web page is on the Wi-Fi. “All” = automatic\n(the Wisycom search then goes out on each card of the PC).",
+    "Toutes les interfaces (automatique)": "All interfaces (automatic)",
+})
+_T829b = {
+    "Page web : interface « {} » absente, Windows choisit.": "Web page: interface “{}” missing, Windows chooses.",
+    "Page web sur : {}": "Web page on: {}",
+    "Récepteurs en réseau : interface « {} » absente, Windows choisit.": "Network receivers: interface “{}” missing, Windows chooses.",
+    "Récepteurs en réseau sur : {}": "Network receivers on: {}",
+    "Récepteurs sur : {}": "Receivers on: {}",
+    "Réseau {}": "Network {}",
+    "{} (absente)": "{} (missing)",
+    "⚠ Interface « {} » absente (câble, Wi-Fi ?) : Windows choisit.": "⚠ Interface “{}” missing (cable, Wi-Fi?): Windows chooses.",
+    "⚠ interface « {} » absente : page sur toutes les interfaces": "⚠ interface “{}” missing: page on all interfaces",
+}
+EXACT.update(_T829b)
+TEMPLATES.update(_T829b)

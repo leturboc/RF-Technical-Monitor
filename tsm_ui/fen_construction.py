@@ -96,7 +96,8 @@ class FenConstruction:
         self.notifier = None
         self._notified = set()          # id des alarmes déjà traitées pour l'envoi sur téléphone
         self.web_cfg = dict(on=False, port=WEB_PORT, pin="", password="", views=web_views_norm(None), tech="",
-                            tech_approve=True)          # 🛠 mot de passe Tech + accord sur le PC pour chaque appareil
+                            tech_approve=True,          # 🛠 mot de passe Tech + accord sur le PC pour chaque appareil
+                            iface="", rx_iface="")      # 8.2.9 : interface réseau de la page web / des récepteurs
         self._web_spec = b'{"t":0,"bands":[]}'
         self._web_acks = queue.Queue()      # acquittements reçus de la page web (fil du serveur → fil Qt)
         self._web_hunts = queue.Queue()     # 🔎 chasse commandée depuis un téléphone

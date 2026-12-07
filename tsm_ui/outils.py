@@ -2703,6 +2703,21 @@ class SettingsDialog(QtWidgets.QDialog):
         # --- Connexions et nuit
         cw = QtWidgets.QWidget()
         f = QtWidgets.QVBoxLayout(cw)
+        ifb = QtWidgets.QGroupBox("Cartes réseau (Ethernet, Wi-Fi…)")   # 8.2.9 : Clément, Wisycom sur l'Ethernet + page web sur le Wi-Fi
+        iff = QtWidgets.QFormLayout(ifb)
+        ifs = net_interfaces()
+        self.if_web, self.if_rx = QtWidgets.QComboBox(), QtWidgets.QComboBox()
+        for key, cb, lab, tip in (
+                ("web", self.if_web, "Page web (téléphones) :", "La carte réseau sur laquelle la page web est servie "
+                 "(par exemple le Wi-Fi des téléphones)."),
+                ("rx", self.if_rx, "Récepteurs en réseau :", "La carte réseau des récepteurs Wisycom / Shure / Sennheiser "
+                 "(par exemple l'Ethernet des racks) ; la recherche Wisycom part dessus.")):
+            fill_iface_combo(cb, ifs, o.web_cfg.get("iface" if key == "web" else "rx_iface", ""))
+            cb.setToolTip(tip + "\n" + "« Toutes » = automatique. Le nom de la carte est retenu : si son adresse change, "
+                                       "elle est retrouvée.")
+            cb.activated.connect(lambda *_, k=key, c=cb: o.set_iface(k, c.currentData() or ""))
+            iff.addRow(lab, cb)
+        f.addWidget(ifb)
         for txt, tip, fn in (
                 ("📣 Alertes téléphone et page web…", "ntfy / Telegram, page web pour l'équipe, vue Régie.", o.open_alerts),
                 ("🌙 Mode festival (nuit complète, bilan chaque jour)…", "Reprise auto, pas de veille, bilan du jour.",
