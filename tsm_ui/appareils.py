@@ -449,6 +449,7 @@ class ScanWorker(QtCore.QThread):
     error = Signal(str)
     link = Signal(bool)                            # liaison perdue (False) / retrouvée (True)
     devid = Signal(int)                            # numéro gravé dans le tinySA (« deviceid »), 0 = aucun
+    lnatest = Signal(object)                       # 8.2.6 : {id bande: (F, niveaux sans LNA, niveaux avec)} ou erreur
 
     RETRY_S = 5
 
@@ -473,6 +474,7 @@ class ScanWorker(QtCore.QThread):
         self.cmdq = queue.Queue()
         # statistiques (🩺 diagnostic) : où passe le temps, combien de balayages incomplets / reconnexions
         self.sweep_t = {}                         # id bande -> heure de la dernière mesure (time.time)
+        self.sweep_lna = {}                       # 8.2.6 : id bande -> LNA en marche pendant ce balayage (True/False/None)
         self.stats = dict(segments=0, seg_s=0.0, seg_max=0.0, cycles=0, cycle_s=0.0, short=0, invalid=0,
                           reconnects=0, refused=0, settings_s=0.0, pts=0)
         self._warned = {}                          # message -> dernière fois affiché (pas de répétition chaque cycle)                  # commandes à glisser entre deux bandes (identifier, numéroter)
@@ -624,6 +626,7 @@ class ScanWorker(QtCore.QThread):
                     break
                 if len(res[0]):
                     self.sweep_t[b["id"]] = time.time()   # heure de la MESURE (pas de son traitement par l'interface)
+                    self.sweep_lna[b["id"]] = getattr(self, "_band_lna", None)
                     self.sweep.emit(b["id"], res[0], res[1])
             if not aborted and not self.isInterruptionRequested():
                 dt = time.monotonic() - t0
@@ -652,12 +655,33 @@ class ScanWorker(QtCore.QThread):
                     self.status.emit(self._say("👋 Écran du tinySA : clignotement orange terminé"))
                 except Exception as e:  # noqa: BLE001
                     self.status.emit(self._say(f"👋 Identification impossible : {e}"))
+            elif c[0] == "lnatest":
+                self._lna_test(dev, c[1])
             elif c[0] == "setid":
                 n_ = int(c[1])
                 if dev is not None:
                     dev.try_cmd(f"deviceid {n_}")
                     dev.try_cmd("saveconfig")
                 self.devid.emit(n_)
+
+    def _lna_test(self, dev, bids):
+        """8.2.6 : 🔬 chaque bande demandée balayée LNA coupé puis LNA en marche (même grille) -> signal lnatest."""
+        try:
+            cfg = self.get_cfg()
+            out = {}
+            for b in [b for b in cfg["bands"] if b["enabled"] and (not bids or b["id"] in bids)]:
+                self.status.emit(self._say(f"🔬 Test du LNA : {b['name']}…"))
+                r0 = self._scan_band(dev, b, cfg, force_lna=(False,))
+                r1 = self._scan_band(dev, b, cfg, force_lna=(True,))
+                if r0 is None or r1 is None:
+                    out = {"error": "test interrompu (réglage changé ou arrêt)"}
+                    break
+                out[b["id"]] = (r0[0], r0[1], r1[1], r1[0])
+            self.lnatest.emit(out)
+        except Exception as e:  # noqa: BLE001
+            self.lnatest.emit({"error": str(e)})
+        finally:
+            self.st["front"] = "?"                    # le réglage normal revient au balayage suivant
 
     def _apply_settings(self, dev, cfg):
         """Un réglage n'est retenu comme appliqué QUE si le tinySA l'a accepté (revue de code 7.41 : un refus était
@@ -669,9 +693,16 @@ class ScanWorker(QtCore.QThread):
                 self.stats["refused"] += 1
                 self._warn(f"⚠ Réglage refusé par le tinySA — {msg} : le réglage précédent reste actif, nouvel essai "
                            f"au prochain balayage")
-        front = (cfg["lna"], cfg["att"])
+        # 8.2.6 : LNA / atténuateur réglés bande par bande dans _scan_band (_front)
+
+    def _front(self, dev, cfg, lna):
+        """8.2.6 : LNA par bande (le réglage général sinon). Rien n'est envoyé s'il n'a pas changé."""
+        if lna == "auto":
+            lna = None
+        front = (lna, cfg["att"])
         if front != self.st["front"]:
-            self.st["front"] = front if self._apply_front(dev, cfg) else "?"
+            self.st["front"] = front if self._apply_front(dev, dict(cfg, lna=lna)) else "?"
+        return lna
 
     def _apply_front(self, dev, cfg):
         """LNA + atténuateur (mutuellement exclusifs sur le tinySA)."""
@@ -694,12 +725,19 @@ class ScanWorker(QtCore.QThread):
                        f"nouvel essai au prochain balayage")
         return not fails
 
-    def _scan_band(self, dev, b, cfg):
+    def _scan_band(self, dev, b, cfg, force_lna=None):
         """Balaye une bande en segments. Renvoie None si la config a changé / arrêt demandé."""
         n = max(2, int(b["n"]))
         grid = np.linspace(b["start_hz"], b["stop_hz"], n)
         step = (b["stop_hz"] - b["start_hz"]) / (n - 1)
         seg = 10 ** 7 if self.sdr else (cfg["seg"] or self.seg_auto)     # SDR : une bande d'un coup
+        lna = b.get("lna", cfg["lna"]) if not force_lna else force_lna[0]
+        if lna == "auto":
+            lna = None
+        if dev is not None and not self.sdr:
+            lna = self._front(dev, cfg, lna)
+        self._band_lna = lna                         # posé dans sweep_lna JUSTE avant l'envoi (sinon le balayage
+        #                                              suivant l'écrase avant que l'interface ne l'ait lu)
         plan = segment_plan(n, seg)
         fo, lo = [], []
         for k, (i0, i1) in enumerate(plan):
@@ -722,7 +760,7 @@ class ScanWorker(QtCore.QThread):
                         self._warn(f"⚠ Changement d'entrée refusé — {msg} : l'entrée précédente reste active, nouvel "
                                    f"essai au prochain segment")
                     else:
-                        self.st["front"] = (cfg["lna"], cfg["att"]) if self._apply_front(dev, cfg) else "?"
+                        self.st["front"] = (lna, cfg["att"]) if self._apply_front(dev, dict(cfg, lna=lna)) else "?"
                 if self.ultra and a >= 800e6 and not self.st.get("ultra"):
                     ok, _m = dev.try_cmd("ultra on")       # au-delà de 800 MHz (sans effet si déjà actif)
                     self.st["ultra"] = ok
@@ -733,7 +771,7 @@ class ScanWorker(QtCore.QThread):
                 self.stats["segments"] += 1
                 self.stats["seg_s"] += dt
                 self.stats["pts"] += int(pts)              # 7.56 : vitesse réelle du tinySA (points / s) au 🩺
-                kb = (cfg["rbw"] or 0, int(round((z - a) / max(1, pts - 1) / 1e3)), bool(cfg["lna"] is True))
+                kb = (cfg["rbw"] or 0, int(round((z - a) / max(1, pts - 1) / 1e3)), bool(lna is True))
                 sp = self.stats.setdefault("by", {}).setdefault(kb, [0, 0.0])   # 7.57.1 : vitesse par réglage
                 sp[0] += int(pts)
                 sp[1] += dt
@@ -748,6 +786,11 @@ class ScanWorker(QtCore.QThread):
             else:
                 fr = np.linspace(a, z, pts)
                 lv = self._demo_levels(fr, b, cfg)
+                for fh in cfg.get("demo_hot") or ():      # 8.2.6 : émetteur tout proche (essai du LNA en démo)
+                    wid = max(0.08, 1.5 * float(fr[-1] - fr[0]) / 1e6 / max(1, len(fr) - 1))   # suit le pas
+                    if fr[0] - 3e6 * wid <= fh * 1e6 <= fr[-1] + 3e6 * wid:     # aussi entre deux segments
+                        lv = np.maximum(lv, -24.0 - 14.0 * ((fr / 1e6 - fh) / wid) ** 2)
+                lv = demo_lna(fr / 1e6, lv, lna, self.rng)
                 self.msleep(30 + pts // 10)
             fo.append(fr / 1e6)
             lo.append(lv + cfg["offset"])

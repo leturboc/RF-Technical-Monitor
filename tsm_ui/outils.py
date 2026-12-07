@@ -2793,3 +2793,192 @@ class SettingsDialog(QtWidgets.QDialog):
         if d:
             o.session_cfg["dir"] = d
             self.sess_lbl.setText(d)
+
+
+class LnaTestDialog(QtWidgets.QDialog):
+    """8.2.6 : 🔬 test du préampli (LNA) ICI : chaque bande balayée LNA coupé puis allumé (le tinySA le fait juste
+    entre deux bandes), comparaison (lna_compare, PURE) et conseil applicable en un clic."""
+
+    def __init__(self, owner):
+        super().__init__(owner)
+        self.owner = owner
+        self.setWindowTitle(TR("🔬 Tester le préampli (LNA)"))
+        self.setModal(False)
+        self.res, self.data, self._wait = {}, {}, 0
+        v = QtWidgets.QVBoxLayout(self)
+        intro = QtWidgets.QLabel(
+            "Le tinySA balaye chaque bande deux fois : SANS puis AVEC le LNA. Un vrai signal garde le même "
+            "niveau ; seul le bruit de fond doit baisser. Des pics qui n'existent qu'avec le LNA, ou un bruit qui monte, "
+            "veulent dire qu'il SATURE (émetteur trop proche).")
+        intro.setWordWrap(True)
+        intro.setMinimumHeight(intro.fontMetrics().lineSpacing() * 3)
+        v.addWidget(intro)
+        row = QtWidgets.QHBoxLayout()
+        self.band_combo = QtWidgets.QComboBox()
+        self.band_combo.setToolTip("Quelle bande tester (toutes : un peu plus long).")
+        row.addWidget(QtWidgets.QLabel("Bande :"))
+        row.addWidget(self.band_combo, 1)
+        self.go_btn = QtWidgets.QPushButton("🔬 Lancer le test")
+        self.go_btn.setToolTip("Deux balayages par bande (sans / avec LNA). La surveillance continue ensuite.")
+        self.go_btn.clicked.connect(lambda *_: self.start())
+        row.addWidget(self.go_btn)
+        v.addLayout(row)
+        self.status = QtWidgets.QLabel("")
+        self.status.setWordWrap(True)
+        v.addWidget(self.status)
+        self.table = QtWidgets.QTableWidget(0, 5)
+        self.table.setHorizontalHeaderLabels(["Bande", "Verdict", "Bruit sans → avec", "Faux signaux", "Conseil"])
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.itemSelectionChanged.connect(self.draw)
+        self.table.setToolTip("Choisis une ligne pour voir les deux balayages.")
+        v.addWidget(self.table, 1)
+        self.plot = pg.PlotWidget()
+        self.plot.setLabel("left", "dBm")
+        self.plot.setLabel("bottom", "MHz")
+        self.plot.addLegend(offset=(-10, 10))
+        self.plot.setMinimumHeight(180)
+        self.c_off = self.plot.plot([], [], pen=pg.mkPen("#8e8e93", width=1), name=TR("sans LNA"))
+        self.c_on = self.plot.plot([], [], pen=pg.mkPen(owner.theme.get("curve", "#4fd1c5"), width=1),
+                                   name=TR("avec LNA"))
+        self.spur = pg.ScatterPlotItem(size=9, brush=pg.mkBrush("#ff6b6b"), pen=None)
+        self.plot.addItem(self.spur)
+        v.addWidget(self.plot, 2)
+        bot = QtWidgets.QHBoxLayout()
+        self.apply_btn = QtWidgets.QPushButton("Appliquer le conseil")
+        self.apply_btn.setToolTip("Règle le LNA de la bande choisie comme conseillé.")
+        self.apply_btn.setEnabled(False)
+        self.apply_btn.clicked.connect(lambda *_: self.apply())
+        bot.addWidget(self.apply_btn)
+        hb = QtWidgets.QPushButton("❓ C'est quoi le LNA ?")
+        hb.setToolTip("Explication du préampli et des réglages Auto / bande par bande.")
+        hb.clicked.connect(lambda *_: owner.lna_help())
+        bot.addWidget(hb)
+        bot.addStretch(1)
+        cb = QtWidgets.QPushButton("Fermer")
+        cb.setToolTip("Fermer cette fenêtre.")
+        cb.clicked.connect(self.close)
+        bot.addWidget(cb)
+        v.addLayout(bot)
+        fit_dialog(self, 860, 640)
+        self._fill_bands()
+
+    def showEvent(self, e):
+        self._fill_bands()
+        super().showEvent(e)
+
+    def _fill_bands(self):
+        cur = self.band_combo.currentData()
+        self.band_combo.blockSignals(True)
+        self.band_combo.clear()
+        self.band_combo.addItem(TR("Toutes les bandes balayées"), None)
+        for b in self.owner.scan_bands():
+            if b.get("enabled"):
+                self.band_combo.addItem(b["name"], b["id"])
+        i = self.band_combo.findData(cur) if cur is not None else 0
+        self.band_combo.setCurrentIndex(max(0, i))
+        self.band_combo.blockSignals(False)
+
+    def start(self):
+        o = self.owner
+        if getattr(o, "_zoom", None):
+            self.status.setText(TR("Quitte d'abord le 🔍 Zoom live : le test balaye les bandes entières."))
+            return
+        if not o.is_running():
+            self.status.setText(TR("La surveillance démarre (le test passe par le tinySA)…"))
+            o.toggle_run(auto=True)
+            QtCore.QTimer.singleShot(1500, self._send)
+            return
+        self._send()
+
+    def _send(self):
+        o = self.owner
+        ws = [w for w in (getattr(o, "workers", None) or []) if w is not None and w.isRunning()]
+        if not ws:
+            self.status.setText(TR("Aucun tinySA ne balaye : ▶ Démarrer la surveillance d'abord."))
+            return
+        bid = self.band_combo.currentData()
+        self.res, self.data, self._wait = {}, {}, len(ws)
+        self.table.setRowCount(0)
+        self.go_btn.setEnabled(False)
+        self.status.setText(TR("🔬 Test en cours : deux balayages par bande (sans, puis avec le LNA)…"))
+        for w in ws:
+            try:
+                w.lnatest.connect(self._got, QtCore.Qt.ConnectionType.UniqueConnection)
+            except (RuntimeError, TypeError):
+                pass
+            w.cmdq.put(("lnatest", [bid] if bid is not None else None))
+
+    def _got(self, out):
+        self._wait = max(0, self._wait - 1)
+        if isinstance(out, dict) and out.get("error"):
+            self.status.setText(TR("Test impossible : {}").format(out["error"]))
+        elif isinstance(out, dict):
+            names = {b["id"]: b["name"] for b in self.owner.scan_bands()}
+            for bid, (F, Loff, Lon, Fon) in out.items():
+                r = lna_compare(F, Loff, Lon, F_on=Fon)
+                self.res[bid] = r
+                self.data[bid] = (np.asarray(F), np.asarray(Loff), np.interp(F, Fon, Lon))
+                self.owner._lna_tests[bid] = dict(r, t=time.time(), name=names.get(bid, "?"))
+        if self._wait == 0:
+            self.go_btn.setEnabled(True)
+            self.fill()
+            if self.res and not self.status.text().startswith(TR("Test impossible")):
+                bad = [b for b, r in self.res.items() if r["verdict"] == "overload"]
+                self.status.setText(TR("Test terminé : {} bande(s), {} où le LNA sature.").format(len(self.res),
+                                                                                                    len(bad)))
+                self.owner.log_event(dict(name="LNA · test", freq=0, note=" · ".join(
+                    f"{self.table.item(i, 0).text()} : {self.table.item(i, 1).text()}"
+                    for i in range(self.table.rowCount()))), 0.0, "RÉGLAGE")
+
+    def fill(self):
+        names = {b["id"]: b["name"] for b in self.owner.scan_bands()}
+        self.table.setRowCount(0)
+        for bid, r in self.res.items():
+            i = self.table.rowCount()
+            self.table.insertRow(i)
+            vt, tone = LNA_VERDICTS.get(r["verdict"], LNA_VERDICTS["unsure"])
+            fl = (f"{r['floor_off']:.0f} → {r['floor_on']:.0f} dBm" if r.get("floor_off") is not None else "—")
+            adv = lna_advice(r["verdict"])[1]
+            cells = [names.get(bid, "?"), TR(vt), fl, str(len(r["spurs"])), TR(adv)]
+            for c, t in enumerate(cells):
+                it = QtWidgets.QTableWidgetItem(t)
+                it.setData(Qt.ItemDataRole.UserRole, bid)
+                it.setToolTip(lna_compare_text(r, TR))
+                if c == 1:
+                    it.setForeground(QtGui.QColor(self.owner.tone_color(tone) if tone in ("ok", "bad", "warn") else "#8e8e93"))
+                self.table.setItem(i, c, it)
+        self.table.resizeColumnsToContents()
+        if self.table.rowCount():
+            self.table.selectRow(0)
+
+    def _bid(self):
+        r = self.table.currentRow()
+        it = self.table.item(r, 0) if r >= 0 else None
+        return it.data(Qt.ItemDataRole.UserRole) if it is not None else None
+
+    def draw(self):
+        bid = self._bid()
+        d = self.data.get(bid)
+        if d is None:
+            self.apply_btn.setEnabled(False)
+            return
+        F, Loff, Lon = d
+        self.c_off.setData(F, Loff)
+        self.c_on.setData(F, Lon)
+        sp = self.res[bid]["spurs"]
+        self.spur.setData([x[0] for x in sp], [x[1] for x in sp])
+        v, _t = lna_advice(self.res[bid]["verdict"])
+        self.apply_btn.setEnabled(v is not None)
+        self.apply_btn.setText(TR("Appliquer : LNA {} sur cette bande").format(
+            {False: "OFF", True: "ON", "auto": "Auto"}.get(v, "?")) if v is not None else TR("Appliquer le conseil"))
+
+    def apply(self):
+        bid = self._bid()
+        if bid is None or bid not in self.res:
+            return
+        v, _t = lna_advice(self.res[bid]["verdict"])
+        if v is not None:
+            self.owner.set_band_lna(bid, v)

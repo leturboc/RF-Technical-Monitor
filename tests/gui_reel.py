@@ -739,6 +739,63 @@ if win.is_running():
     win.apply_points()
     wait(1500)
 
+# 8.2.6 : préampli (LNA) — émetteur proche simulé en démo : alerte, Auto qui coupe, test avec / sans, bande par bande
+if win.is_running():
+    _lna0 = win.lna_general()
+    _off0 = win.offset_spin.value()
+    import copy as _copy                                  # l'émetteur simulé ne doit pas rester dans les scans / max hold
+    _lna_keep = _copy.deepcopy((win.site_scans, win.site_mh, win._site_base, win._site_mh_t0, win.maxhold))
+    win.offset_spin.setValue(_off0 - float(win.get_cfg(0).get("offset") or 0.0))   # offset d'un test plus haut : à 0
+    _bh = next((b for b in win.scan_bands() if win._scan_now(b)), None)
+    win._demo_hot = [round((_bh["start"] + _bh["stop"]) / 2, 1)] if _bh else [606.0]   # dans une bande balayée
+    win.set_lna(True)
+    _t0 = time.time()
+    while not win.lna_hot_now() and time.time() - _t0 < 12:
+        wait(300)
+    check("LNA forcé + émetteur proche : saturation vue", bool(win.lna_hot_now()),
+          f"{win._lna_used} hot={win._demo_hot} offset={win.get_cfg(0).get('offset')}")
+    check("LNA : « Prêt ? » le dit", any(c["key"] == "lna" and c["level"] == "bad"
+                                         for c in m.ready_checks(win.ready_info())))
+    wait(300)
+    check("LNA : bouton en alerte", "⚠" in win.lna_btn.text(), win.lna_btn.text())
+    step("LNA en Auto (proposition)", win.lna_auto_all)
+    _t0 = time.time()
+    while not win._lna_auto and time.time() - _t0 < 10:
+        wait(300)
+    wait(2500)
+    _la = next(iter(win._lna_auto.values()), None)
+    check("LNA Auto : coupé près de l'émetteur", _la is not None and not _la.on, getattr(_la, "why", ""))
+    check("LNA Auto : bouton", "Auto" in win.lna_btn.text(), win.lna_btn.text())
+    step("LNA : fenêtre de test", win.open_lna_test)
+    _ld = win._lnatest
+    if _ld is not None:
+        _ld.band_combo.setCurrentIndex(1 if _ld.band_combo.count() > 1 else 0)
+        _ld.start()
+        _t0 = time.time()
+        while not _ld.table.rowCount() and time.time() - _t0 < 30:
+            wait(400)
+        check("LNA test : résultat", _ld.table.rowCount() >= 1, _ld.status.text())
+        if _ld.table.rowCount():
+            check("LNA test : saturation reconnue", "sature" in _ld.table.item(0, 1).text(),
+                  _ld.table.item(0, 1).text())
+            shot(_ld, "lna_test")
+            _bid = _ld._bid()
+            _ld.apply()
+            _bb = next((b for b in win.bands if b["id"] == _bid), {})
+            check("LNA test : conseil appliqué à la bande (OFF)", _bb.get("lna") is False, str(_bb.get("lna")))
+            win.set_band_lna(_bid, None)
+        _ld.close()
+    win._build_lna_menu()
+    check("LNA : menu bande par bande", any("Bande par bande" in a.text() for a in win.lna_menu.actions()))
+    win._demo_hot = []
+    win.set_lna(_lna0, quiet=True)
+    win._lna_auto.clear()
+    wait(800)
+    win.offset_spin.setValue(_off0)
+    win.reset_max()
+    (win.site_scans, win.site_mh, win._site_base, win._site_mh_t0, _mh) = _lna_keep
+    win.maxhold.update(_mh)
+
 QtGui.QDesktopServices.openUrl = staticmethod(lambda *a, **k: True)
 step("diagnostic tinySA", win.open_diag)
 _dd = win.log_dir / "diagnostic"

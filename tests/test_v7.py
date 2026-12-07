@@ -2077,5 +2077,40 @@ check("partout : résumé", "écart 30 dB" in ns["level_everywhere_text"](_ev, 6
 check("partout : rien mesuré", "aucun scan" in ns["level_everywhere_text"](ns["level_everywhere"](_docs[2:], 600.0), 600.0),
       True)
 
+
+# 8.2.6 : LNA (préampli) — comparaison avec / sans, mode Auto, effet en démo
+_rg = np.random.default_rng(3)
+_F = np.arange(470.0, 520.0, 0.05)
+_off = -98 + _rg.normal(0, 0.8, len(_F)); _off[np.abs(_F - 490.0) < 0.04] = -70.0
+_on = _off.copy(); _on[_on < -88] -= 10.0
+_r = ns["lna_compare"](_F, _off, _on)
+check("LNA : utile quand le bruit baisse sans faux signal", _r["verdict"], "useful")
+check("LNA : gain de bruit ≈ 10 dB", round(_r["gain"]), 10)
+_sat = ns["demo_lna"](_F, np.where(np.abs(_F - 500.0) < 0.04, -25.0, _off), True, np.random.default_rng(1))
+_sat0 = np.where(np.abs(_F - 500.0) < 0.04, -25.0, _off)
+_r2 = ns["lna_compare"](_F, _sat0, _sat)
+check("LNA : saturation reconnue (émetteur proche)", _r2["verdict"], "overload")
+check("LNA : faux signaux trouvés", len(_r2["spurs"]) >= 3, True)
+_flat = _off + _rg.normal(0, 0.3, len(_F))
+check("LNA : sans intérêt si le bruit ne bouge pas", ns["lna_compare"](_F, _off, _flat)["verdict"], "neutral")
+check("LNA : réglages lus", [ns["lna_norm"](x) for x in ("auto", "on", "OFF", None, 3)], ["auto", True, False, None, None])
+check("LNA : la bande prime sur le général", (ns["band_lna"](False, "auto"), ns["band_lna"](None, True)), (False, True))
+_A = ns["LnaAuto"]()
+check("LNA auto : essai après un balayage calme", _A.feed(_F, _off, False, 0.0)[0], "probe")
+check("LNA auto : gardé si propre", _A.feed(_F, _on, True, 2.0)[0], "kept")
+_hot = _on.copy(); _hot[100] = -30.0
+check("LNA auto : coupé par un signal trop fort", _A.feed(_F, _hot, True, 4.0)[0], "off")
+check("LNA auto : pas de nouvel essai tout de suite", _A.feed(_F, _off, False, 10.0), None)
+check("LNA auto : nouvel essai après attente + calme", _A.feed(_F, _off, False, 100.0) is None
+      and _A.feed(_F, _off, False, 200.0)[0] == "probe", True)
+_B = ns["LnaAuto"](); _B.feed(_F, _sat0, False, 0.0)
+check("LNA auto : jamais essayé près d'un émetteur fort", _B.on, False)
+_C = ns["LnaAuto"](); _C.feed(_F, _off, False, 0.0)
+_sp = ns["demo_lna"](_F, _off, True); _sp[np.abs(_F - 505.0) < 0.06] = -62.0; _sp[np.abs(_F - 507.0) < 0.06] = -61.0
+_sp[np.abs(_F - 511.0) < 0.06] = -63.0
+check("LNA auto : faux signaux à l'essai -> recoupé", _C.feed(_F, _sp, True, 2.0)[0], "off")
+check("LNA : alerte bande chaude", ns["lna_hot"]([("UHF", True, _F, _hot), ("VHF", False, _F, _hot)]),
+      [("UHF", -30.0, float(_F[100]))])
+
 print("\nÉCHECS:", fails)
 sys.exit(1 if fails else 0)

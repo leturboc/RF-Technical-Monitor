@@ -925,6 +925,10 @@ class FenListe:
             return
         self.partial_data.pop(bid, None)
         if bid != ZOOM_ID:
+            try:
+                self._lna_feed(bid, f, l)            # 8.2.6 : LNA auto / alerte (balayage brut, avant fusion)
+            except Exception:  # noqa: BLE001
+                pass
             f, l = self._site_feed(bid, f, l)
             if self.diversity_on():
                 f, l = self._div_feed(bid, f, l)

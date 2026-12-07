@@ -345,6 +345,8 @@ from tsm_core import (  # noqa: F401
     resource_view, retention_pick, rf_audio_diag, rf_diag_summary, rf_diagnose, rf_linear_text, rf_mode_norm,
     rgb_to_hex, rt_frames, rt_freqs, rt_useful, rx_all, rx_band, rx_custom_dump, rx_custom_norm, rx_from_library,
     rx_help_html, rx_library_find, rx_profile, rx_set_custom, s_meter, safe_filename, sat_level, scales_help_html,
+    LNA_CHOICES, LNA_BAND_CHOICES, LNA_OFF_DBM, LNA_ON_DBM, LNA_VERDICTS, LnaAuto, band_lna, demo_lna, lna_advice,
+    lna_compare, lna_compare_text, lna_hot, lna_norm,
     scan_changes, scan_check, scan_crop, scan_csv, scan_gaps, scan_peaks, scan_segments, scan_step_khz,
     scan_uniform, scan_unit_scale, scan_write, scene_timeline, sched_on, scope_match, screen_plan_fit,
     screen_preset, screen_rf_mode, screens_norm, screens_used, sdr_auto_norm, sdr_bin_hz, sdr_carrier,

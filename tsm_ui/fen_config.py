@@ -137,7 +137,9 @@ class FenConfig:
                 a, b = self._zoom
                 n = zoom_points(b - a, c.get("zpts"), c["points"])
                 step_khz = (b - a) * 1000.0 / (n - 1)
-                bands = [dict(id=ZOOM_ID, name="Zoom", start_hz=a * 1e6, stop_hz=b * 1e6, n=n, enabled=True)]
+                bz = next((x for x in self.scan_bands() if x["start"] <= (a + b) / 2 <= x["stop"]), None)
+                bands = [dict(id=ZOOM_ID, name="Zoom", start_hz=a * 1e6, stop_hz=b * 1e6, n=n, enabled=True,
+                              lna=self.band_lna_eff(bz) if bz else self.band_lna_eff({}))]
                 rbw = c["zrbw"] if c["zrbw"] is not None else auto_rbw(step_khz)
                 ids, lm = self.dev_list(), self.live_mask()
                 pref = self.zoom_dev if self.zoom_dev in ids else 0     # chasse : le tinySA choisi (ex. celui du Pi)
@@ -145,12 +147,14 @@ class FenConfig:
                 if dev != zdev:
                     # le zoom live est fait par un seul tinySA ; l'autre continue de surveiller toutes les bandes
                     bands = [dict(id=b["id"], name=b["name"], start_hz=b["start"] * 1e6, stop_hz=b["stop"] * 1e6,
-                                  n=self._npts(b), enabled=True) for b in self.scan_bands() if b["enabled"]]
+                                  n=self._npts(b), enabled=True, lna=self.band_lna_eff(b))
+                             for b in self.scan_bands() if b["enabled"]]
                     rbw = c["rbw"]
             else:
                 asg = self.band_devices()
                 bands = [dict(id=b["id"], name=b["name"], start_hz=b["start"] * 1e6, stop_hz=b["stop"] * 1e6,
-                              n=self._npts(b), enabled=self._scan_now(b)) for b in self.scan_bands()
+                              n=self._npts(b), enabled=self._scan_now(b), lna=self.band_lna_eff(b))
+                         for b in self.scan_bands()
                          if asg.get(b["id"], 0) in (dev, -1)]
                 rbw = c["rbw"]
             freqs = [w["freq"] for w in self.watch if not w.get("bw")]
@@ -162,7 +166,7 @@ class FenConfig:
                 plan = None
             return dict(bands=bands, rbw=rbw, input=c["input"], lna=c["lna"], att=c["att"],
                         offset=off, seg=c["seg"], demo_freqs=freqs, demo_blocks=blocks, ver=self._ver,
-                        demo_plan=plan)
+                        demo_plan=plan, demo_hot=list(getattr(self, "_demo_hot", ()) or ()))
 
     def _load_config(self):
         data = {}
@@ -219,6 +223,8 @@ class FenConfig:
                 self._append_band(b["name"], float(b["start"]), float(b["stop"]),
                                   float(b["step"]), bool(b.get("enabled", True)),
                                   dv if dv in (0, 1) else None)
+                if lna_norm(b.get("lna")) is not None:      # 8.2.6 : LNA propre à la bande
+                    self.bands[-1]["lna"] = lna_norm(b.get("lna"))
             except Exception:
                 pass
         if not self.bands:
@@ -322,11 +328,17 @@ class FenConfig:
                     combo.setCurrentIndex(i)
 
         for combo, key in [(self.points_combo, "points"), (self.rbw_combo, "rbw"), (self.zrbw_combo, "zrbw"), (self.zpts_combo, "zpts"),
-                           (self.input_combo, "input"), (self.lna_combo, "lna"), (self.att_combo, "att"),
+                           (self.input_combo, "input"), (self.att_combo, "att"),
                            (self.seg_combo, "seg"), (self.mark_combo, "mark"), (self.persist_combo, "persist"),
                            (self.occ_combo, "occ_minutes"), (self.country_combo, "country"),
                            (self.baud_combo, "baud")]:
             setc(combo, key)
+        if "lna" in data:                              # 8.2.6 : findData(None) ne marche pas -> à la main
+            v_ = lna_norm(data["lna"])
+            for i_ in range(self.lna_combo.count()):
+                if self.lna_combo.itemData(i_) == v_ and (v_ is not None or self.lna_combo.itemData(i_) is None):
+                    self.lna_combo.setCurrentIndex(i_)
+                    break
         sel_ = data.get("points_sel", 0)               # pas encore de choix enregistré : ⚡ Auto équilibré
         if sel_ in AUTO_BUDGET:
             self.points_combo.setCurrentIndex(self.points_combo.findData(sel_))

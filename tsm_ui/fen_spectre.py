@@ -1454,3 +1454,214 @@ class FenSpectre:
         b.setModal(False)
         b.show()
         self._guide_box = b
+
+    # ------------------------------------------------------------ 8.2.6 : préampli (LNA) du tinySA
+    # Clément : « le LNA m'a foutu la zone près de mes antennes d'émission, mais c'est intéressant quand même ».
+    # Réglage général (Auto / ON / OFF / Inchangé) + bande par bande, mode Auto (LnaAuto, PURE), 🔬 test avec / sans,
+    # alerte quand un LNA forcé sature. Le worker règle le LNA bande par bande (ScanWorker._front).
+    def lna_general(self):
+        return lna_norm(self.lna_combo.currentData())
+
+    def band_lna_mode(self, b):
+        return band_lna((b or {}).get("lna"), self.lna_general())
+
+    def band_lna_eff(self, b):
+        """Ce que le tinySA doit faire sur cette bande : True / False / None (ne rien envoyer)."""
+        m = self.band_lna_mode(b)
+        if m == "auto":
+            a = self._lna_auto.get((b or {}).get("id"))
+            return bool(a is not None and a.on)
+        return m
+
+    def set_lna(self, v, quiet=False):
+        v = lna_norm(v)
+        for i in range(self.lna_combo.count()):
+            if self.lna_combo.itemData(i) == v and (v is not None or self.lna_combo.itemData(i) is None):
+                self.lna_combo.setCurrentIndex(i)
+                break
+        self._lna_hint_off()
+        self._update_lna_btn()
+        if not quiet:
+            self.set_status(TR("Préampli (LNA) : {}").format(TR(dict(LNA_CHOICES).get(v, "?"))))
+
+    def set_band_lna(self, bid, v):
+        b = next((x for x in self.bands if x["id"] == bid), None)
+        if b is None:
+            return
+        v = lna_norm(v)
+        with self.lock:
+            if v is None:
+                b.pop("lna", None)
+            else:
+                b["lna"] = v
+        self._lna_auto.pop(bid, None)
+        self._bump()
+        self._lna_hint_off()
+        self._update_lna_btn()
+        self.set_status(TR("LNA sur « {} » : {}").format(b["name"], TR(dict(LNA_BAND_CHOICES).get(v, "?"))))
+
+    def _lna_hint_off(self):
+        hb = getattr(self, "hint_bar", None)
+        if hb is not None and hb.key == "lna":
+            hb.key = None                         # réglé ailleurs : le bandeau s'en va (et pourra revenir)
+            hb.setVisible(False)
+
+    def lna_auto_all(self):
+        """Proposition : LNA en Auto partout (les bandes forcées sur ON reviennent au réglage général)."""
+        with self.lock:
+            for b in self.bands:
+                if b.get("lna") is True:
+                    b.pop("lna", None)
+        self.set_lna("auto")
+        self._bump()
+
+    def lna_off_all(self):
+        with self.lock:
+            for b in self.bands:
+                if b.get("lna") is True:
+                    b.pop("lna", None)
+        self.set_lna(False)
+        self._bump()
+
+    def lna_state_text(self, b):
+        """Une ligne d'état de la bande pour le menu / le test."""
+        m = self.band_lna_mode(b)
+        used = self._lna_used.get(b["id"])
+        if m == "auto":
+            a = self._lna_auto.get(b["id"])
+            return TR("LNA en Auto : {}").format(TR(a.why) if a is not None else TR("pas encore mesuré"))
+        txt = {True: "ON", False: "OFF", None: "inchangé (réglage du tinySA)"}.get(m, "?")
+        if used is True and b["id"] in self.latest:
+            mx = float(np.nanmax(self.latest[b["id"]][1])) if len(self.latest[b["id"]][1]) else -200.0
+            if mx >= LNA_OFF_DBM:
+                return TR("{} · ⚠ signal à {} : le LNA sature").format(TR(txt), self.lvl(mx, suffix=True))
+        return TR(txt)
+
+    def _update_lna_btn(self):
+        btn = getattr(self, "lna_btn", None)
+        if btn is None:
+            return
+        g = self.lna_general()
+        bands = [b for b in self.scan_bands() if b.get("enabled")]
+        hot = self.lna_hot_now()
+        effs = [self.band_lna_eff(b) for b in bands] or [self.band_lna_eff({})]
+        auto = any(self.band_lna_mode(b) == "auto" for b in bands) or (not bands and g == "auto")
+        if hot:
+            txt = "LNA ⚠"
+        elif all(e is None for e in effs):
+            txt = "LNA"
+        else:
+            st = (TR("en marche") if all(e is True for e in effs) else
+                  TR("coupé") if all(e is not True for e in effs) else TR("mixte"))
+            txt = (TR("LNA Auto · {}") if auto else "LNA · {}").format(st)
+        btn.setText(txt)
+        if hot:
+            btn.setStyleSheet("QToolButton { color: #ff6b6b }")
+        else:
+            btn.setStyleSheet("")
+
+    def lna_hot_now(self):
+        """[(bande, dBm, MHz)] : LNA en marche et signal trop fort (dernier balayage)."""
+        rows = []
+        for b in self.scan_bands():
+            lat = self.latest.get(b["id"])
+            if lat is not None and b.get("enabled") and self.band_lna_mode(b) != "auto":   # Auto : déjà géré
+                rows.append((b["name"], self._lna_used.get(b["id"]), lat[0], lat[1]))
+        try:
+            return lna_hot(rows)
+        except Exception:  # noqa: BLE001
+            return []
+
+    def _lna_feed(self, bid, f, l):
+        """Chaque balayage d'une bande : LNA utilisé (dit par le worker), mode Auto, alerte d'un LNA forcé qui sature."""
+        try:
+            used = (getattr(self.sender(), "sweep_lna", None) or {}).get(bid)
+        except Exception:  # noqa: BLE001
+            used = None
+        prev = self._lna_used.get(bid, "?")
+        self._lna_used[bid] = used
+        b = next((x for x in self.bands if x["id"] == bid), None)
+        if b is None or not len(l):
+            return
+        if prev != "?" and (prev is True) != (used is True):
+            self._lna_floor_reset(b)
+        mode = self.band_lna_mode(b)
+        if mode == "auto":
+            a = self._lna_auto.setdefault(bid, LnaAuto())
+            ev = a.feed(f, l, used is True, time.time())
+            if ev:
+                kind, why = ev
+                self.set_status(TR("LNA de « {} » : {}").format(b["name"], TR(why)))
+                if kind in ("off", "kept"):
+                    self.log_event(dict(name=f"LNA · {b['name']}", freq=0, note=why), 0.0, "RÉGLAGE")
+                self._update_lna_btn()
+            return
+        if used is True and float(np.nanmax(l)) >= LNA_OFF_DBM:
+            QtCore.QTimer.singleShot(0, self._update_lna_btn)    # après la mise à jour de latest (on_sweep)
+            if "lna" not in self._hints_done and not self.hint_bar.isVisible():
+                k = int(np.nanargmax(l))
+                self.show_hint("lna", TR("⚠ Le préampli (LNA) sature sur « {} » : signal à {} vers {} MHz. Le tinySA "
+                                         "fabrique alors de faux signaux et son bruit monte.").format(
+                    b["name"], self.lvl(float(l[k]), suffix=True), f"{float(f[k]):.3f}"),
+                    [("LNA en Auto", "lna_auto_all"), ("Couper le LNA", "lna_off_all")])
+
+    def _lna_floor_reset(self, b):
+        """Le LNA vient de basculer sur cette bande : le bruit de fond a bougé d'environ 10 dB d'un coup. Le bruit appris
+        par le seuil auto (qui remonte en 10 min) est oublié, sinon des « occupé » partout pendant 10 minutes."""
+        for w in self.watch:
+            if b["start"] <= w["freq"] <= b["stop"]:
+                w.pop("afl", None)
+                w.pop("afl_t", None)
+        self._acurve = None
+
+    def _build_lna_menu(self):
+        m = self.lna_menu
+        m.clear()
+        m.addSection(TR("Préampli (LNA) du tinySA"))
+        g = self.lna_general()
+        grp = QtGui.QActionGroup(m)
+        for v, t in LNA_CHOICES:
+            a = m.addAction(t)
+            a.setCheckable(True)
+            a.setChecked(g == v and (v is not None or g is None))
+            grp.addAction(a)
+            a.triggered.connect(lambda *_, v=v: self.set_lna(v))
+        bands = [b for b in self.scan_bands() if b.get("enabled")]
+        if bands:
+            m.addSection(TR("Bande par bande"))
+            for b in bands:
+                sm = m.addMenu(f"{b['name']} — {self.lna_state_text(b)}")
+                gb = QtGui.QActionGroup(sm)
+                for v, t in LNA_BAND_CHOICES:
+                    a = sm.addAction(t)
+                    a.setCheckable(True)
+                    cur = lna_norm(b.get("lna"))
+                    a.setChecked(cur == v and (v is not None or cur is None))
+                    gb.addAction(a)
+                    a.triggered.connect(lambda *_, bid=b["id"], v=v: self.set_band_lna(bid, v))
+        m.addSeparator()
+        a = m.addAction("🔬 Tester le LNA ici (avec / sans)…")
+        a.setToolTip("Deux balayages de chaque bande, LNA coupé puis allumé, comparés : utile, sans intérêt ou "
+                     "saturé (faux signaux).")
+        a.triggered.connect(lambda *_: self.open_lna_test())
+        a = m.addAction("❓ C'est quoi le LNA ?")
+        a.triggered.connect(lambda *_: self.lna_help())
+
+    def lna_help(self):
+        QtWidgets.QMessageBox.information(self, TR("Préampli (LNA)"), TR(
+            "Le LNA est un petit amplificateur à l'entrée du tinySA. Il fait baisser le bruit de fond (≈ 10 dB) : les "
+            "signaux faibles (un micro loin, une réserve qui se fait polluer doucement) deviennent visibles.\n\n"
+            "Revers : près d'un émetteur fort (ears, émetteur à quelques mètres, rack d'antennes), l'étage suivant du "
+            "tinySA SATURE. Il fabrique alors lui-même de faux signaux (intermod interne) et son bruit de fond remonte : "
+            "les mesures sont fausses.\n\n"
+            "• Auto : le LNA est coupé dès qu'un signal dépasse environ −40 dBm, puis réessayé quand c'est calme, en "
+            "comparant avec / sans (il n'est gardé que si rien ne sature).\n"
+            "• Bande par bande : par exemple coupé sur l'UHF où sont tes émetteurs, allumé ailleurs.\n"
+            "• 🔬 Tester : compare tout de suite deux balayages, sans puis avec le LNA, et te dit quoi faire."))
+
+    def open_lna_test(self):
+        if self._lnatest is None:
+            self._lnatest = LnaTestDialog(self)
+        self._lnatest.show()
+        self._lnatest.raise_()
+        self._lnatest.activateWindow()

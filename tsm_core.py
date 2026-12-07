@@ -13504,6 +13504,16 @@ def ready_checks(i):
             f"Le tinySA reçoit un signal très fort ({i.get('sat_dbm', 0):.0f} dBm) : ses mesures peuvent être fausses "
             "(niveaux écrasés, faux signaux). Éloigne l'antenne des émetteurs, coupe le LNA, ou ajoute de "
             "l'atténuation.", "open_measure")
+    hot = i.get("lna_hot") or []
+    if hot:
+        who = ", ".join(f"{n} ({v:.0f} dBm à {f:.3f} MHz)" for n, v, f in hot[:3])
+        add("lna", "bad", "Le préampli (LNA) sature",
+            f"LNA en marche et signal trop fort : {who}. Le tinySA fabrique de faux signaux et son bruit monte. "
+            "Passe le LNA en Auto (il se coupe tout seul) ou coupe-le sur cette bande.", "lna_auto_all")
+    elif i.get("lna_mode") is True and i.get("running"):
+        add("lna", "info", "Préampli (LNA) toujours en marche",
+            "En Auto, il se couperait tout seul près d'un émetteur fort. 🔬 Le test avec / sans LNA dit s'il aide ici.",
+            "open_lna_test")
     low = i.get("low_snr") or []
     if low:
         who = ", ".join(low[:4]) + (" …" if len(low) > 4 else "")
@@ -13779,8 +13789,9 @@ def rf_diagnose(i):
         add("sat", "bad" if sat == "bad" else "warn", "Signal très fort : risque de saturation",
             f"Le tinySA reçoit jusqu'à {fmt(i['sat_dbm'])}. Au-delà de ce niveau il peut se saturer : faux signaux "
             "(intermod créée par le tinySA lui-même), bruit de fond qui monte, niveaux faux.",
-            "Coupe le préampli (LNA) si il est en marche, ajoute de l'atténuation, ou éloigne l'antenne de l'émetteur "
-            "le plus fort (souvent un émetteur ears / un rack de récepteurs).", "open_measure")
+            "Coupe le préampli (LNA) si il est en marche (ou mets-le en Auto, bouton LNA du spectre), ajoute de "
+            "l'atténuation, ou éloigne l'antenne de l'émetteur le plus fort (souvent un émetteur ears / un rack de "
+            "récepteurs).", "open_lna_test" if lna else "open_measure")
     # --- bruit de fond général
     rbw = i.get("rbw") or i.get("rbw_est")
     exp = expected_floor(rbw, lna)
@@ -16358,6 +16369,270 @@ def mod_quiz_score(answers, truth):
     """Score du quiz : answers / truth = listes de noms -> (bonnes, total, [bon ?])."""
     ok = [a == t for a, t in zip(answers, truth)]
     return sum(ok), len(truth), ok
+
+
+# ---------------------------------------------------------------- 8.2.6 : préampli (LNA) du tinySA
+# Clément (07/12/2026) : « le LNA m'a foutu la zone, pas loin de mes antennes d'émission en 50 mW : beaucoup de bruit,
+# plus clean coupé ; mais c'est intéressant le LNA ». Un émetteur proche (≈ −20 dBm à l'entrée) + LNA (≈ +20 dB) =
+# l'étage suivant du tinySA sature : il FABRIQUE des faux signaux (intermod interne) et son bruit de fond monte.
+# Le tinySA corrige normalement ses niveaux du gain du LNA : un vrai signal garde le même niveau avec ou sans LNA,
+# seul le bruit de fond doit baisser. C'est ce que compare lna_compare. Seuils = CHOIX DE CLAUDE, pas mesurés sur
+# un vrai tinySA Ultra (à caler avec les 🩺 diagnostics de Clément).
+LNA_CHOICES = (("auto", "Auto (coupé si un signal est trop fort)"), (True, "ON (toujours)"), (False, "OFF (jamais)"),
+               (None, "Inchangé (réglage du tinySA)"))
+LNA_BAND_CHOICES = ((None, "Comme le réglage général"), ("auto", "Auto"), (True, "ON"), (False, "OFF"))
+LNA_OFF_DBM = -40.0          # LNA en marche + signal plus fort que ça = risque de saturation -> coupé (auto) / alerte
+LNA_ON_DBM = -45.0           # LNA coupé : réessayé seulement si tout reste sous ce niveau (5 dB de marge)
+LNA_CALM_S = 60.0            # ... depuis au moins ça (après un échec)
+LNA_RETRY_S = (120.0, 600.0, 1800.0)   # attente avant de réessayer, qui s'allonge à chaque échec
+LNA_SPUR_DB = 8.0            # pic plus fort d'au moins 8 dB AVEC le LNA = faux signal fabriqué par la saturation
+LNA_SHIFT_DB = 3.0           # vrai signal fort dont le niveau bouge de plus de 3 dB = compression
+LNA_GAIN_MIN = 3.0           # bruit de fond qui baisse d'au moins 3 dB = le LNA aide vraiment
+LNA_VERDICTS = {
+    "useful": ("✔ LNA utile ici", "ok"),
+    "neutral": ("○ LNA sans intérêt ici", "info"),
+    "unsure": ("? À revérifier", "warn"),
+    "overload": ("✕ Le LNA sature ici", "bad"),
+}
+
+
+GLOSSARY += [("Préampli (LNA)",
+              "Petit amplificateur à l'entrée du tinySA : le bruit de fond baisse (≈ 10 dB), les signaux faibles se voient. "
+              "Près d'un émetteur fort, le tinySA sature avec lui (faux signaux, bruit qui monte). En Auto, l'appli le "
+              "coupe toute seule ; bouton LNA du spectre, avec un 🔬 test avec / sans.")]
+
+
+def lna_norm(v):
+    """Réglage LNA lu d'une config : True | False | None (inchangé) | "auto"."""
+    if v is True or v is False or v is None:
+        return v
+    if isinstance(v, str):
+        x = v.strip().lower()
+        if x == "auto":
+            return "auto"
+        if x in ("on", "true", "1", "oui"):
+            return True
+        if x in ("off", "false", "0", "non"):
+            return False
+    return None
+
+
+def band_lna(band_value, global_value):
+    """Réglage effectif d'une bande : le sien s'il en a un, sinon le réglage général."""
+    b = lna_norm(band_value)
+    return b if b is not None else lna_norm(global_value)
+
+
+def _lna_runs(mask):
+    """Plages contiguës [i0, i1) où mask est vrai."""
+    out, i0 = [], None
+    for i, m in enumerate(list(mask) + [False]):
+        if m and i0 is None:
+            i0 = i
+        elif not m and i0 is not None:
+            out.append((i0, i))
+            i0 = None
+    return out
+
+
+def lna_compare(F, Loff, Lon, F_on=None):
+    """Deux balayages de la même bande, LNA coupé (Loff) puis allumé (Lon) -> dict :
+    verdict (useful | neutral | unsure | overload), floor_off / floor_on (20ᵉ centile), gain (baisse du bruit, dB),
+    spurs [(MHz, dBm avec, dBm sans)] = pics qui n'existent qu'avec le LNA, shifts [(MHz, avec, sans)] = vrais
+    signaux forts dont le niveau a bougé, max_off / max_on, reasons (phrases)."""
+    F = np.asarray(F, float)
+    Loff = np.asarray(Loff, float)
+    Lon = np.asarray(Lon, float)
+    if F_on is not None and (len(F_on) != len(F) or np.max(np.abs(np.asarray(F_on, float) - F)) > 1e-6):
+        Lon = np.interp(F, np.asarray(F_on, float), Lon)
+    ok = np.isfinite(Loff) & np.isfinite(Lon)
+    res = dict(verdict="unsure", floor_off=None, floor_on=None, gain=0.0, spurs=[], shifts=[], max_off=None,
+               max_on=None, reasons=[])
+    if ok.sum() < 10 or len(Loff) != len(F) or len(Lon) != len(F):
+        res["reasons"].append("Pas assez de points pour comparer.")
+        return res
+    fo, fn = float(np.percentile(Loff[ok], 20)), float(np.percentile(Lon[ok], 20))
+    res.update(floor_off=fo, floor_on=fn, gain=fo - fn, max_off=float(np.max(Loff[ok])), max_on=float(np.max(Lon[ok])))
+    lo = np.where(ok, Loff, -999.0)
+    ln = np.where(ok, Lon, -999.0)
+    for i0, i1 in _lna_runs((ln - lo >= LNA_SPUR_DB) & (ln >= fn + 10.0)):
+        k = i0 + int(np.argmax(ln[i0:i1]))
+        res["spurs"].append((float(F[k]), float(ln[k]), float(lo[k])))
+    for i0, i1 in _lna_runs(lo >= fo + 20.0):
+        a, b = float(np.max(lo[i0:i1])), float(np.max(ln[i0:i1]))
+        if abs(b - a) > LNA_SHIFT_DB and b >= fn + 15.0:   # disparu avec le LNA = il s'est éteint, pas compressé
+            k = i0 + int(np.argmax(lo[i0:i1]))
+            res["shifts"].append((float(F[k]), b, a))
+    r = res["reasons"]
+    over = False
+    if res["max_on"] >= LNA_OFF_DBM:
+        over = True
+        r.append(f"Signal très fort avec le LNA : {res['max_on']:.0f} dBm (le tinySA sature vers {LNA_OFF_DBM:.0f} dBm "
+                 "avec le LNA).")
+    if len(res["spurs"]) >= 3:
+        over = True
+        r.append(f"{len(res['spurs'])} faux signaux n'apparaissent qu'avec le LNA (intermod fabriquée par le tinySA).")
+    if fn > fo + 1.0:
+        over = True
+        r.append(f"Le bruit de fond MONTE avec le LNA ({fo:.0f} → {fn:.0f} dBm) : il devrait descendre.")
+    big = [x for x in res["shifts"] if abs(x[1] - x[2]) > 2 * LNA_SHIFT_DB]
+    if big:
+        over = True
+        r.append(f"{len(big)} vrai(s) signal(aux) fort(s) changent de niveau avec le LNA (compression).")
+    if over:
+        res["verdict"] = "overload"
+    elif res["spurs"] or res["shifts"]:
+        res["verdict"] = "unsure"
+        r.append("Un ou deux écarts avec / sans LNA : peut-être un signal qui va et vient. Refais le test.")
+    elif res["gain"] >= LNA_GAIN_MIN:
+        res["verdict"] = "useful"
+        r.append(f"Bruit de fond {res['gain']:.0f} dB plus bas avec le LNA, rien de faux : les signaux faibles "
+                 "se voient mieux.")
+    else:
+        res["verdict"] = "neutral"
+        r.append(f"Le bruit de fond ne baisse que de {max(0.0, res['gain']):.0f} dB : le LNA n'apporte presque rien "
+                 "ici (le bruit vient de l'extérieur, pas du tinySA).")
+    return res
+
+
+def lna_compare_text(res, tr=None):
+    tr = tr or (lambda s: s)
+    t, _tone = LNA_VERDICTS.get(res.get("verdict"), LNA_VERDICTS["unsure"])
+    return tr(t) + " — " + " ".join(tr(x) for x in res.get("reasons", []))
+
+
+def lna_advice(verdict):
+    """Réglage conseillé après un test : (valeur LNA, phrase)."""
+    if verdict == "overload":
+        return False, "Coupe le LNA sur cette bande (ou passe-le en Auto)."
+    if verdict == "useful":
+        return "auto", "Garde le LNA (en Auto : il se coupe tout seul si un émetteur s'approche)."
+    if verdict == "neutral":
+        return False, "Tu peux le couper : il n'apporte rien ici et il rend le tinySA plus fragile."
+    return None, "Refais le test (un signal a peut-être bougé entre les deux balayages)."
+
+
+class LnaAuto:
+    """Décision LNA d'UNE bande en mode Auto, nourrie par chaque balayage (feed). Au départ : coupé ; dès qu'un
+    balayage sans LNA est calme (tout sous LNA_ON_DBM), essai du LNA et COMPARAISON avec ce balayage (lna_compare) :
+    gardé si rien ne sature, sinon recoupé et réessayé plus tard (LNA_RETRY_S, de plus en plus long). En marche, un
+    signal ≥ LNA_OFF_DBM le recoupe tout de suite. feed -> None ou (événement, phrase) ; événement : probe | kept | off."""
+
+    def __init__(self):
+        self.on = False
+        self.fails = 0
+        self.next_try = 0.0
+        self.calm_since = None
+        self.ref = None
+        self.probe = False
+        self.why = "pas encore essayé"
+        self.last = None              # dernier résultat de comparaison
+        self.offs = []                # derniers balayages SANS LNA (même grille) : référence = leur maximum
+
+    def state(self):
+        return dict(on=self.on, why=self.why, fails=self.fails, next_try=self.next_try)
+
+    def _fail(self, now, why):
+        self.on, self.probe, self.ref = False, False, None
+        self.next_try = now + LNA_RETRY_S[min(self.fails, len(LNA_RETRY_S) - 1)]
+        self.fails += 1
+        self.calm_since = None
+        self.why = why
+        return "off", why
+
+    def feed(self, F, L, used_lna, now):
+        L = np.asarray(L, float)
+        if not len(L) or not np.isfinite(L).any():
+            return None
+        k = int(np.nanargmax(L))
+        m = float(L[k])
+        if used_lna:
+            if not self.on:
+                return None                      # balayage d'avant le changement
+            if m >= LNA_OFF_DBM:
+                return self._fail(now, f"LNA coupé : signal à {m:.0f} dBm à {float(F[k]):.3f} MHz (trop fort avec le LNA)")
+            if self.probe and self.ref is not None:
+                res = lna_compare(self.ref[0], self.ref[1], L, F_on=F)
+                self.last, self.probe, self.ref = res, False, None
+                if res["verdict"] == "overload":
+                    return self._fail(now, "LNA coupé : " + " ".join(res["reasons"][:1]))
+                self.fails = 0
+                self.why = (f"LNA en marche : bruit {res['gain']:.0f} dB plus bas, rien de faux"
+                            if res["verdict"] == "useful" else "LNA en marche (pas de saturation vue)")
+                return "kept", self.why
+            return None
+        if self.on:
+            return None
+        F = np.asarray(F, float)
+        if self.offs and len(self.offs[-1][0]) != len(F):
+            self.offs = []
+        if m < LNA_ON_DBM:
+            self.offs = (self.offs + [(F, L.copy())])[-3:]   # un micro qui s'allume entre 2 balayages n'est pas un faux
+            #                                                  signal ; seulement des balayages calmes
+            self.calm_since = now if self.calm_since is None else self.calm_since
+        else:
+            self.calm_since = None
+            self.offs = []
+            self.why = (f"LNA coupé : signal à {m:.0f} dBm à {float(F[k]):.3f} MHz (réessayé quand tout reste "
+                        f"sous {LNA_ON_DBM:.0f} dBm)")
+            return None
+        calm_ok = self.fails == 0 or now - self.calm_since >= LNA_CALM_S
+        if not (now >= self.next_try and calm_ok):
+            self.why = f"LNA coupé : nouvel essai dans {max(1, int(max(self.next_try, self.calm_since + LNA_CALM_S) - now))} s"
+
+        if now >= self.next_try and calm_ok:
+            self.on, self.probe = True, True
+            self.ref = (F.copy(), np.max(np.array([x[1] for x in self.offs]), axis=0))
+            self.why = "essai du LNA (comparaison avec le balayage sans LNA)"
+            return "probe", self.why
+        return None
+
+
+def lna_hot(bands):
+    """Bandes où le LNA est en marche ET un signal dépasse LNA_OFF_DBM -> [(nom, dBm, MHz)] (alerte)."""
+    out = []
+    for name, used, F, L in bands:
+        if used is True and L is not None and len(L):
+            k = int(np.nanargmax(L))
+            if float(L[k]) >= LNA_OFF_DBM:
+                out.append((name, float(L[k]), float(F[k])))
+    return out
+
+
+def demo_lna(F_mhz, L, lna, rng=None):
+    """Mode démo : effet du LNA sur un balayage simulé (bruit 10 dB plus bas ; signal ≥ LNA_OFF_DBM = saturation :
+    faux signaux 2A − B des plus forts et bruit qui remonte). lna : True / False / None."""
+    L = np.asarray(L, float)
+    if lna is not True or not len(L):
+        return L
+    rng = rng if rng is not None else np.random.default_rng()
+    F = np.asarray(F_mhz, float)
+    out = L.copy()
+    noise = out < -88.0
+    out[noise] -= 10.0
+    mx = float(np.max(L))
+    if mx >= LNA_OFF_DBM:
+        idx = [int(i) for i in np.argsort(L)[::-1] if L[i] >= mx - 15.0]
+        tops = []
+        for i in idx:
+            if all(abs(F[i] - F[j]) > 0.3 for j in tops):
+                tops.append(i)
+            if len(tops) >= 3:
+                break
+        near = np.zeros(len(F), dtype=bool)
+        for i in tops:
+            near |= np.abs(F - F[i]) < 15.0
+        out[near] = np.maximum(out[near], -96.0 + rng.normal(0, 1.5, int(near.sum())))   # le bruit remonte autour
+        for a in tops:
+            for b in tops:
+                if a != b:
+                    for fs in (2 * F[a] - F[b], 3 * F[a] - 2 * F[b]):
+                        lvl = mx - 24.0 + rng.normal(0, 1.0)
+                        out = np.maximum(out, lvl - 12.0 * ((F - fs) / 0.1) ** 2)
+        if len(tops) == 1:
+            for d in (-2.4, -1.6, 1.6, 2.4, 4.0):
+                out = np.maximum(out, mx - 28.0 - 12.0 * ((F - F[tops[0]] - d) / 0.1) ** 2)
+    return out
 
 
 # ===== PURE-END

@@ -39,6 +39,8 @@ class FenConstruction:
         self.tnt_cfg = dict(TNT_DEFAULT)           # 📺 canaux TNT / émetteurs proches (7.58)
         self._tnt_items, self._tnt_db = [], None
         self._hints_done, self._hint_next, self._tnt_measured = set(), 0.0, False   # 7.59 : propositions
+        self._lna_auto, self._lna_used, self._lna_tests = {}, {}, {}   # 8.2.6 : LNA auto / utilisé / testé par bande
+        self._lnatest = None
         self._acurve = None                     # (Fc, Lc, t) : bruit de fond appris le long du spectre (seuils auto)
         self.tour_done = CFG_PATH.exists()
         self._tour = None
@@ -938,8 +940,11 @@ class FenConstruction:
         self.input_combo.setToolTip("Auto : tinySA d'origine → prise « haute » au-delà de 800 MHz ; tinySA Ultra (une\n"
                                     "seule prise) → rien n'est changé, il passe en mode « ultra » au-delà de 800 MHz.\n"
                                     "Basse / Haute : forcé (seulement utile sur un tinySA d'origine).")
-        self.lna_combo = self._combo([("Inchangé", None), ("ON", True), ("OFF", False)])
-        self.lna_combo.setToolTip("LNA interne du tinySA Ultra (désactive l'atténuateur quand il est ON)")
+        self.lna_combo = self._combo(list((t, v) for v, t in LNA_CHOICES))   # 8.2.6 : Auto en tête (nouvelle install)
+        self.lna_combo.setToolTip("Préampli (LNA) du tinySA Ultra : rend visibles les signaux faibles, mais sature près\n"
+                                  "d'un émetteur fort (faux signaux, bruit qui monte). Auto : coupé dès qu'un signal\n"
+                                  "est trop fort, réessayé ensuite. Réglable bande par bande (bouton LNA du spectre).")
+        self.lna_combo.currentIndexChanged.connect(lambda *_: self._update_lna_btn())
         self.att_combo = self._combo([("Auto", "auto")] + [(f"{n} dB", n) for n in (0, 5, 10, 15, 20, 25, 30)])
         self.offset_spin = QtWidgets.QDoubleSpinBox()
         self.offset_spin.setRange(-60, 60)
@@ -1196,7 +1201,7 @@ class FenConstruction:
             page.setWidget(inner)
             self.set_park.layout().addWidget(page)
             self.set_pages[key] = page
-        self._expert_rows = [(mform, w_) for w_ in (self.rbw_combo, self.zrbw_combo, self.zpts_combo, self.input_combo, self.lna_combo,
+        self._expert_rows = [(mform, w_) for w_ in (self.rbw_combo, self.zrbw_combo, self.zpts_combo, self.input_combo,
                                                    self.att_combo, self.offset_spin, self.seg_combo, self.baud_combo)]
         self._expert_rows += [(dform, w_) for w_ in (self.ref_chk, self.ref_margin, self.win_spin, self.occ_combo)]
         self._expert_rows += [(aform, self.unk_chk)]
@@ -1215,6 +1220,14 @@ class FenConstruction:
         self.pts_menu = QtWidgets.QMenu(self.pts_btn)
         self.pts_menu.aboutToShow.connect(self._build_pts_menu)
         self.pts_btn.setMenu(self.pts_menu)
+        self.lna_btn = QtWidgets.QToolButton()           # 8.2.6 : préampli visible pour tout le monde
+        self.lna_btn.setText("LNA")
+        self.lna_btn.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.lna_btn.setToolTip("Préampli (LNA) du tinySA : Auto / ON / OFF, bande par bande, et 🔬 test avec / sans LNA.\n"
+                                "Près d'un émetteur fort, le LNA fait saturer le tinySA : faux signaux, bruit qui monte.")
+        self.lna_menu = QtWidgets.QMenu(self.lna_btn)
+        self.lna_menu.aboutToShow.connect(self._build_lna_menu)
+        self.lna_btn.setMenu(self.lna_menu)
         self.bands_btn = QtWidgets.QToolButton()
         self.bands_btn.setText("📶 Bandes")
         self.bands_btn.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
@@ -1436,7 +1449,7 @@ class FenConstruction:
         self.guide_set_btn.setPopupMode(QtWidgets.QToolButton.ToolButtonPopupMode.InstantPopup)
         self.guide_set_btn.setMenu(self.guide_menu)
         sml.addWidget(self.guide_set_btn)
-        cl.addLayout(self._flow(("Vue :", self.view_combo), self.bands_btn, self.pts_btn, self.zoom_btn, self.hold_chk,
+        cl.addLayout(self._flow(("Vue :", self.view_combo), self.bands_btn, self.pts_btn, self.lna_btn, self.zoom_btn, self.hold_chk,
                                 reset_btn, self.guide_btn, self.more_spec_btn, self.readout))
         cl.addWidget(self.spec_more)
         cl.addWidget(self._build_markers_bar())

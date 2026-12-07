@@ -3404,3 +3404,181 @@ EXACT.update({
         "🧪 Narrow screen: staying on Monitoring (tinySA). The simulated SDR is running too: click « SDR » or « Combined » "
         "at the top to see it.",
 })
+
+# 8.2.6 : préampli (LNA) — Auto, bande par bande, test avec / sans, alerte
+EXACT.update({
+    "Auto (coupé si un signal est trop fort)": "Auto (off when a signal is too strong)",
+    "ON (toujours)": "ON (always)",
+    "OFF (jamais)": "OFF (never)",
+    "Inchangé (réglage du tinySA)": "Unchanged (tinySA's own setting)",
+    "Comme le réglage général": "Same as the general setting",
+    "LNA": "LNA",
+    "LNA ⚠": "LNA ⚠",
+    "LNA ON": "LNA ON",
+    "LNA OFF": "LNA OFF",
+    "en marche": "on",
+    "coupé": "off",
+    "mixte": "mixed",
+    "ON": "ON",
+    "OFF": "OFF",
+    "inchangé (réglage du tinySA)": "unchanged (tinySA's own setting)",
+    "pas encore mesuré": "not measured yet",
+    "pas encore essayé": "not tried yet",
+    "Préampli (LNA) du tinySA": "tinySA preamp (LNA)",
+    "Bande par bande": "Band by band",
+    "🔬 Tester le LNA ici (avec / sans)…": "🔬 Test the LNA here (with / without)…",
+    "Deux balayages de chaque bande, LNA coupé puis allumé, comparés : utile, sans intérêt ou saturé (faux signaux).":
+        "Two sweeps of each band, LNA off then on, compared: useful, pointless or overloaded (false signals).",
+    "❓ C'est quoi le LNA ?": "❓ What is the LNA?",
+    "Préampli (LNA)": "Preamp (LNA)",
+    "LNA en Auto": "LNA on Auto",
+    "Couper le LNA": "Turn the LNA off",
+    "🔬 Tester le préampli (LNA)": "🔬 Test the preamp (LNA)",
+    "Le tinySA balaye chaque bande deux fois : SANS puis AVEC le LNA. Un vrai signal garde le même "
+    "niveau ; seul le bruit de fond doit baisser. Des pics qui n'existent qu'avec le LNA, ou un bruit qui monte, "
+    "veulent dire qu'il SATURE (émetteur trop proche).":
+        "The tinySA sweeps each band twice: WITHOUT then WITH the LNA. A real signal keeps the same "
+        "level; only the noise floor should drop. Peaks that only exist with the LNA, or a rising noise floor, mean "
+        "it is OVERLOADING (transmitter too close).",
+    "LNA · test": "LNA · test",
+    "Bande :": "Band:",
+    "Quelle bande tester (toutes : un peu plus long).": "Which band to test (all: a bit longer).",
+    "🔬 Lancer le test": "🔬 Run the test",
+    "Deux balayages par bande (sans / avec LNA). La surveillance continue ensuite.":
+        "Two sweeps per band (without / with LNA). Monitoring carries on afterwards.",
+    "Bande": "Band",
+    "Verdict": "Verdict",
+    "Bruit sans → avec": "Noise without → with",
+    "Faux signaux": "False signals",
+    "Conseil": "Advice",
+    "Choisis une ligne pour voir les deux balayages.": "Pick a row to see both sweeps.",
+    "sans LNA": "without LNA",
+    "avec LNA": "with LNA",
+    "Appliquer le conseil": "Apply the advice",
+    "Règle le LNA de la bande choisie comme conseillé.": "Sets the LNA of the chosen band as advised.",
+    "Explication du préampli et des réglages Auto / bande par bande.":
+        "Explanation of the preamp and of the Auto / band-by-band settings.",
+    "Fermer": "Close",
+    "Fermer cette fenêtre.": "Close this window.",
+    "Toutes les bandes balayées": "All swept bands",
+    "Quitte d'abord le 🔍 Zoom live : le test balaye les bandes entières.":
+        "Leave 🔍 Live zoom first: the test sweeps whole bands.",
+    "La surveillance démarre (le test passe par le tinySA)…": "Monitoring is starting (the test uses the tinySA)…",
+    "Aucun tinySA ne balaye : ▶ Démarrer la surveillance d'abord.": "No tinySA is sweeping: ▶ Start monitoring first.",
+    "🔬 Test en cours : deux balayages par bande (sans, puis avec le LNA)…":
+        "🔬 Test running: two sweeps per band (without, then with the LNA)…",
+    "Test impossible": "Test impossible",
+    "test interrompu (réglage changé ou arrêt)": "test interrupted (setting changed or stop)",
+    "✔ LNA utile ici": "✔ LNA useful here",
+    "○ LNA sans intérêt ici": "○ LNA pointless here",
+    "? À revérifier": "? Check again",
+    "✕ Le LNA sature ici": "✕ The LNA overloads here",
+    "Coupe le LNA sur cette bande (ou passe-le en Auto).": "Turn the LNA off on this band (or set it to Auto).",
+    "Garde le LNA (en Auto : il se coupe tout seul si un émetteur s'approche).":
+        "Keep the LNA (on Auto: it turns itself off if a transmitter comes close).",
+    "Tu peux le couper : il n'apporte rien ici et il rend le tinySA plus fragile.":
+        "You can turn it off: it brings nothing here and makes the tinySA more fragile.",
+    "Refais le test (un signal a peut-être bougé entre les deux balayages).":
+        "Run the test again (a signal may have changed between the two sweeps).",
+    "Pas assez de points pour comparer.": "Not enough points to compare.",
+    "Un ou deux écarts avec / sans LNA : peut-être un signal qui va et vient. Refais le test.":
+        "One or two differences with / without LNA: maybe a signal coming and going. Run the test again.",
+    "essai du LNA (comparaison avec le balayage sans LNA)": "trying the LNA (comparing with the sweep without LNA)",
+    "LNA en marche (pas de saturation vue)": "LNA on (no overload seen)",
+    "LNA coupé : ": "LNA off: ",
+    "Le préampli (LNA) sature": "The preamp (LNA) is overloading",
+    "Préampli (LNA) toujours en marche": "Preamp (LNA) always on",
+    "En Auto, il se couperait tout seul près d'un émetteur fort. 🔬 Le test avec / sans LNA dit s'il aide ici.":
+        "On Auto, it would turn itself off near a strong transmitter. 🔬 The with / without LNA test tells you whether "
+        "it helps here.",
+    "Coupe le préampli (LNA) si il est en marche (ou mets-le en Auto, bouton LNA du spectre), ajoute de "
+    "l'atténuation, ou éloigne l'antenne de l'émetteur le plus fort (souvent un émetteur ears / un rack de "
+    "récepteurs).":
+        "Turn the preamp (LNA) off if it is on (or set it to Auto, LNA button of the spectrum), add attenuation, or "
+        "move the antenna away from the strongest transmitter (often an IEM transmitter / a receiver rack).",
+    "Préampli (LNA) du tinySA Ultra : rend visibles les signaux faibles, mais sature près\n"
+    "d'un émetteur fort (faux signaux, bruit qui monte). Auto : coupé dès qu'un signal\n"
+    "est trop fort, réessayé ensuite. Réglable bande par bande (bouton LNA du spectre).":
+        "tinySA Ultra preamp (LNA): makes weak signals visible, but overloads near\n"
+        "a strong transmitter (false signals, rising noise). Auto: off as soon as a signal\n"
+        "is too strong, tried again later. Settable band by band (LNA button of the spectrum).",
+    "Préampli (LNA) du tinySA : Auto / ON / OFF, bande par bande, et 🔬 test avec / sans LNA.\n"
+    "Près d'un émetteur fort, le LNA fait saturer le tinySA : faux signaux, bruit qui monte.":
+        "tinySA preamp (LNA): Auto / ON / OFF, band by band, and 🔬 with / without LNA test.\n"
+        "Near a strong transmitter, the LNA overloads the tinySA: false signals, rising noise.",
+    "Le LNA est un petit amplificateur à l'entrée du tinySA. Il fait baisser le bruit de fond (≈ 10 dB) : les "
+    "signaux faibles (un micro loin, une réserve qui se fait polluer doucement) deviennent visibles.\n\n"
+    "Revers : près d'un émetteur fort (ears, émetteur à quelques mètres, rack d'antennes), l'étage suivant du "
+    "tinySA SATURE. Il fabrique alors lui-même de faux signaux (intermod interne) et son bruit de fond remonte : "
+    "les mesures sont fausses.\n\n"
+    "• Auto : le LNA est coupé dès qu'un signal dépasse environ −40 dBm, puis réessayé quand c'est calme, en "
+    "comparant avec / sans (il n'est gardé que si rien ne sature).\n"
+    "• Bande par bande : par exemple coupé sur l'UHF où sont tes émetteurs, allumé ailleurs.\n"
+    "• 🔬 Tester : compare tout de suite deux balayages, sans puis avec le LNA, et te dit quoi faire.":
+        "The LNA is a small amplifier at the tinySA input. It lowers the noise floor (≈ 10 dB): weak signals (a "
+        "distant mic, a reserve slowly getting polluted) become visible.\n\n"
+        "Downside: near a strong transmitter (IEM, a transmitter a few metres away, an antenna rack), the next stage "
+        "of the tinySA OVERLOADS. It then makes false signals itself (internal intermod) and its noise floor rises: "
+        "the measurements are wrong.\n\n"
+        "• Auto: the LNA is turned off as soon as a signal exceeds about −40 dBm, then tried again when it is calm, "
+        "comparing with / without (it is kept only if nothing overloads).\n"
+        "• Band by band: for example off on the UHF band where your transmitters are, on elsewhere.\n"
+        "• 🔬 Test: compares two sweeps right away, without then with the LNA, and tells you what to do.",
+})
+TEMPLATES.update({
+    "Préampli (LNA) : {}": "Preamp (LNA): {}",
+    "LNA sur « {} » : {}": "LNA on « {} »: {}",
+    "LNA en Auto : {}": "LNA on Auto: {}",
+    "{} · ⚠ signal à {} : le LNA sature": "{} · ⚠ signal at {}: the LNA overloads",
+    "LNA Auto · {}": "LNA Auto · {}",
+    "LNA · {}": "LNA · {}",
+    "LNA de « {} » : {}": "LNA of « {} »: {}",
+    "⚠ Le préampli (LNA) sature sur « {} » : signal à {} vers {} MHz. Le tinySA fabrique alors de faux signaux et son "
+    "bruit monte.": "⚠ The preamp (LNA) is overloading on « {} »: signal at {} near {} MHz. The tinySA then makes false "
+                    "signals and its noise rises.",
+    "Test impossible : {}": "Test impossible: {}",
+    "Test terminé : {} bande(s), {} où le LNA sature.": "Test done: {} band(s), {} where the LNA overloads.",
+    "Appliquer : LNA {} sur cette bande": "Apply: LNA {} on this band",
+    "🔬 Test du LNA : {}…": "🔬 LNA test: {}…",
+    "{} → {} dBm": "{} → {} dBm",
+    "{} ({} dBm à {} MHz)": "{} ({} dBm at {} MHz)",
+    "Signal très fort avec le LNA : {} dBm (le tinySA sature vers {} dBm avec le LNA).":
+        "Very strong signal with the LNA: {} dBm (the tinySA overloads around {} dBm with the LNA).",
+    "{} faux signaux n'apparaissent qu'avec le LNA (intermod fabriquée par le tinySA).":
+        "{} false signals only appear with the LNA (intermod made by the tinySA).",
+    "Le bruit de fond MONTE avec le LNA ({} → {} dBm) : il devrait descendre.":
+        "The noise floor RISES with the LNA ({} → {} dBm): it should drop.",
+    "{} vrai(s) signal(aux) fort(s) changent de niveau avec le LNA (compression).":
+        "{} real strong signal(s) change level with the LNA (compression).",
+    "Bruit de fond {} dB plus bas avec le LNA, rien de faux : les signaux faibles se voient mieux.":
+        "Noise floor {} dB lower with the LNA, nothing false: weak signals show better.",
+    "Le bruit de fond ne baisse que de {} dB : le LNA n'apporte presque rien ici (le bruit vient de l'extérieur, pas "
+    "du tinySA).": "The noise floor only drops by {} dB: the LNA brings almost nothing here (the noise comes from "
+                   "outside, not from the tinySA).",
+    "LNA coupé : signal à {} dBm à {} MHz (trop fort avec le LNA)":
+        "LNA off: signal at {} dBm at {} MHz (too strong with the LNA)",
+    "LNA coupé : signal à {} dBm à {} MHz (réessayé quand tout reste sous {} dBm)":
+        "LNA off: signal at {} dBm at {} MHz (tried again when everything stays below {} dBm)",
+    "LNA coupé : nouvel essai dans {} s": "LNA off: next try in {} s",
+    "LNA en marche : bruit {} dB plus bas, rien de faux": "LNA on: noise {} dB lower, nothing false",
+    "LNA en marche et signal trop fort : {}. Le tinySA fabrique de faux signaux et son bruit monte. Passe le LNA en "
+    "Auto (il se coupe tout seul) ou coupe-le sur cette bande.":
+        "LNA on and signal too strong: {}. The tinySA makes false signals and its noise rises. Set the LNA to Auto "
+        "(it turns itself off) or turn it off on this band.",
+})
+
+for _k in ("Préampli (LNA) : {}", "LNA sur « {} » : {}", "LNA en Auto : {}", "{} · ⚠ signal à {} : le LNA sature",
+           "LNA Auto · {}", "LNA · {}", "LNA de « {} » : {}", "Test impossible : {}",
+           "Test terminé : {} bande(s), {} où le LNA sature.", "Appliquer : LNA {} sur cette bande",
+           "⚠ Le préampli (LNA) sature sur « {} » : signal à {} vers {} MHz. Le tinySA fabrique alors de faux signaux et "
+           "son bruit monte."):
+    EXACT[_k] = TEMPLATES[_k]
+EXACT.update({
+    "Préampli (LNA)": "Preamp (LNA)",
+    "Petit amplificateur à l'entrée du tinySA : le bruit de fond baisse (≈ 10 dB), les signaux faibles se voient. "
+    "Près d'un émetteur fort, le tinySA sature avec lui (faux signaux, bruit qui monte). En Auto, l'appli le "
+    "coupe toute seule ; bouton LNA du spectre, avec un 🔬 test avec / sans.":
+        "Small amplifier at the tinySA input: the noise floor drops (≈ 10 dB), weak signals show. Near a strong "
+        "transmitter, the tinySA overloads with it (false signals, rising noise). On Auto, the app turns it off by "
+        "itself; LNA button of the spectrum, with a 🔬 with / without test.",
+})

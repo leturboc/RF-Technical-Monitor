@@ -508,6 +508,11 @@ class FenAlarmes:
         """Chaque seconde : nettoie les alarmes de fréquences supprimées, rejoue les critiques, met l'écran à jour."""
         now = time.time()
         sim = self.simulated()                    # 8.1 : source simulée ? (marque 🧪 partout)
+        if int(now) % 3 == 0:
+            try:
+                self._update_lna_btn()                # 8.2.6 : état du LNA (Auto, alerte)
+            except Exception:  # noqa: BLE001
+                pass
         if sim != self.alarms.sim:
             self.alarms.sim = sim
             self.update_title()

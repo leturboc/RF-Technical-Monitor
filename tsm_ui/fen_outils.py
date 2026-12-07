@@ -937,6 +937,7 @@ class FenOutils:
                     web_pin=bool(self.web_cfg.get("pin")), show_path=self.show_path,
                     session_rec=bool(self.session_cfg.get("rec")), disk_gb=disk,
                     windows=sys.platform == "win32", guarded=self.guarded(), rbw=self._cfg.get("rbw"),
+                    lna_mode=self.lna_general(), lna_hot=self.lna_hot_now() if self.is_running() else [],
                     **(self.quality_info() if self.is_running() else {}))
 
     def quality_info(self):
@@ -945,7 +946,7 @@ class FenOutils:
         stale_s = max(15.0, 4 * (getattr(self, "last_cycle", 0.0) or 0.0))
         sm = [v for t_, v in self.__dict__.get("_sat_max", {}).values() if now - t_ <= stale_s]
         sat_dbm = max(sm) if sm else None
-        lna = self._cfg.get("lna") is True
+        lna = any(v is True for v in self._lna_used.values()) or self._cfg.get("lna") is True   # 8.2.6 : par bande
         ws = [w for w in self.watch if not w.get("off") and not w.get("muted")]
         low = [w["name"] or f"{w['freq']:.3f}" for w in ws
                if self.is_keep_on(w["status"]) and w.get("level") is not None and w.get("margin") is not None
@@ -1349,7 +1350,8 @@ class FenOutils:
         unk = [f for v in self.unk_now.values() for f in v]
         return dict(running=self.is_running(), demo=self.demo_chk.isChecked(), F=F, L=L, rbw=rbw,
                     rbw_est=auto_rbw(step) if (step and not rbw) else None, step_khz=step,
-                    lna=self._cfg.get("lna") is True, sat_dbm=q.get("sat_dbm"), thr=self.thr_spin.value(),
+                    lna=any(v is True for v in self._lna_used.values()) or self._cfg.get("lna") is True,
+                    sat_dbm=q.get("sat_dbm"), thr=self.thr_spin.value(),
                     thr_auto=self.thr_auto, tv=tv, unknown=unk, watch=ws,
                     fmt=lambda v: self.lvl(v, suffix=True))
 

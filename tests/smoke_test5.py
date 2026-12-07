@@ -675,14 +675,15 @@ class _Dev:
 _w = m.ScanWorker("x", False, lambda: None, lambda: 0)
 _d = _Dev()
 _cfg = dict(rbw=30, lna=False, att="auto")
-_w._apply_settings(_d, _cfg)
+_ap = lambda: (_w._apply_settings(_d, _cfg), _w._front(_d, _cfg, _cfg["lna"]))   # 8.2.6 : LNA par bande
+_ap()
 check("réglage refusé : pas noté comme appliqué", _w.st["rbw"] == "?" and _w.st["front"] == "?", str(_w.st))
-_w._apply_settings(_d, _cfg)
+_ap()
 check("réglage refusé : retenté au cycle suivant", _d.rbw_calls == 2, str(_d.rbw_calls))
 _d.refuse = False
-_w._apply_settings(_d, _cfg)
+_ap()
 _n = _d.rbw_calls
-_w._apply_settings(_d, _cfg)
+_ap()
 check("réglage accepté : noté, plus renvoyé", _w.st["rbw"] == 30 and _w.st["front"] == (False, "auto")
       and _d.rbw_calls == _n, str(_w.st))
 check("réglage refusé : compté dans les statistiques", _w.stats["refused"] >= 2 and "refus" in _w.stats_text())
