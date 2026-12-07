@@ -2266,6 +2266,7 @@ class WallWindow(QtWidgets.QWidget):
             if layer:
                 html += f"<div style='font-size:{max(8, int(fs * 0.6))}px'>{_html_esc(layer)}</div>"
             self.tiles[i].setText(html)
+            self.tiles[i].setToolTip(TR(RX_BATT_TIPS[bt]) if bt in RX_BATT_TIPS else "")   # 8.2.9
             self.tiles[i].setStyleSheet(
                 "QLabel{background:%s;color:%s;border:4px solid %s;border-radius:8px;}" % (bg, fg, bd))
         n_hid = sum(1 for w in ow.watch if ow.in_scope(w) and w.get("hide_wall"))

@@ -41,7 +41,7 @@ def panel_sheets(prefix, lang):
 
 PARTS = [
     ("A", "Pour commencer", "Getting started", ["lire", "intro", "materiel", "install", "ecran", "aide-in"]),
-    ("B", "Comprendre la HF", "Understanding RF", ["rf", "spectre", "echelles", "pays"]),
+    ("B", "Comprendre la HF", "Understanding RF", ["rf", "spectre", "lna", "echelles", "pays"]),
     ("C", "Le festival pas à pas", "The festival step by step",
      ["vue", "avant", "arrivee", "terrain", "plan", "portes", "reagir", "nuit", "apres"]),
     ("D", "Référence des outils", "Tool reference",

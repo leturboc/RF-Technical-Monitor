@@ -1475,6 +1475,10 @@ class FenSpectre:
 
     def set_lna(self, v, quiet=False):
         v = lna_norm(v)
+        if v != self.lna_general():
+            # 8.2.9 (audit) : en repassant en Auto après un réglage à la main, l'ancienne décision (« LNA gardé ») était
+            # réutilisée sans nouvel essai -> on repart d'un état connu (coupé, puis essai quand c'est calme)
+            self._lna_auto.clear()
         for i in range(self.lna_combo.count()):
             if self.lna_combo.itemData(i) == v and (v is not None or self.lna_combo.itemData(i) is None):
                 self.lna_combo.setCurrentIndex(i)
@@ -1507,21 +1511,26 @@ class FenSpectre:
             hb.setVisible(False)
 
     def lna_auto_all(self):
-        """Proposition : LNA en Auto partout (les bandes forcées sur ON reviennent au réglage général)."""
-        with self.lock:
-            for b in self.bands:
-                if b.get("lna") is True:
-                    b.pop("lna", None)
-        self.set_lna("auto")
-        self._bump()
+        """Proposition : LNA en Auto partout (les bandes forcées sur ON reviennent au réglage général ; celles réglées
+        à la main sur OFF ou Auto le restent, et le message le dit)."""
+        self._lna_all("auto")
 
     def lna_off_all(self):
+        self._lna_all(False)
+
+    def _lna_all(self, v):
         with self.lock:
             for b in self.bands:
                 if b.get("lna") is True:
                     b.pop("lna", None)
-        self.set_lna(False)
+                    self._lna_auto.pop(b["id"], None)
+            kept = [b["name"] for b in self.bands if b.get("lna") is not None]
+        self.set_lna(v, quiet=True)
         self._bump()
+        txt = TR("Préampli (LNA) : {}").format(TR(dict(LNA_CHOICES).get(v, "?")))
+        if kept:                                   # 8.2.9 (audit) : dire ce qui ne change pas
+            txt += " · " + TR("réglage gardé sur : {}").format(", ".join(kept))
+        self.set_status(txt)
 
     def lna_state_text(self, b):
         """Une ligne d'état de la bande pour le menu / le test."""

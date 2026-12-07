@@ -2805,6 +2805,9 @@ class LnaTestDialog(QtWidgets.QDialog):
         self.setWindowTitle(TR("🔬 Tester le préampli (LNA)"))
         self.setModal(False)
         self.res, self.data, self._wait = {}, {}, 0
+        self._pend, self._t0, self._deadline, self._est = {}, 0.0, 0.0, 0.0   # 8.2.9 : tinySA attendus, délai maximal
+        self._tm = QtCore.QTimer(self)
+        self._tm.timeout.connect(self._tick)
         v = QtWidgets.QVBoxLayout(self)
         intro = QtWidgets.QLabel(
             "Le tinySA balaye chaque bande deux fois : SANS puis AVEC le LNA. Un vrai signal garde le même "
@@ -2820,7 +2823,7 @@ class LnaTestDialog(QtWidgets.QDialog):
         row.addWidget(self.band_combo, 1)
         self.go_btn = QtWidgets.QPushButton("🔬 Lancer le test")
         self.go_btn.setToolTip("Deux balayages par bande (sans / avec LNA). La surveillance continue ensuite.")
-        self.go_btn.clicked.connect(lambda *_: self.start())
+        self.go_btn.clicked.connect(lambda *_: self.cancel() if self._pend else self.start())
         row.addWidget(self.go_btn)
         v.addLayout(row)
         self.status = QtWidgets.QLabel("")
@@ -2914,8 +2917,18 @@ class LnaTestDialog(QtWidgets.QDialog):
         bid = self.band_combo.currentData()
         self.res, self.data, self._wait = {}, {}, len(ws)
         self.table.setRowCount(0)
-        self.go_btn.setEnabled(False)
-        self.status.setText(TR("🔬 Test en cours : deux balayages par bande (sans, puis avec le LNA)…"))
+        self.todo.setVisible(False)
+        # 8.2.9 (audit) : durée annoncée, bouton Annuler, délai maximal (un tinySA qui ne répond plus ne bloque plus
+        # la fenêtre). Durée ≈ 2 tours de balayage (sans puis avec) de ce qui est testé, + le réglage.
+        nb = max(1, len([b for b in o.scan_bands() if b.get("enabled")]))
+        cyc = max(1.0, float(getattr(o, "last_cycle", 0.0) or 0.0))
+        self._est = 2.0 * cyc * (1.0 / nb if bid is not None else 1.0) + 2.0
+        self._t0 = time.time()
+        self._deadline = self._t0 + max(30.0, 3.0 * self._est + 15.0)
+        self._pend = {id(w): getattr(w, "slot", 0) for w in ws}
+        self.go_btn.setText(TR("■ Annuler le test"))
+        self._tick()
+        self._tm.start(500)
         for w in ws:
             try:
                 w.lnatest.connect(self._got, QtCore.Qt.ConnectionType.UniqueConnection)
@@ -2923,7 +2936,42 @@ class LnaTestDialog(QtWidgets.QDialog):
                 pass
             w.cmdq.put(("lnatest", [bid] if bid is not None else None))
 
+    def _tick(self):
+        if not self._pend:
+            self._tm.stop()
+            return
+        now = time.time()
+        if now >= self._deadline:
+            names = ", ".join(self.owner.dev_name(s) for s in sorted(self._pend.values()))
+            self._stop(TR("⚠ Pas de réponse de : {} (débranché, ou balayage bloqué ?). Résultats des autres "
+                          "ci-dessous.").format(names))
+            return
+        left = max(0, int(round(self._est - (now - self._t0))))
+        self.status.setText(TR("🔬 Test en cours : deux balayages par bande (sans, puis avec le LNA)…") + "  "
+                            + (TR("encore ≈ {} s").format(left) if left > 0 else TR("presque fini…")))
+
+    def cancel(self):
+        self._stop(TR("Test annulé. La surveillance continue."))
+
+    def _stop(self, msg):
+        """Fin du test sans attendre les tinySA qui restent (leurs réponses tardives sont ignorées)."""
+        self._pend.clear()
+        self._tm.stop()
+        self.go_btn.setText(TR("🔬 Lancer le test"))
+        self.go_btn.setEnabled(True)
+        self.fill()
+        self.status.setText(msg)
+
+    def closeEvent(self, e):
+        if self._pend:
+            self._stop("")
+        super().closeEvent(e)
+
     def _got(self, out):
+        snd = self.sender()
+        if snd is not None and id(snd) not in self._pend:
+            return                                  # test annulé / délai dépassé : réponse tardive ignorée
+        self._pend.pop(id(snd), None)
         self._wait = max(0, self._wait - 1)
         if isinstance(out, dict) and out.get("error"):
             self.status.setText(TR("Test impossible : {}").format(out["error"]))
@@ -2934,7 +2982,10 @@ class LnaTestDialog(QtWidgets.QDialog):
                 self.res[bid] = r
                 self.data[bid] = (np.asarray(F), np.asarray(Loff), np.interp(F, Fon, Lon))
                 self.owner._lna_tests[bid] = dict(r, t=time.time(), name=names.get(bid, "?"))
-        if self._wait == 0:
+        if self._wait == 0 or not self._pend:
+            self._pend.clear()
+            self._tm.stop()
+            self.go_btn.setText(TR("🔬 Lancer le test"))
             self.go_btn.setEnabled(True)
             self.fill()
             if self.res and not self.status.text().startswith(TR("Test impossible")):

@@ -1559,6 +1559,21 @@ ok("Wisycom : demande de lecture = celle de Wisycom Manager (n° échappé)", _q
 ok("Wisycom : découverte lue", ns["wisy_discovery_parse"](b"A60.36.240.48.17.174/2101/N**M*/**/Wisycom/MRK980")
    == dict(mac="3C:24:F0:30:11:AE", port=2101, model="MRK980")
    and ns["wisy_discovery_parse"]("bidule") is None)
+_wp = ns["wisy_discovery_parse"]
+ok("8.2.9 Wisycom : réponse incorrecte refusée (MAC de 5 octets, octet > 255, port 0 / > 65535)",
+   [_wp(x) for x in (b"A60.36.240.48.17/2101/N/**/Wisycom/MRK980", b"A60.36.240.48.17.300/2101/N/**/Wisycom/MRK980",
+                     b"A60.36.240.48.17.174/0/N/**/Wisycom/MRK980", b"A60.36.240.48.17.174/70000/N/**/Wisycom/MRK980")]
+   == [None] * 4)
+_rp = ns["receiver_pick"]
+_c = [dict(freq=566.0, name="HF 1 CHANT"), dict(freq=566.0, name="HF 2 GUITARE"), dict(freq=600.0, name="SEUL")]
+ok("8.2.9 pile : un seul canal sur la fréquence -> lui", _rp(_c, 600.01, "n'importe")[0]["name"] == "SEUL")
+ok("8.2.9 pile : deux canaux sur la même fréquence -> celui au nom du micro", _rp(_c, 566.0, "HF 2 GUITARE")[0]["name"]
+   == "HF 2 GUITARE" and _rp(_c, 566.0, "hf 1 chant")[0]["name"] == "HF 1 CHANT")
+ok("8.2.9 pile : même fréquence, aucun nom qui correspond -> aucune pile (ambigu), jamais celle d'un autre micro",
+   _rp(_c, 566.0, "Micro X") == (None, True) and _rp(_c, 566.0) == (None, True))
+ok("8.2.9 pile : deux canaux proches mais l'un nettement plus près -> le plus près",
+   _rp([dict(freq=566.0, name="A"), dict(freq=566.020, name="B")], 566.001)[0]["name"] == "A")
+ok("8.2.9 pile : rien à ± 25 kHz -> rien, pas ambigu", _rp(_c, 580.0, "x") == (None, False))
 ok("Wisycom : MRK / MCR lus, MTK / MAT non", [ns["wisy_is_receiver"](x) for x in ("MRK980", "MCR54", "MTK952A", "MAT288")]
    == [True, True, False, False])
 ok("Wisycom : adresse « wisycom:ip » -> port 2101", ns["receiver_addrs"]("wisycom:192.168.20.2, wisy:10.0.0.5:2103")

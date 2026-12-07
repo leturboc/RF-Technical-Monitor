@@ -870,17 +870,13 @@ class SdrReceiversMixin:
                                 live=bool(c.ok and age is not None and age < RX_STALE_S)))
         return out
 
-    def receiver_for(self, f, tol=0.025, live_only=True):
+    def receiver_for(self, f, tol=0.025, live_only=True, name=None, rows=None):
         """Canal de récepteur réglé sur la fréquence f (MHz, ± 25 kHz), ou None. live_only : seulement s'il a donné des
-        nouvelles récentes (étape 14 : une valeur ancienne n'alimente ni le diagnostic ni la comparaison)."""
-        best = None
-        for x in self.receivers():
-            if live_only and not x.get("live"):
-                continue
-            if x.get("freq") is not None and abs(x["freq"] - f) <= tol and (best is None or abs(x["freq"] - f) <
-                                                                             abs(best["freq"] - f)):
-                best = x
-        return best
+        nouvelles récentes (étape 14 : une valeur ancienne n'alimente ni le diagnostic ni la comparaison).
+        8.2.9 : plusieurs canaux sur la même fréquence -> celui qui porte le nom du micro (`name`), sinon AUCUN
+        (receiver_pick) : mieux vaut pas de pile que la pile d'un autre micro."""
+        rows = self.receivers() if rows is None else rows
+        return receiver_pick([x for x in rows if x.get("live") or not live_only], f, name, tol)[0]
 
     def rx_batt(self, w):
         """Pile du micro lue par son récepteur en réseau (Shure, Sennheiser, Wisycom) -> (texte, faible) ou ("", False).
@@ -888,11 +884,18 @@ class SdrReceiversMixin:
         try:
             if not getattr(self, "_shure", None):
                 return "", False
-            x = self.receiver_for(float(w["freq"]))
+            rows = self.receivers()
+            f, nm = float(w["freq"]), w.get("name")
+            x, amb = receiver_pick([r for r in rows if r.get("live")], f, nm)
+            if x is None:                          # 8.2.9 (audit) : dire POURQUOI il n'y a pas de pile
+                if amb:
+                    return "🔋 ?", False           # plusieurs canaux sur cette fréquence, aucun au nom du micro
+                old, _a = receiver_pick(rows, f, nm)
+                return ("🔋 ⏸", False) if old is not None else ("", False)   # récepteur muet : valeur trop ancienne
         except Exception:  # noqa: BLE001
             return "", False
-        if not x or (x.get("batt") is None and x.get("batt_pct") is None):
-            return "", False
+        if x.get("batt") is None and x.get("batt_pct") is None:
+            return "🔋 —", False                   # le récepteur répond, mais pas de pile (micro éteint, pas de porteuse)
         low = bool((x.get("batt") is not None and x["batt"] <= 1) or (x.get("alarms") or {}).get("LOW_BATT"))
         txt = f"{x['batt_pct']} %" if x.get("batt_pct") is not None else "▮" * int(x["batt"]) + "▯" * max(0, 5 - int(x["batt"]))
         return ("🪫 " if low else "🔋 ") + txt, low

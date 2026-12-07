@@ -9206,8 +9206,41 @@ def wisy_discovery_parse(text):
     m = re.match(r"A([\d.]+)/(\d+)/[^/]*/[^/]*/Wisycom/(\S+)", t.strip())
     if not m:
         return None
-    mac = ":".join(f"{int(x):02X}" for x in m.group(1).split(".") if x.isdigit() and int(x) < 256)
-    return dict(mac=mac, port=int(m.group(2)), model=m.group(3))
+    parts = m.group(1).split(".")                 # 8.2.9 (audit) : MAC = exactement 6 octets, port TCP valable
+    if len(parts) != 6 or not all(x.isdigit() and int(x) < 256 for x in parts):
+        return None
+    port = int(m.group(2))
+    if not 1 <= port <= 65535:
+        return None
+    mac = ":".join(f"{int(x):02X}" for x in parts)
+    return dict(mac=mac, port=port, model=m.group(3))
+
+
+RX_BATT_TIPS = {"🔋 ?": "Pile : plusieurs canaux de récepteur sont sur cette fréquence et aucun ne porte le nom de ce micro "
+                        "(renomme le canal dans le récepteur ou le micro ici).",
+                "🔋 ⏸": "Pile : le récepteur ne répond plus depuis plus de 10 s (réseau, alimentation ?) ; ancienne "
+                        "valeur cachée.",
+                "🔋 —": "Pile : le récepteur répond mais ne donne pas de pile (micro éteint ou hors de portée)."}
+
+
+def receiver_pick(cands, f, name=None, tol=0.025):
+    """8.2.9 (audit : « la pile d'un autre micro si deux canaux sont sur la même fréquence ») : canal de récepteur pour
+    la fréquence f (MHz) et le micro `name`. cands = [dict(freq, name…)]. Un seul canal à ± tol -> lui ; plusieurs -> celui
+    dont le nom correspond au micro (name_match), sinon le plus proche s'il est NETTEMENT plus proche (> 5 kHz d'écart
+    avec le suivant). -> (canal | None, ambigu)."""
+    near = [x for x in cands if x.get("freq") is not None and abs(float(x["freq"]) - f) <= tol]
+    if not near:
+        return None, False
+    if len(near) == 1:
+        return near[0], False
+    if name:
+        i = name_match(name, [x.get("name") or "" for x in near])
+        if i is not None:
+            return near[i], False
+    near.sort(key=lambda x: abs(float(x["freq"]) - f))
+    if abs(float(near[1]["freq"]) - f) - abs(float(near[0]["freq"]) - f) > 0.005:
+        return near[0], False
+    return None, True
 
 
 def wisy_is_receiver(model):

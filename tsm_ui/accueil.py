@@ -573,6 +573,8 @@ class ShowModeWindow(QtWidgets.QWidget):
                       f"<span style='font-weight:400'>{(' · ' + lv) if lv else ''}</span></div>"
                       + (f"<div style='font-size:15px; font-weight:{700 if blow else 400}'>{_hesc(bt)}"
                          f"{(' · ' + _hesc(TR('pile faible'))) if blow else ''}</div>" if bt else ""))
+            t.setToolTip(TR("Clic droit : 💤 éteint (je sais) / 🔔 rallumer.")
+                         + ("\n" + TR(RX_BATT_TIPS[bt]) if bt in RX_BATT_TIPS else ""))   # 8.2.9
             t.setStyleSheet(card)
 
     def tile_menu(self, i, tile, pos):

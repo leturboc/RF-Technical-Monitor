@@ -3583,3 +3583,28 @@ EXACT.update({
         "transmitter, the tinySA overloads with it (false signals, rising noise). On Auto, the app turns it off by "
         "itself; LNA button of the spectrum, with a 🔬 with / without test.",
 })
+
+# 8.2.9 : fiabilisation (audit de la 8.2.8)
+EXACT.update({
+    "Pile : plusieurs canaux de récepteur sont sur cette fréquence et aucun ne porte le nom de ce micro "
+    "(renomme le canal dans le récepteur ou le micro ici).":
+        "Battery: several receiver channels are on this frequency and none has this mic's name "
+        "(rename the channel in the receiver, or the mic here).",
+    "Pile : le récepteur ne répond plus depuis plus de 10 s (réseau, alimentation ?) ; ancienne valeur cachée.":
+        "Battery: the receiver has not answered for more than 10 s (network, power?); old value hidden.",
+    "Pile : le récepteur répond mais ne donne pas de pile (micro éteint ou hors de portée).":
+        "Battery: the receiver answers but gives no battery (mic off or out of range).",
+    "■ Annuler le test": "■ Cancel the test",
+    "presque fini…": "almost done…",
+    "Test annulé. La surveillance continue.": "Test cancelled. Monitoring goes on.",
+    "Recherche Wisycom": "Wisycom search",
+})
+_T829 = {
+    "réglage gardé sur : {}": "setting kept on: {}",
+    "⚠ Pas de réponse de : {} (débranché, ou balayage bloqué ?). Résultats des autres ci-dessous.":
+        "⚠ No answer from: {} (unplugged, or sweep stuck?). Results of the others below.",
+    "encore ≈ {} s": "about {} s left",
+    "Recherche impossible : {} (carte réseau ? pare-feu Windows ?)": "Search impossible: {} (network card? Windows firewall?)",
+}
+EXACT.update(_T829)
+TEMPLATES.update(_T829)

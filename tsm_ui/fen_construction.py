@@ -944,7 +944,7 @@ class FenConstruction:
         self.lna_combo.setToolTip("Préampli (LNA) du tinySA Ultra : rend visibles les signaux faibles, mais sature près\n"
                                   "d'un émetteur fort (faux signaux, bruit qui monte). Auto : coupé dès qu'un signal\n"
                                   "est trop fort, réessayé ensuite. Réglable bande par bande (bouton LNA du spectre).")
-        self.lna_combo.currentIndexChanged.connect(lambda *_: self._update_lna_btn())
+        self.lna_combo.currentIndexChanged.connect(lambda *_: (self._lna_auto.clear(), self._update_lna_btn()))   # 8.2.9
         self.att_combo = self._combo([("Auto", "auto")] + [(f"{n} dB", n) for n in (0, 5, 10, 15, 20, 25, 30)])
         self.offset_spin = QtWidgets.QDoubleSpinBox()
         self.offset_spin.setRange(-60, 60)

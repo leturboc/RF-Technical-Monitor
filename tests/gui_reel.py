@@ -784,7 +784,22 @@ if win.is_running():
             _bb = next((b for b in win.bands if b["id"] == _bid), {})
             check("LNA test : conseil appliqué à la bande (OFF)", _bb.get("lna") is False, str(_bb.get("lna")))
             win.set_band_lna(_bid, None)
+        _ld.start()                                    # 8.2.9 : test annulable, la fenêtre ne reste pas bloquée
+        wait(300)
+        _busy = bool(_ld._pend) and "Annuler" in _ld.go_btn.text()
+        _ld.cancel()
+        check("LNA test : annulable (bouton ■ Annuler, puis de nouveau Lancer)", _busy and not _ld._pend
+              and "Lancer" in _ld.go_btn.text() and _ld.go_btn.isEnabled(), _ld.go_btn.text())
+        _ld._pend = {1: 0}; _ld._deadline = time.time() - 1; _ld._tick()
+        check("LNA test : délai dépassé -> dit quel tinySA n'a pas répondu", not _ld._pend
+              and win.dev_name(0) in _ld.status.text(), _ld.status.text())
         _ld.close()
+    class _LA:                                          # 8.2.9 : OFF à la main puis Auto -> pas de vieille décision
+        on, why = True, "ancien"
+    win._lna_auto[-99] = _LA()
+    win.set_lna(False, quiet=True)
+    win.set_lna("auto", quiet=True)
+    check("LNA : retour en Auto après un réglage à la main = nouvel essai (ancien état oublié)", -99 not in win._lna_auto)
     win._build_lna_menu()
     check("LNA : menu bande par bande", any("Bande par bande" in a.text() for a in win.lna_menu.actions()))
     win._demo_hot = []
@@ -1398,6 +1413,17 @@ if _rd is not None:
     check("📶 récepteur : relié à ma liste par la fréquence", _txt11 and _txt11[9] == (_pair[0]["name"] or f"{_f11:.3f}"),
           str(_txt11))
     check("📶 récepteur trouvé pour la fréquence du micro", (win.receiver_for(_f11) or {}).get("name") == "Chant")
+    _rx0 = win.receivers                           # 8.2.9 : pile = le bon canal, ou un signe qui dit pourquoi
+    _rxs = [dict(freq=566.0, name="HF 1 CHANT", live=True, batt=4, batt_pct=80),
+            dict(freq=566.0, name="HF 2 GUITARE", live=True, batt=1, batt_pct=20),
+            dict(freq=600.0, name="MUET", live=False, batt=3), dict(freq=610.0, name="SANS PILE", live=True)]
+    win.receivers = lambda: _rxs
+    _b = [win.rx_batt(dict(freq=566.0, name="HF 2 GUITARE"))[0], win.rx_batt(dict(freq=566.0, name="Autre"))[0],
+          win.rx_batt(dict(freq=600.0, name="MUET"))[0], win.rx_batt(dict(freq=610.0, name="x"))[0],
+          win.rx_batt(dict(freq=700.0, name="x"))[0]]
+    win.receivers = _rx0
+    check("📶 pile : bon canal par le nom, ? si ambigu, ⏸ si muet, — sans pile, rien hors réseau",
+          _b[0].startswith("🪫") and "20" in _b[0] and _b[1:] == ["🔋 ?", "🔋 ⏸", "🔋 —", ""], str(_b))
     _rd.close()                                    # 8.2.7 : fermée à la croix puis rouverte -> rafraîchie (était figée)
     wait(200)
     _rd2 = win.open_receivers()
@@ -4415,16 +4441,16 @@ check("📡 relais ouvert depuis une fenêtre modale : modale fermée, relais vi
 win._relay_win.close()
 # 8.2.5 (Clément) : pile des récepteurs sur le mur / mode Show ; ▾ de l'aide à la lecture (couper les « micro ? »)
 _w5 = win.watch[0]
-_orx = win.receiver_for
+_orx = win.receivers
 win._shure = {"x": object()}
-win.receiver_for = lambda f, tol=0.025, live_only=True: (dict(batt=1, batt_pct=20, alarms={"LOW_BATT": "pile faible"})
-                                                          if abs(f - _w5["freq"]) < 1e-6 else None)
+win.receivers = lambda: [dict(freq=_w5["freq"], name=_w5["name"], live=True, batt=1, batt_pct=20,
+                              alarms={"LOW_BATT": "pile faible"})]
 check("🔋 pile d'un micro lue sur son récepteur", win.rx_batt(_w5) == ("🪫 20 %", True), str(win.rx_batt(_w5)))
 win.wall._sig = [None] * len(win.wall._sig) if hasattr(win.wall, "_sig") else None
 win.wall.refresh()
 _tt = [t_.text() for t_ in win.wall.tiles]
 check("🔋 pile faible affichée sur la tuile du mur", any("20 %" in x for x in _tt), str(_tt[:1]))
-win.receiver_for = _orx
+win.receivers = _orx
 win._shure = {}
 win.set_guide(True)
 win._build_guide_menu()

@@ -2356,7 +2356,7 @@ class MultiMonitorDialog(QtWidgets.QDialog):
             h.add(now, adj=s.get("adj_lvl"), rf=s.get("rf"), noise=s.get("noise"), audio=s.get("rms"), dev=s.get("dev"), drift=s.get("drift"),
                   obw=s.get("obw"), snr=s.get("snr"))
             nom = next((c.get("dev") for c in self.chans if c["key"] == s["key"] and c.get("dev")), 75000) / 1000.0
-            rx0 = o.receiver_for(s["freq"])
+            rx0 = o.receiver_for(s["freq"], name=s.get("name"))
             obw_exp = expected_obw_khz(self.worker.demod_opts.get("mode", "wfm") if self.worker else "wfm")
             dg = rf_audio_diag(dict(s, nominal=nom, obw_exp=obw_exp, rx_alerts=(rx0 or {}).get("alerts")), TR)
             md = self.mode_combo.currentData()
@@ -2370,7 +2370,7 @@ class MultiMonitorDialog(QtWidgets.QDialog):
             tl = self._tsa_level(s["freq"]) if o.tsa_live() else None      # 10. ce que voit le tinySA, à SON heure
             if tl and (not ex["tsa"] or ex["tsa"][-1][0] != tl[0]):
                 ex["tsa"].append(tl)
-            rx_ = o.receiver_for(s["freq"])                                # … et le récepteur Shure
+            rx_ = o.receiver_for(s["freq"], name=s.get("name"))                                # … et le récepteur Shure
             if rx_ and rx_.get("live") and rx_.get("hist"):
                 ex["rx"] = deque(rx_["hist"], maxlen=3600)
             ht, _tone = mic_health(s.get("dev"), nom, s.get("drift"), s.get("pilot"), None)
@@ -2908,9 +2908,11 @@ class ReceiverClient(threading.Thread):
                     for c, v in self.state.items()}
 
 
-def wisy_discover(timeout=2.0, bcast="255.255.255.255"):
+def wisy_discover(timeout=2.0, bcast="255.255.255.255", errors=None):
     """Cherche les appareils Wisycom du réseau (comme Wisycom Manager : « X » diffusé vers le port 65535, réponses
-    reçues sur le port 65534) -> [dict(host, port, model, mac, rx)] ; rx = récepteur lisible (MRK / MCR)."""
+    reçues sur le port 65534) -> [dict(host, port, model, mac, rx)] ; rx = récepteur lisible (MRK / MCR).
+    8.2.9 (audit) : une erreur réseau (pas de carte, envoi refusé…) est ajoutée à `errors` au lieu de passer pour
+    « aucun appareil »."""
     found = []
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
@@ -2933,8 +2935,9 @@ def wisy_discover(timeout=2.0, bcast="255.255.255.255"):
                 x.update(host=a[0], rx=wisy_is_receiver(x["model"]))
                 if not any((y["host"], y["port"], y["model"]) == (x["host"], x["port"], x["model"]) for y in found):
                     found.append(x)
-    except OSError:
-        pass
+    except OSError as e:
+        if errors is not None:
+            errors.append(str(e))
     finally:
         s.close()
     return sorted(found, key=lambda x: (not x["rx"], tuple(int(p) for p in x["host"].split(".") if p.isdigit()),
@@ -3015,12 +3018,30 @@ class ReceiversDialog(QtWidgets.QDialog):
         self.refresh()
         fit_dialog(self, 900, 460)
 
-    def find_wisy(self, found=None):
-        """🔎 Découverte Wisycom (found : résultat déjà connu, pour les tests) -> nombre de récepteurs ajoutés."""
+    def find_wisy(self, found=None, err=None):
+        """🔎 Découverte Wisycom (found : résultat déjà connu, pour les tests) -> nombre de récepteurs ajoutés.
+        8.2.9 (audit) : la recherche (2 s) tourne hors de l'interface (run_heavy) ; une erreur réseau est dite."""
         if found is None:
+            if getattr(self, "_wjob", None) is not None and not self._wjob["done"]:
+                return 0
             self.why.setText(TR("Recherche des Wisycom sur le réseau…"))
-            QtWidgets.QApplication.processEvents()
-            found = wisy_discover()
+            self.why.setStyleSheet("")
+            self.find_btn.setEnabled(False)
+            errs = []
+
+            def done(res, e):
+                self._wjob = None
+                try:
+                    self.find_btn.setEnabled(True)
+                    self.find_wisy(res or [], err=(str(e) if e else (errs[0] if errs and not res else None)))
+                except RuntimeError:              # fenêtre fermée entre-temps
+                    pass
+            self._wjob = self.owner.run_heavy(lambda: wisy_discover(errors=errs), done, what="Recherche Wisycom")
+            return 0
+        if err:
+            self.why.setText(TR("Recherche impossible : {} (carte réseau ? pare-feu Windows ?)").format(err))
+            self.why.setStyleSheet(f"color: {self.owner.tone_color('bad')};")
+            return 0
         rx = [x for x in found if x["rx"]]
         cur = receiver_addrs(self.owner.sdr_cfg.get("shure", ""))
         new = [("wisycom", x["host"], x["port"]) for x in rx]
