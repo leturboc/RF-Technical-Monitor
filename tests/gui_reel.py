@@ -3571,6 +3571,20 @@ _saved_watch = win.watch
 win.watch = []
 win._append_watch("Test bande", 530.0, "", None, "Grande scène", "IEM")
 win._append_watch("Test dedans", 500.0, "", None, "Grande scène", "IEM")
+def _dbg761():
+    try:
+        _Fm, _Lm = win.fresh_FL(use_max=True)
+        _lim = win.busy_limit(_Lm, weak=True) if _Fm is not None else None
+        _x = np.arange(470.0, 514.0, 0.025)
+        _bp = win.busy_pred_for(_Fm, _Lm, _lim, 0.1) if _Fm is not None else None
+        _rb = win.reg_busy(_bp)
+        _nb = sum(1 for v in _x if _rb and _rb(v)) if _rb else 0
+        return (f"ext={win._band_extent()} lim={_lim} busy={_nb}/{len(_x)} pays={win.country_code()} "
+                f"lna={win.lna_general()} used={win._lna_used} bands={[(b['start'], b['stop'], b.get('on')) for b in win.bands]}")
+    except Exception as e:
+        return "dbg " + repr(e)
+_po761 = dict(win.plan_opts)
+win.plan_opts["busy_mode"] = "auto"     # seuil « faible » fixe laissé par un test plus haut : pas le sujet ici
 _pc = m.PlanCheckDialog(win)
 _pc.src_combo.setCurrentIndex(max(0, _pc.src_combo.findData("all")))
 _pc.compute()
@@ -3583,8 +3597,9 @@ _pc.suggest()
 _sg = [_pc.sug_list.item(i).data(m.Qt.ItemDataRole.UserRole) for i in range(_pc.sug_list.count())]
 _sg = [c for c in _sg if c is not None]
 check("7.61 plan : « Proposer » reste dans la bande de l'appareil", _sg and all(470.0 <= c <= 514.0 for c in _sg),
-      str(_sg) + " " + str([_pc.sug_list.item(i).text() for i in range(_pc.sug_list.count())]))
+      str(_sg) + " " + str([_pc.sug_list.item(i).text() for i in range(_pc.sug_list.count())]) + " " + _dbg761())
 _pc.close()
+win.plan_opts.clear(); win.plan_opts.update(_po761)
 _rd = m.RescueDialog(win)
 _rd.rx_combo.setCurrentIndex(_rd.rx_combo.findData(_lk[0]))
 check("7.61 secours : la plage se cale sur la bande de l'appareil", 470.0 <= _rd.a_spin.value() < _rd.b_spin.value() <= 514.0

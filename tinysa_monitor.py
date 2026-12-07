@@ -298,7 +298,7 @@ from tsm_core import (  # noqa: F401
     audio_int16, audio_meter, audio_ref_norm, audio_source_level, audio_source_stats, audio_spec_norm, audio_text,
     auto_gain_pick, auto_rbw, auto_scan_step, auto_thr_help_html, axis_panels, band_clip, band_issue, bb_views,
     bits_dynamic, blend, block_choices, block_overlaps, block_points, build_entries, build_entries_ex, build_plan,
-    build_report_html, bundle_pick, busy_lim, busy_pred, calib_candidates, calib_maxhold, calib_offset,
+    build_report_html, bundle_pick, busy_lim, busy_excess, busy_pred, calib_candidates, calib_maxhold, calib_offset,
     calib_repeat, capacity_view, caps_text, chan_power, chron_group, classify_signal, clean_colors, cmp_metrics,
     comp_compare, comp_compare_real, comp_curve, comp_report_html, compander_card, compare_receivers,
     compare_spectra, compare_text, compress2, config_public, contrast_text, coord_blockers, coord_docs,

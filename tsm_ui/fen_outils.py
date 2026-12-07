@@ -227,7 +227,7 @@ class FenOutils:
         Fm, Lm = self.fresh_FL(use_max=True)
         if Fm is not None:
             lim = self.busy_limit(Lm, weak=True)
-            busy = busy_pred(Fm, Lm, lim, max(0.05, self.win_spin.value() / 1000.0))
+            busy = self.busy_pred_for(Fm, Lm, lim, max(0.05, self.win_spin.value() / 1000.0))
         F, B = [x["freq"] for x in ws], [float(x.get("bw") or 0.0) for x in ws]
         bd = rx_band(P[i])
         ext = self._band_extent()
@@ -703,6 +703,16 @@ class FenOutils:
         mode = mode or po.get("busy_mode") or ("auto" if self.thr_auto else "global")
         glob = self.weak_spin.value() if (weak and self.weak_chk.isChecked()) else self.thr_spin.value()
         return busy_lim(L, mode, po.get("busy_margin", BUSY_MARGIN), po.get("busy_fixed", -80.0), glob)
+
+    def busy_pred_for(self, F, L, lim, win, mode=None):
+        """Prédicat « occupé » des outils de coordination. En « auto », le bruit de fond est pris LOCALEMENT (8.2.7 :
+        avec le LNA par bande, ou des RBW différentes, les bandes n'ont pas le même bruit) ; sinon le seuil `lim`."""
+        mode = mode or self.plan_opts.get("busy_mode") or ("auto" if self.thr_auto else "global")
+        if mode == "auto":
+            ex = busy_excess(F, L, self.plan_opts.get("busy_margin", BUSY_MARGIN))
+            if ex is not None:
+                return busy_pred(F, ex, 0.0, win)
+        return busy_pred(F, L, lim, win)
 
     def coord_FL(self, src=None):
         """Spectre à éviter pour la coordination. src : « live » = max hold actuel ; « all » = tout le site (fusion de

@@ -1157,7 +1157,9 @@ class CoordDialog(QtWidgets.QDialog):
             self.busy_lbl.setText("")
             return
         lim = self._busy_lim(Lm)
-        pct = 100.0 * float(np.mean(np.asarray(Lm, float) >= lim)) if len(Lm) else 0.0
+        ex = busy_excess(Fm, Lm, o.plan_opts.get("busy_margin", BUSY_MARGIN)) \
+            if (self.busy_mode.currentData() or o.plan_opts.get("busy_mode") or ("auto" if o.thr_auto else "global")) == "auto" else None
+        pct = 100.0 * float(np.mean(ex >= 0 if ex is not None else np.asarray(Lm, float) >= lim)) if len(Lm) else 0.0
         self.busy_lbl.setText(TR("= {} · {} % du spectre au-dessus").format(o.lvl(lim, suffix=True), f"{pct:.0f}"))
 
     def compute(self):
@@ -1181,7 +1183,7 @@ class CoordDialog(QtWidgets.QDialog):
                 lim = self._busy_lim(Lm)
                 self._lim_used = lim
                 win = max(0.05, o.win_spin.value() / 1000.0)
-                busy = busy_pred(Fm, Lm, lim, win)
+                busy = o.busy_pred_for(Fm, Lm, lim, win, self.busy_mode.currentData())
         lots = list(self.lots) or [self._lot_now()]
         spec = []
         clipped = []

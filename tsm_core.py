@@ -4151,6 +4151,32 @@ def busy_lim(L, mode="auto", margin=BUSY_MARGIN, fixed=-80.0, glob=None):
     return float(np.percentile(v, 10)) + float(margin)
 
 
+BUSY_LOCAL_WIN = 25.0      # MHz : bruit de fond LOCAL (± 25 MHz) pour « occupé » en auto
+BUSY_LOCAL_CAP = 15.0      # dB : le bruit local ne monte jamais à plus de 15 dB au-dessus du bruit global
+
+
+def busy_excess(F, L, margin=BUSY_MARGIN):
+    """8.2.7 : « occupé » auto avec un bruit de fond LOCAL. Des bandes n'ont pas le même bruit (LNA par bande, RBW,
+    pas différents) : un seul centile pour tout le spectre marquait « occupée » toute une bande plus bruyante.
+    Bruit local = 10ᵉ centile à ± 25 MHz, borné entre le bruit global et bruit global + 15 dB (une zone pleine de
+    TNT ne relève pas son propre seuil). -> L − seuil local (≥ 0 = occupé), même forme que L ; None si impossible."""
+    if F is None or L is None:
+        return None
+    F, L = np.asarray(F, dtype=float), np.asarray(L, dtype=float)
+    ok = np.isfinite(L)
+    if len(F) < 5 or len(F) != len(L) or not ok.any():
+        return None
+    g = float(np.percentile(L[ok], 10))
+    Fc, Lc = floor_curve(F, L, win=BUSY_LOCAL_WIN, step=1.0, q=10.0)
+    if Fc is None:
+        loc = np.full(len(F), g)
+    else:
+        good = np.isfinite(Lc)
+        loc = np.interp(F, Fc[good], Lc[good]) if good.any() else np.full(len(F), g)
+    loc = np.clip(loc, g, g + BUSY_LOCAL_CAP)
+    return L - (loc + float(margin))
+
+
 def coord_why_text(b, tr=None):
     """Phrase « ce qui bloque » d'après coord_blockers, la cause principale d'abord."""
     tr = tr or (lambda x: x)

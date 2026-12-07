@@ -3292,7 +3292,7 @@ class PlanCheckDialog(QtWidgets.QDialog):
             if Fm is not None:
                 lim = o.busy_limit(Lm, weak=True)
                 win = max(0.05, o.win_spin.value() / 1000.0)
-                busy = busy_pred(Fm, Lm, lim, win)
+                busy = o.busy_pred_for(Fm, Lm, lim, win)
         QtWidgets.QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             kw = dict(n=6, busy=self.owner.reg_busy(busy), step=self._steps[r], filt=filt, img=self._imgs)   # pas de l'appareil de cette fréquence

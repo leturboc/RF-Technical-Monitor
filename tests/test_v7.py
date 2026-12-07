@@ -996,6 +996,18 @@ check("busy_lim auto : bruit du max hold libre, signal occupé",
       (float(np.mean(_Lmh[:1000] >= _bl(_Lmh, "auto", 15.0))) < 0.01, bool(_Lmh[1050] >= _bl(_Lmh, "auto", 15.0))), (True, True))
 check("busy_lim global / fixe", (_bl(_Lmh, "global", glob=-90.0), _bl(_Lmh, "fixed", fixed=-70.0)), (-90.0, -70.0))
 check("busy_lim sans mesure -> seuil donné", _bl([], "auto", glob=-88.0), -88.0)
+# 8.2.7 : bruit de fond LOCAL (bandes au bruit différent : LNA par bande)
+_Fx = np.concatenate([np.arange(470.0, 520.0, 0.025), np.arange(600.0, 700.0, 0.025)])
+_Lx = np.where(_Fx < 550, -98.0, -112.0) + _rng.normal(0, 1.5, len(_Fx))
+_Lx[(_Fx > 495) & (_Fx < 495.2)] = -60.0          # un signal dans la bande bruyante
+_Lx[(_Fx > 620) & (_Fx < 628)] = -70.0            # un canal TNT dans la bande calme
+_ex = ns["busy_excess"](_Fx, _Lx, 15.0)
+_noisy = (_Fx < 520) & ~((_Fx > 494.5) & (_Fx < 495.7))
+check("busy_excess : bande plus bruyante pas « toute occupée »", float(np.mean(_ex[_noisy] >= 0)) < 0.02, True)
+check("busy_excess : signal et TNT occupés", (bool(_ex[np.argmin(abs(_Fx - 495.1))] >= 0),
+      bool(_ex[np.argmin(abs(_Fx - 624))] >= 0)), (True, True))
+check("busy_excess : ancien calcul global marquait la bande bruyante",
+      float(np.mean(_Lx[_noisy] >= _bl(_Lx, "auto", 15.0))) > 0.5, True)
 # 7.66.4 : RBW des scans gardés (coordination : RBW fine)
 _sd = ns["site_scan_doc"]("Lieu", [470, 471], [-100, -90], 1.0, rbw=100, rbw_est=True)
 check("scan gardé : RBW notée", (_sd.get("rbw"), _sd.get("rbw_est")), (100.0, True))
