@@ -1398,6 +1398,10 @@ if _rd is not None:
     check("📶 récepteur : relié à ma liste par la fréquence", _txt11 and _txt11[9] == (_pair[0]["name"] or f"{_f11:.3f}"),
           str(_txt11))
     check("📶 récepteur trouvé pour la fréquence du micro", (win.receiver_for(_f11) or {}).get("name") == "Chant")
+    _rd.close()                                    # 8.2.7 : fermée à la croix puis rouverte -> rafraîchie (était figée)
+    wait(200)
+    _rd2 = win.open_receivers()
+    check("📶 récepteurs : rouverte après fermeture, rafraîchissement relancé", _rd2 is _rd and _rd.timer.isActive())
     _rd.brand.setCurrentIndex(_rd.brand.findData("wisycom"))
     check("📶 Wisycom : lecture possible, bouton « Trouver mes Wisycom » visible", _rd.add_btn.isEnabled()
           and _rd.find_btn.isVisibleTo(_rd))
@@ -4496,6 +4500,8 @@ if _dg is not None:
     check("🩺 diagnostic : chaque « Régler » a sa méthode", all(not x["fix"] or callable(getattr(win, x["fix"], None))
                                                               for x in _dg.items))
     shot(_dg, "diagnostic_rf")
+    _dg.close(); wait(100); win.open_rf_diag()
+    check("🩺 diagnostic : rouvert après fermeture, rafraîchissement relancé", _dg.timer.isActive())
     _w0 = win.watch[0]
     win.diag_set_thr(int(round(_w0["freq"] * 1000)), -97.0)
     check("🩺 diagnostic : « Régler » donne un seuil propre", _w0["thr"] == -97.0, str(_w0["thr"]))

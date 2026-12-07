@@ -3136,6 +3136,12 @@ class ReceiversDialog(QtWidgets.QDialog):
         else:
             self.st.setText(" · ".join((f"✔ {c.host}" if c.ok else f"✗ {c.host} : {c.err or TR('connexion…')}") for c in cl))
 
+    def showEvent(self, e):
+        # 8.2.7 : fenêtre gardée puis rouverte : sa fermeture (croix) avait arrêté le rafraîchissement -> valeurs figées
+        if not self.timer.isActive():
+            self.timer.start()
+        super().showEvent(e)
+
     def closeEvent(self, ev):
         self.timer.stop()
         super().closeEvent(ev)

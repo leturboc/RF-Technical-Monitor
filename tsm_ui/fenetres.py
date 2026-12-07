@@ -484,6 +484,12 @@ class RfDiagDialog(QtWidgets.QDialog):
             return
         self.refresh()
 
+    def showEvent(self, e):
+        # 8.2.7 : fenêtre gardée puis rouverte : sa fermeture (croix) avait arrêté le rafraîchissement -> valeurs figées
+        if not self.timer.isActive():
+            self.timer.start()
+        super().showEvent(e)
+
     def closeEvent(self, e):
         self.timer.stop()
         super().closeEvent(e)
