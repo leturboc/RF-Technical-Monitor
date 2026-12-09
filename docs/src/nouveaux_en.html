@@ -261,6 +261,7 @@ the Pi's address). With two, the 2nd.</p>
 Wi-Fi as the PC) for devices that answer like a tinySA relay (port 5025) and lists them: one click to add it. Nothing
 found? The Pi takes 1 to 2 minutes to boot; check it is on the same Wi-Fi; otherwise its address is in your box /
 router page.</p>
+<p><b>Only one PC at a time drives the tinySA.</b> “🔎 Find my Pi” and “🔌 Test” only <b>check</b>: they no longer cut the running monitoring and they say whether the tinySA is already <b>used by</b> another PC. If another PC (or a 2nd app) really connects, it takes the tinySA; your app then shows “tinySA taken by another device (address)”. To get this, <b>reinstall the relay on the Pi</b> with this version's kit (<code>install_pi.sh</code>).</p>
 <h3>3.2 Prepare the web page</h3>
 <ol class="steps">
   <li>On the PC: <b>📣 Alerts and web page</b> (🎚 Monitor) › web page tab: enable it, set a <b>PIN code</b> (4
@@ -475,7 +476,7 @@ wrong, mics look busy, alarms go off for nothing.</p>
     above about −45 dBm), the app tries the LNA and compares with / without: it keeps it only if the noise really drops
     WITHOUT false signals. As soon as a signal goes above about −40 dBm, it turns it off again, then retries later and
     later (2 min, 10 min, 30 min). Each decision is written in the log (“SETTING”). Switching to ON / OFF by hand then
-    back to Auto starts from scratch (off, then a new try).</li>
+    back to Auto starts from scratch (off, then a new try).<br>Once the LNA is kept, the app <b>keeps watching</b>: if the noise floor rises by about 6 dB (or many new peaks appear), it turns the LNA off again and immediately redoes the with / without comparison. It also redoes it <b>every 30 minutes</b>. This helps when a strong transmitter is on <b>outside the scanned bands</b>: it overloads the tinySA without ever showing on the spectrum.</li>
   <li><b>ON / OFF</b> for all bands, or <b>band by band</b> (for example off on the UHF where your IEMs are, on
     elsewhere). The “LNA on Auto” and “Turn the LNA off” buttons of the warning banner bring the bands forced ON back to the general setting; a
     band set by hand to OFF or Auto keeps it, and the status bar says which ones.</li>

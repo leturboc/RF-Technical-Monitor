@@ -2141,13 +2141,36 @@ def net_test(addr, timeout=1.5):
         return False, TR("adresse illisible")
     t0 = time.time()
     try:
-        with socket.create_connection(hp, timeout=timeout):
-            pass
+        s = socket.create_connection(hp, timeout=timeout)
     except socket.gaierror:
         return False, TR("nom introuvable sur ce réseau")
     except OSError:
         return False, TR("ne répond pas")
-    return True, TR("répond") + f" ({(time.time() - t0) * 1000:.0f} ms)"
+    ms = (time.time() - t0) * 1000
+    info = {"relay": False, "busy": None}
+    try:                                   # 8.2.10 : la sonde dit si le tinySA est déjà utilisé, sans rien couper
+        s.settimeout(1.2)
+        s.sendall(RELAY_PROBE + b"\r")
+        buf, t1 = b"", time.time()
+        while time.time() - t1 < 1.2 and b"ch>" not in buf:
+            d = s.recv(512)
+            if not d:
+                break
+            buf += d
+        info = relay_probe_parse(buf.decode("latin-1", "replace"))
+    except OSError:
+        pass
+    finally:
+        try:
+            s.close()
+        except OSError:
+            pass
+    txt = TR("répond") + f" ({ms:.0f} ms)"
+    if info["busy"]:
+        txt += " · " + TR("tinySA utilisé par {}").format(info["busy"])
+    elif info["relay"]:
+        txt += " · " + TR("tinySA libre")
+    return True, txt
 
 
 class NewBandDialog(QtWidgets.QDialog):
@@ -2294,7 +2317,8 @@ class NetProfilesDialog(QtWidgets.QDialog):
                 self.add_row(TR("Pi trouvé · {}").format(r["addr"]), r["addr"])
         if tiny:
             self.msg.setText(TR("✔ {} relais tinySA trouvé(s) : {}. Choisis-le puis « Utiliser pour le 1er tinySA ».")
-                             .format(len(tiny), ", ".join(r["addr"] for r in tiny)))
+                             .format(len(tiny), ", ".join(r["addr"] + (" (" + TR("utilisé par {}").format(r["busy"]) + ")"
+                                                                       if r.get("busy") else "") for r in tiny)))
         elif res:
             self.msg.setText(TR("Des machines répondent sur le port 5025 ({}) mais pas comme un tinySA : le relais "
                                 "tourne-t-il, le tinySA est-il branché au Pi ?").format(", ".join(r["addr"] for r in res)))

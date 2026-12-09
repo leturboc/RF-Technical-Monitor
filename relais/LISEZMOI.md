@@ -122,6 +122,15 @@ Le Pi ne voit pas le tinySA. Lance le diagnostic : `python3 /opt/tinysa-relais/t
 Commandes utiles : `lsusb` (le tinySA = `0483:5740 STMicroelectronics`), `ls -l /dev/ttyACM*`,
 `sudo dmesg | tail -20` juste après l'avoir branché.
 
+### « Client remplacé » dans le journal / « tinySA pris par un autre appareil » dans l'appli
+
+Le relais sert **un seul PC à la fois**. Depuis la 8.2.10, une simple vérification (🔎 Trouver mon Pi, 🔌 Tester,
+même pendant la surveillance) ne coupe plus rien : elle répond « utilisé par … ». Mais un 2ᵉ PC, ou une 2ᵉ appli
+ouverte sur le même PC, qui se connecte vraiment prend le tinySA : le journal du Pi écrit « Client remplacé :
+ancien -> nouveau » et l'ancien PC affiche « tinySA pris par un autre appareil (adresse) ». Ferme l'autre appli /
+l'autre PC. **Mise à jour depuis une version d'avant la 8.2.10** : recopie le kit et relance `bash install_pi.sh`
+(sinon le relais du Pi garde l'ancien comportement : une vérification coupait la surveillance).
+
 ### Le reste
 
 - Ce que fait le relais : `ssh tinysa-sac.local` puis `journalctl -u tinysa-relais -f`

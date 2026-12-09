@@ -2321,6 +2321,20 @@ class EzrfImportDialog(QtWidgets.QDialog):
     du document), groupes (sections), appareils (profils perso avec les réglages du document), interférences notées,
     scan de fond."""
 
+    def _st_note(self):
+        """Statut choisi ni « doit émettre » ni « doit rester libre » : ce que ça change, en une phrase."""
+        name = self.status.currentData() or ""
+        st = next((x for x in self.owner.statuses if x["name"] == name), None)
+        if st is not None and (st.get("on") or st.get("free")):
+            self.st_note.hide()
+            return
+        self.st_note.setText(TR("⚠ « {} » n'est ni « doit émettre » ni « doit rester libre » : aucune alarme pour ces "
+                                "fréquences, et le journal note chaque allumage / extinction (OCCUPÉ / Libre). Pour des "
+                                "micros qui servent pendant le show, choisis « {} » (doit émettre).")
+                             .format(name or TR("(aucun)"), next((x["name"] for x in self.owner.statuses if x.get("on")),
+                                                                 TR("doit émettre"))))
+        self.st_note.show()
+
     def __init__(self, owner, doc, source, path=None, kind="EazyRF"):
         super().__init__(owner)
         self.owner, self.doc, self.path, self.kind = owner, doc, path, kind
@@ -2383,6 +2397,14 @@ class EzrfImportDialog(QtWidgets.QDialog):
         self.status.setToolTip("Statut donné à chaque fréquence du plan. « Doit émettre » : alarme ABSENT si elle "
                                "disparaît, et c'est un émetteur pour Vérifier le plan.")
         form.addRow("Statut :", self.status)
+        # 8.2.10 (sauvegarde de Clément, Courchevel : 12 micros importés « Hors service » -> 534 lignes OCCUPÉ / Libre
+        # au journal, aucune alarme) : dire ce que veut dire un statut ni « doit émettre » ni « doit rester libre »
+        self.st_note = QtWidgets.QLabel()
+        self.st_note.setWordWrap(True)
+        self.st_note.setStyleSheet("color:#e0a040")
+        form.addRow("", self.st_note)
+        self.status.currentIndexChanged.connect(lambda *_: self._st_note())
+        self._st_note()
         lay.addLayout(form)
         # 8.2.1 (test « débutant » : 6 cases à cocher d'affilée) : l'essentiel visible (remplacer / suivre), le reste
         # (réglages d'origine bien choisis) dans « Options avancées », replié

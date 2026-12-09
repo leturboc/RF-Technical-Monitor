@@ -2764,6 +2764,16 @@ check("🗂 import : « T2 - … » rangé tout seul dans « TERMINAL 2 »", _mp
       == "TERMINAL 2" and _mp.get("T1 - WINDROSE 21:55 - 23:10", {}).get("scene") == "TERMINAL 1", str(_mp))
 check("🗂 import : aperçu = 2 scènes au lieu de 4", _dlg.tree.topLevelItemCount() == 2, str(_dlg.tree.topLevelItemCount()))
 shot(_dlg, "import_ranger_scenes")
+# 8.2.10 (Courchevel : 12 micros importés « Hors service » -> journal plein, aucune alarme) : le statut est expliqué
+_on_st = next((x["name"] for x in win.statuses if x.get("on")), "")
+_mid = next((x["name"] for x in win.statuses if not x.get("on") and not x.get("free")), None)
+check("📥 import : statut « doit émettre » par défaut, pas d'avertissement", _dlg.status.currentData() == _on_st
+      and not _dlg.st_note.isVisibleTo(_dlg), _dlg.status.currentData())
+if _mid:
+    _dlg.status.setCurrentIndex(_dlg.status.findData(_mid))
+    check("📥 import : statut ni émettre ni libre -> avertissement qui propose le bon", _dlg.st_note.isVisibleTo(_dlg)
+          and _on_st in _dlg.st_note.text() and _mid in _dlg.st_note.text(), _dlg.st_note.text())
+    _dlg.status.setCurrentIndex(_dlg.status.findData(_on_st))
 _dlg.map_tbl.cellWidget(1, 1).setCurrentText("T2 - 111 15:00 - 15:40")       # remis comme dans le plan à la main
 _dlg.map_tbl.cellWidget(1, 2).setCurrentIndex(0)
 check("🗂 import : une ligne remise à la main -> sa propre scène", _dlg.tree.topLevelItemCount() == 3)

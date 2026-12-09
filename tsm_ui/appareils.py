@@ -48,6 +48,19 @@ class TinySA:
         return lines
 
     def _cmd(self, text, timeout=15.0):
+        if self.net:                       # 8.2.10 : message du relais arrivé entre deux commandes (« pris par … »)
+            got = bytearray()
+            try:
+                for _ in range(400):       # réseau : in_waiting vaut 0 ou 1 (select), on lit jusqu'à vider
+                    n = self.ser.in_waiting
+                    if not n:
+                        break
+                    got.extend(self.ser.read(n))   # pas plus : pyserial perd ce qu'il a lu si la liaison se ferme
+            except Exception:  # noqa: BLE001   (liaison fermée après le message : on garde ce qui est arrivé)
+                pass
+            ip = relay_taken_ip(got)
+            if ip:
+                raise ConnectionError(f"tinySA pris par un autre appareil ({ip})")
         self.ser.reset_input_buffer()
         out_ = (text + "\r").encode()
         self.ser.write(out_)
@@ -63,9 +76,17 @@ class TinySA:
             if self.idle is not None and now - t_rx > self.idle:
                 # câble réseau arraché, Wi-Fi coupé, tinySA figé : la liaison ne se ferme pas, elle se tait
                 raise TimeoutError(f"tinySA muet depuis {self.idle:.0f} s")
-            n = self.ser.in_waiting
-            chunk = self.ser.read(n if n else 1)
+            try:
+                n = self.ser.in_waiting
+                chunk = self.ser.read(n if n else 1)
+            except Exception as e:
+                ip = relay_taken_ip(buf) if self.net else None
+                if ip:                     # 8.2.10 : le relais dit qui a pris le tinySA avant de fermer
+                    raise ConnectionError(f"tinySA pris par un autre appareil ({ip})") from e
+                raise
             if chunk:
+                if self.net and RELAY_TAKEN in chunk and relay_taken_ip(buf + chunk):
+                    raise ConnectionError(f"tinySA pris par un autre appareil ({relay_taken_ip(buf + chunk)})")
                 t_rx = time.monotonic()
                 if first:
                     self.rtt, first = t_rx - t0, False
@@ -462,6 +483,7 @@ class ScanWorker(QtCore.QThread):
         self.rng = np.random.default_rng()
         self.demo_carriers = {}
         self.seg_auto = 290
+        self.lost_why = ""                         # 8.2.10 : cause probable de la dernière liaison perdue (réseau)
         self.ultra = False                         # tinySA Ultra (une seule prise, mode « ultra » > 800 MHz)
         self.baud = 115200
         self.trace = deque(maxlen=800)             # derniers échanges avec le tinySA (diagnostic)
@@ -581,14 +603,16 @@ class ScanWorker(QtCore.QThread):
                 if not was_up and not self.retry_first:
                     self.error.emit(self._say(str(e)))
                     return
+                why = link_lost_hint(e, "://" in str(self.port))     # 8.2.10 : la cause en clair (réseau)
+                self.lost_why = why
                 if not lost:
                     lost = True
                     self.link.emit(False)
                 fails += 1
                 self.stats["reconnects"] += 1
-                self._tr(f"liaison perdue : {e}")
+                self._tr(f"liaison perdue : {e}" + (f" ({why})" if why else ""))
                 hint = (" · le tinySA semble figé : débranche / rebranche son USB (ou éteins-le / rallume-le)"
-                        if fails >= 3 else "")
+                        if fails >= 3 and not why else (" · " + why if why else ""))
                 self.status.emit(self._say(f"⚠ liaison perdue ({e}) — nouvel essai dans {self.RETRY_S} s{hint}"))
                 for _ in range(self.RETRY_S * 10):
                     if self.isInterruptionRequested():
@@ -848,9 +872,8 @@ def pi_probe(host, port=RELAY_PORT, timeout=0.35):
         s = socket.create_connection((host, port), timeout=timeout)
     except OSError:
         return None
-    try:
-        s.settimeout(1.2)
-        s.sendall(b"version\r")
+    def ask(cmd):
+        s.sendall(cmd + b"\r")
         buf, t0 = b"", time.time()
         while time.time() - t0 < 1.5 and b"ch>" not in buf:
             try:
@@ -860,7 +883,14 @@ def pi_probe(host, port=RELAY_PORT, timeout=0.35):
             if not d:
                 break
             buf += d
-        txt = buf.decode("latin-1", "replace")
+        return buf.decode("latin-1", "replace")
+    try:
+        s.settimeout(1.2)
+        txt = ask(RELAY_PROBE)             # 8.2.10 : la sonde ne coupe pas une surveillance en cours
+        if relay_probe_parse(txt)["relay"]:
+            return txt
+        if "ch>" in txt:                   # ancien relais : il a transmis la sonde au tinySA (« relay? ? »)
+            txt = ask(b"version")
         return txt if ("tinysa" in txt.lower() or "ch>" in txt) else ""
     finally:
         try:
@@ -886,7 +916,7 @@ def find_pis(cands, stop=None, progress=None, workers=64):
             if r is not None:
                 h, p = futs[fu]
                 found.append(dict(addr=h if p == RELAY_PORT else f"{h}:{p}", reply=r.strip()[:80],
-                                  tinysa="tinysa" in r.lower()))
+                                  tinysa="tinysa" in r.lower(), busy=relay_probe_parse(r)["busy"]))
     return found
 
 
@@ -911,7 +941,8 @@ def local_ips():
 
 class SerialRelay(threading.Thread):
     """Relaie les octets entre un port série (le tinySA) et UN client TCP (RF Technical Monitor sur l'autre PC).
-    Un nouveau client remplace l'ancien (reconnexion après une coupure réseau). Port USB débranché :
+    Un nouveau client remplace l'ancien (reconnexion après une coupure réseau) dès sa 1re VRAIE commande ; une
+    sonde (RELAY_PROBE) ou une connexion muette ne coupe plus rien (8.2.10). Port USB débranché :
     réouverture automatique toutes les 2 s."""
 
     def __init__(self, port, tcp_port=RELAY_PORT, host="0.0.0.0", opener=None, allow=None):
@@ -948,7 +979,7 @@ class SerialRelay(threading.Thread):
             self.error = f"Port réseau {self.tcp_port} indisponible : {e}"
             self.ready.set()
             return
-        ser, conn = self._open_serial(), None
+        ser, conn, pend, fresh = self._open_serial(), None, [], False
         self.ready.set()
         try:
             while not self.stop_evt.is_set():
@@ -957,9 +988,10 @@ class SerialRelay(threading.Thread):
                         break
                     ser = self._open_serial()
                     continue
-                socks = [srv] + ([conn] if conn is not None else [])
+                socks = [srv] + ([conn] if conn is not None else []) + [p[0] for p in pend]
                 rd, _, _ = select.select(socks, [], [], 0.01)
-                if srv in rd:                      # nouveau client : il remplace l'ancien
+                now = time.monotonic()
+                if srv in rd:
                     new, addr = srv.accept()
                     if self.allow and addr[0] not in self.allow:
                         self.refused = addr[0]
@@ -967,20 +999,75 @@ class SerialRelay(threading.Thread):
                         continue
                     new.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
                     new.settimeout(5.0)    # client qui ne lit plus : envoi abandonné au bout de 5 s, client lâché
-                    if conn is not None:
-                        conn.close()
-                    conn, self.client = new, addr[0]
-                    try:
-                        ser.reset_input_buffer()
-                    except Exception:  # noqa: BLE001
-                        pass
+                    if conn is None:       # personne : il a le tinySA tout de suite (1re commande vérifiée plus bas)
+                        conn, self.client, fresh = new, addr[0], True
+                        try:
+                            ser.reset_input_buffer()
+                        except Exception:  # noqa: BLE001
+                            pass
+                    else:                  # 8.2.10 : déjà un client -> en attente de sa 1re commande, rien n'est coupé
+                        pend.append([new, addr[0], now])
+                took = None                    # socket qui vient de prendre le tinySA (déjà lu ce tour-ci)
+                for p in list(pend):       # en attente : sonde = réponse ; vraie commande = prend le tinySA ; silence = fermé
+                    sock, ip, t0 = p
+                    if sock in rd:
+                        try:
+                            data = sock.recv(4096)
+                        except OSError:
+                            data = b""
+                        pend.remove(p)
+                        if not data:
+                            sock.close()
+                        elif relay_is_probe(data):
+                            try:
+                                sock.sendall(relay_probe_reply(self.client))
+                            except OSError:
+                                pass
+                            sock.close()
+                        else:
+                            if conn is not None:
+                                try:
+                                    conn.sendall(relay_taken_msg(ip))
+                                except OSError:
+                                    pass
+                                conn.close()
+                            conn, self.client, fresh = sock, ip, False
+                            took = sock
+                            try:
+                                ser.reset_input_buffer()
+                            except Exception:  # noqa: BLE001
+                                pass
+                            try:
+                                ser.write(data)
+                                self.tx += len(data)
+                            except Exception as e:  # noqa: BLE001   (USB perdu : on rouvre le port)
+                                self.serial_ok, self.error = False, f"Port {self.port} : {e}"
+                                try:
+                                    ser.close()
+                                except Exception:  # noqa: BLE001
+                                    pass
+                                ser = None
+                                break
+                    elif now - t0 > RELAY_PENDING_S:
+                        pend.remove(p)
+                        sock.close()
+                if ser is None:
+                    continue
                 try:
-                    if conn is not None and conn in rd:
+                    if conn is not None and conn in rd and conn is not took:
                         data = conn.recv(4096)
                         if not data:
                             conn.close()
                             conn, self.client = None, None
+                        elif fresh and relay_is_probe(data):      # sonde alors que le tinySA était libre
+                            try:
+                                conn.sendall(relay_probe_reply(None))
+                            except OSError:
+                                pass
+                            conn.close()
+                            conn, self.client = None, None
                         else:
+                            fresh = False
                             ser.write(data)
                             self.tx += len(data)
                     n = ser.in_waiting
@@ -1008,7 +1095,7 @@ class SerialRelay(threading.Thread):
                         pass
                     ser = None
         finally:
-            for x in (conn, srv, ser):
+            for x in [conn, srv, ser] + [p[0] for p in pend]:
                 try:
                     if x is not None:
                         x.close()

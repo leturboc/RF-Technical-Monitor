@@ -5503,6 +5503,68 @@ RELAY_PORT = 5025            # port TCP par défaut du relais réseau (RF-Techni
 PI_NAMES = ("tinysa-sac.local", "tinysa-sac", "raspberrypi.local")   # 8.2.1 : noms essayés d'abord (relais/LISEZMOI.md)
 
 
+# 8.2.10 (sauvegarde de Clément, Courchevel 03-04/12/2026 : « fermée par l'hôte distant » 0,3 s après chaque
+# reconnexion) : le relais donnait le tinySA à CHAQUE nouvelle connexion, même une simple vérification (🔎 Trouver mon
+# Pi, 🔌 Tester, autre PC) -> la surveillance en cours était coupée. Maintenant une nouvelle connexion attend sa 1re
+# commande : la sonde RELAY_PROBE reçoit une réponse sans rien couper, une vraie commande prend le tinySA (l'ancien
+# client reçoit RELAY_TAKEN puis est fermé), le silence est fermé au bout de RELAY_PENDING_S.
+# ⚠ Même protocole dans relais/tinysa_relais.py (Raspberry Pi, sans ce module) : tests/test_relais_pi.py compare.
+RELAY_PROBE = b"relay?"
+RELAY_TAKEN = b"!relais:"
+RELAY_PENDING_S = 5.0
+
+
+def relay_is_probe(data):
+    """1re commande d'une connexion = la sonde (« relay? ») ? (pas une commande du tinySA)."""
+    return bytes(data or b"").strip().lower() == RELAY_PROBE
+
+
+def relay_probe_reply(busy_ip=None, name=""):
+    """Réponse du relais à la sonde (ASCII, finit par l'invite « ch> » comme le tinySA)."""
+    who = b"busy " + str(busy_ip).encode("ascii", "replace") if busy_ip else b"free"     # protocole, pas un texte affiché
+    tag = b" " + str(name).encode("ascii", "replace") if name else b""
+    return b"tinySA relay" + tag + b": " + who + b"\r\nch> "
+
+
+def relay_taken_msg(ip):
+    """Envoyé à l'ancien client juste avant de le fermer : qui a pris le tinySA."""
+    return RELAY_TAKEN + b" tinySA pris par " + str(ip).encode("ascii", "replace") + b"\r\n"
+
+
+def relay_taken_ip(buf):
+    """Octets reçus -> adresse de l'appareil qui a pris le tinySA (message RELAY_TAKEN), sinon None."""
+    m = re.search(rb"!relais: tinySA pris par ([0-9A-Za-z.:\-]+)", bytes(buf or b""))
+    return m.group(1).decode("ascii", "replace") if m else None
+
+
+def relay_probe_parse(txt):
+    """Réponse à la sonde -> {relay: bool, busy: adresse | None}. Un ancien relais ne connaît pas la sonde (il la
+    transmet au tinySA, qui répond « relay? ? ») -> relay False."""
+    m = re.search(r"tinySA relay[^:\r\n]*:\s*(busy\s+(\S+)|free)", str(txt or ""))
+    if not m:
+        return {"relay": False, "busy": None}
+    return {"relay": True, "busy": m.group(2) if m.group(2) else None}
+
+
+def link_lost_hint(err, net):
+    """« Liaison perdue » : phrase claire selon l'erreur réseau (Windows / Linux), sinon "". """
+    e = str(err or "").lower()
+    if not net:
+        return ""
+    if re.search(r"\b(pris par un autre)", e):
+        return ""                          # le message dit déjà tout
+    if re.search(r"\b(10054|reset by peer|ferm.e par l)", e):
+        return ("le relais a fermé la liaison : un autre appareil a peut-être pris le tinySA (autre PC, autre appli), "
+                "ou le relais / le Pi a redémarré")
+    if re.search(r"\b(10051|10065|unreachable|impossible . atteindre)", e):
+        return "ce PC n'a plus de chemin vers le Pi : Wi-Fi / câble réseau du PC coupé ou changé de réseau"
+    if re.search(r"\b(10061|refused|refus.e)", e):
+        return "le Pi répond mais le relais ne tourne pas (encore) : il démarre, ou le service est arrêté"
+    if re.search(r"\b(timed.out|muet)", e):
+        return "plus rien ne passe : Wi-Fi du Pi coupé, Pi éteint, ou tinySA figé"
+    return ""
+
+
 def pi_candidates(ips, names=PI_NAMES, port=RELAY_PORT):
     """8.2.1 « 🔎 Trouver mon Pi » : adresses à essayer -> [(hôte, port)] : les noms habituels du Pi, puis chaque
     machine du réseau local (/24) de ce PC, réseaux privés seulement (10.x, 172.16-31.x, 192.168.x), sans ce PC."""
@@ -16489,6 +16551,10 @@ LNA_RETRY_S = (120.0, 600.0, 1800.0)   # attente avant de réessayer, qui s'allo
 LNA_SPUR_DB = 8.0            # pic plus fort d'au moins 8 dB AVEC le LNA = faux signal fabriqué par la saturation
 LNA_SHIFT_DB = 3.0           # vrai signal fort dont le niveau bouge de plus de 3 dB = compression
 LNA_GAIN_MIN = 3.0           # bruit de fond qui baisse d'au moins 3 dB = le LNA aide vraiment
+LNA_RISE_DB = 6.0           # 8.2.10 : LNA en marche, bruit de fond monté de 6 dB depuis l'essai réussi = saturation probable
+LNA_NEW_PEAKS = 8           # ... ou au moins 8 pics de plus (et le double) qu'à l'essai réussi : faux signaux probables
+LNA_RECHECK_S = 1800.0      # ... et de toute façon, nouvelle comparaison avec / sans toutes les 30 min (un émetteur fort
+#                             allumé HORS des bandes balayées sature le tinySA sans jamais apparaître dans le spectre)
 LNA_VERDICTS = {
     "useful": ("✔ LNA utile ici", "ok"),
     "neutral": ("○ LNA sans intérêt ici", "info"),
@@ -16629,17 +16695,28 @@ class LnaAuto:
         self.why = "pas encore essayé"
         self.last = None              # dernier résultat de comparaison
         self.offs = []                # derniers balayages SANS LNA (même grille) : référence = leur maximum
+        self.kept_t = None            # 8.2.10 : heure du dernier essai réussi, et ce qu'on voyait alors (bruit, pics)
+        self.base = None
+        self.bad = 0
+        self.recheck = False          # comparaison relancée par la surveillance (pas un 1er essai)
 
     def state(self):
         return dict(on=self.on, why=self.why, fails=self.fails, next_try=self.next_try)
 
     def _fail(self, now, why):
-        self.on, self.probe, self.ref = False, False, None
+        self.on, self.probe, self.ref, self.base, self.bad = False, False, None, None, 0
         self.next_try = now + LNA_RETRY_S[min(self.fails, len(LNA_RETRY_S) - 1)]
         self.fails += 1
         self.calm_since = None
         self.why = why
         return "off", why
+
+    def _again(self, now, why, kind):
+        """Recoupe le LNA SANS pénalité pour refaire tout de suite la comparaison avec / sans (8.2.10)."""
+        self.on, self.probe, self.ref, self.base, self.bad = False, False, None, None, 0
+        self.next_try, self.calm_since, self.offs, self.recheck = now, None, [], True
+        self.why = why
+        return kind, why
 
     def feed(self, F, L, used_lna, now):
         L = np.asarray(L, float)
@@ -16656,11 +16733,32 @@ class LnaAuto:
                 res = lna_compare(self.ref[0], self.ref[1], L, F_on=F)
                 self.last, self.probe, self.ref = res, False, None
                 if res["verdict"] == "overload":
+                    self.recheck = False
                     return self._fail(now, "LNA coupé : " + " ".join(res["reasons"][:1]))
                 self.fails = 0
+                self.kept_t, self.base, self.bad = now, (res["floor_on"], _lna_peaks(L, res["floor_on"])), 0
                 self.why = (f"LNA en marche : bruit {res['gain']:.0f} dB plus bas, rien de faux"
                             if res["verdict"] == "useful" else "LNA en marche (pas de saturation vue)")
-                return "kept", self.why
+                kind, self.recheck = ("ok" if self.recheck else "kept"), False
+                return kind, self.why
+            if self.base is not None and not self.probe:      # 8.2.10 : surveillance pendant que le LNA est en marche
+                fl = float(np.nanpercentile(L, 20))
+                pk = _lna_peaks(L, self.base[0])
+                rise, new = fl - self.base[0], pk - self.base[1]
+                if rise >= LNA_RISE_DB or (new >= LNA_NEW_PEAKS and pk >= 2 * max(1, self.base[1])):
+                    self.bad += 1
+                    if self.bad >= 2:
+                        # bruit qui monte = « off » (noté au journal) ; pics en plus = peut-être juste des micros qui
+                        # s'allument -> simple vérification, sans ligne au journal
+                        if rise >= LNA_RISE_DB:
+                            return self._again(now, f"LNA coupé pour vérifier : le bruit de fond est monté de {rise:.0f} "
+                                                    "dB (émetteur fort, peut-être hors de la bande balayée ?)", "off")
+                        return self._again(now, f"LNA coupé pour vérifier : {new} pics de plus qu'à l'essai (micros "
+                                                "allumés, ou faux signaux ?)", "recheck")
+                else:
+                    self.bad = 0
+                if self.kept_t is not None and now - self.kept_t >= LNA_RECHECK_S:
+                    return self._again(now, "vérification régulière du LNA (comparaison avec / sans)", "recheck")
             return None
         if self.on:
             return None
@@ -16687,6 +16785,12 @@ class LnaAuto:
             self.why = "essai du LNA (comparaison avec le balayage sans LNA)"
             return "probe", self.why
         return None
+
+
+def _lna_peaks(L, floor):
+    """Nombre de pics (zones contiguës) à 12 dB ou plus au-dessus du bruit de fond donné."""
+    m = np.isfinite(np.asarray(L, float)) & (np.asarray(L, float) >= floor + 12.0)
+    return int(np.count_nonzero(m[1:] & ~m[:-1]) + (1 if len(m) and m[0] else 0))
 
 
 def lna_hot(bands):

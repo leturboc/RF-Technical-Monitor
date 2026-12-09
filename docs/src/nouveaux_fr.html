@@ -274,6 +274,7 @@ complète au chapitre « Deux tinySA, relais réseau › Kit de chasse portable 
 ton réseau (même Wi-Fi que le PC) les appareils qui répondent comme un relais tinySA (port 5025) et les propose : un
 clic pour l'ajouter. Rien trouvé ? Le Pi met 1 à 2 minutes à démarrer ; vérifie qu'il est sur le même Wi-Fi ; sinon
 son adresse est dans la page de ta box / ton routeur.</p>
+<p><b>Un seul PC à la fois pilote le tinySA.</b> « 🔎 Trouver mon Pi » et « 🔌 Tester » ne font que <b>vérifier</b> : ils ne coupent plus la surveillance en cours et disent si le tinySA est déjà <b>utilisé par</b> un autre PC. Si un autre PC (ou une 2ᵉ appli) se connecte vraiment, c'est lui qui prend le tinySA ; ton appli affiche alors « tinySA pris par un autre appareil (adresse) ». Pour profiter de ça, <b>réinstalle le relais sur le Pi</b> avec le kit de cette version (<code>install_pi.sh</code>).</p>
 <h3>3.2 Préparer la page web</h3>
 <ol class="steps">
   <li>Sur le PC : <b>📣 Alertes et page web</b> (🎚 Surveiller) › onglet page web : active-la, règle un
@@ -493,7 +494,7 @@ et son bruit de fond remonte : les mesures sont fausses, des micros paraissent o
     au-dessus d'environ −45 dBm), l'appli essaie le LNA et compare avec / sans : elle le garde seulement si le bruit
     baisse vraiment SANS faux signal. Dès qu'un signal dépasse environ −40 dBm, elle le recoupe, puis réessaie de
     plus en plus tard (2 min, 10 min, 30 min). Chaque décision est notée au journal (« RÉGLAGE »). Passer en ON / OFF
-    à la main puis revenir en Auto fait repartir de zéro (coupé, puis nouvel essai).</li>
+    à la main puis revenir en Auto fait repartir de zéro (coupé, puis nouvel essai).<br>Une fois le LNA gardé, l'appli <b>continue de surveiller</b> : si le bruit de fond remonte d'environ 6 dB (ou si beaucoup de nouveaux pics apparaissent), elle recoupe le LNA et refait tout de suite la comparaison avec / sans. Elle la refait aussi <b>toutes les 30 minutes</b>. C'est utile quand un émetteur fort est allumé <b>en dehors des bandes balayées</b> : il sature le tinySA sans jamais apparaître sur le spectre.</li>
   <li><b>ON / OFF</b> pour toutes les bandes, ou <b>bande par bande</b> (par exemple coupé sur l'UHF où sont tes ears,
     allumé ailleurs). Les boutons « LNA en Auto » et « Couper le LNA » du bandeau d'alerte remettent les bandes forcées sur ON au réglage
     général ; une bande réglée à la main sur OFF ou Auto le reste, et la barre d'état dit lesquelles.</li>

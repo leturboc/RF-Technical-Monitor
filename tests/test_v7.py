@@ -2121,6 +2121,31 @@ _C = ns["LnaAuto"](); _C.feed(_F, _off, False, 0.0)
 _sp = ns["demo_lna"](_F, _off, True); _sp[np.abs(_F - 505.0) < 0.06] = -62.0; _sp[np.abs(_F - 507.0) < 0.06] = -61.0
 _sp[np.abs(_F - 511.0) < 0.06] = -63.0
 check("LNA auto : faux signaux à l'essai -> recoupé", _C.feed(_F, _sp, True, 2.0)[0], "off")
+# 8.2.10 (scan de Clément « 50 mW à côté, LNA on » : max −84 dBm, rien de fort DANS la bande) : surveillance pendant
+# que le LNA est en marche + vérification régulière
+_D = ns["LnaAuto"](); _D.feed(_F, _off, False, 0.0)
+check("LNA surveillé : gardé à l'essai", _D.feed(_F, _on, True, 2.0)[0], "kept")
+check("LNA surveillé : rien ne bouge -> rien", (_D.feed(_F, _on, True, 4.0), _D.feed(_F, _on, True, 6.0)), (None, None))
+_up = _on + 8.0                                            # émetteur hors bande : tout le bruit remonte, aucun pic fort
+check("LNA surveillé : 1 balayage bruyant ne suffit pas", _D.feed(_F, _up, True, 8.0), None)
+_ev = _D.feed(_F, _up, True, 10.0)
+check("LNA surveillé : bruit monté 2 fois -> coupé pour vérifier", (_ev[0], "bruit de fond est monté" in _ev[1]),
+      ("off", True))
+check("LNA surveillé : vérification tout de suite, sans pénalité", (_D.fails, _D.feed(_F, _off, False, 12.0)[0]),
+      (0, "probe"))
+check("LNA surveillé : la vérification confirme la saturation -> coupé (avec attente)",
+      (_D.feed(_F, _up, True, 14.0)[0], _D.fails), ("off", 1))
+_G = ns["LnaAuto"](); _G.feed(_F, _off, False, 0.0); _G.feed(_F, _on, True, 2.0)
+_comb = _on.copy()
+for _k in range(12):
+    _comb[60 + 70 * _k] = -80.0                            # peigne de faux pics, bruit inchangé
+_G.feed(_F, _comb, True, 4.0)
+check("LNA surveillé : peigne de pics -> vérification (sans ligne au journal)", _G.feed(_F, _comb, True, 6.0)[0],
+      "recheck")
+_H = ns["LnaAuto"](); _H.feed(_F, _off, False, 0.0); _H.feed(_F, _on, True, 2.0)
+check("LNA surveillé : vérification régulière (30 min)", _H.feed(_F, _on, True, 2.0 + ns["LNA_RECHECK_S"])[0], "recheck")
+_H.feed(_F, _off, False, 1900.0)
+check("LNA surveillé : vérification OK -> remis sans ligne au journal", _H.feed(_F, _on, True, 1902.0)[0], "ok")
 check("LNA : alerte bande chaude", ns["lna_hot"]([("UHF", True, _F, _hot), ("VHF", False, _F, _hot)]),
       [("UHF", -30.0, float(_F[100]))])
 

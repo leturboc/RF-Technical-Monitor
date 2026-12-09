@@ -6,6 +6,7 @@ Linux / macOS seulement (pty) ; sous Windows le test est sauté. Nécessite pyse
 import os
 import sys
 import threading
+import socket
 import time
 import types
 
@@ -94,6 +95,20 @@ check("toujours un seul client", relay.client == "127.0.0.1")
 # --- l'ancien client encore ouvert est remplacé par le nouveau
 dev3 = TinySA(url)
 check("un 2e client prend la main", dev3.version() == "tinySA4_v1.4-fake")
+_e2 = ""
+try:
+    dev2.cmd("version", timeout=4)
+except Exception as e:  # noqa: BLE001
+    _e2 = str(e)
+check("8.2.10 : l'ancien client sait qu'un autre appareil a pris le tinySA", "pris par un autre appareil" in _e2, _e2)
+# 8.2.10 : 🔎 Trouver mon Pi / 🔌 Tester pendant la surveillance ne coupent plus rien
+_rp = ns["pi_probe"]("127.0.0.1", relay.tcp_port, timeout=1)
+check("sonde pendant la surveillance : « occupé », rien coupé", ns["relay_probe_parse"](_rp)["busy"] == "127.0.0.1"
+      and dev3.version() == "tinySA4_v1.4-fake", repr(_rp))
+_mute = socket.create_connection(("127.0.0.1", relay.tcp_port), timeout=2)
+time.sleep(0.3)
+check("connexion muette (ancien « Tester ») : la surveillance continue", dev3.version() == "tinySA4_v1.4-fake")
+_mute.close()
 dev2.close()
 dev3.close()
 check("compteurs de trafic", relay.rx > 1000 and relay.tx > 10, f"rx={relay.rx} tx={relay.tx}")

@@ -3640,3 +3640,34 @@ _T829b = {
 }
 EXACT.update(_T829b)
 TEMPLATES.update(_T829b)
+
+# 8.2.10 : relais qui ne se fait plus voler le tinySA, causes de liaison perdue, import, LNA surveillé
+EXACT.update({
+    "ce PC n'a plus de chemin vers le Pi : Wi-Fi / câble réseau du PC coupé ou changé de réseau":
+        "this PC no longer has a path to the Pi: the PC's Wi-Fi / network cable is down or it changed network",
+    "le Pi répond mais le relais ne tourne pas (encore) : il démarre, ou le service est arrêté":
+        "the Pi answers but the relay is not running (yet): it is starting, or the service is stopped",
+    "le relais a fermé la liaison : un autre appareil a peut-être pris le tinySA (autre PC, autre appli), ou le relais / le Pi a redémarré":
+        "the relay closed the link: another device may have taken the tinySA (other PC, other app), or the relay / "
+        "the Pi restarted",
+    "plus rien ne passe : Wi-Fi du Pi coupé, Pi éteint, ou tinySA figé":
+        "nothing gets through any more: the Pi's Wi-Fi is down, the Pi is off, or the tinySA is frozen",
+    "tinySA libre": "tinySA free",
+    "vérification régulière du LNA (comparaison avec / sans)": "regular LNA check (with / without comparison)",
+})
+_T8210 = {
+    "tinySA utilisé par {}": "tinySA used by {}",
+    "utilisé par {}": "used by {}",
+    "tinySA pris par un autre appareil ({})": "tinySA taken by another device ({})",
+    "⚠ « {} » n'est ni « doit émettre » ni « doit rester libre » : aucune alarme pour ces fréquences, et le journal "
+    "note chaque allumage / extinction (OCCUPÉ / Libre). Pour des micros qui servent pendant le show, choisis « {} » "
+    "(doit émettre).":
+        "⚠ “{}” is neither “must transmit” nor “must stay free”: no alarm for these frequencies, and the log notes "
+        "every switch-on / switch-off (BUSY / Free). For mics used during the show, choose “{}” (must transmit).",
+    "LNA coupé pour vérifier : le bruit de fond est monté de {} dB (émetteur fort, peut-être hors de la bande balayée ?)":
+        "LNA off to check: the noise floor rose by {} dB (strong transmitter, maybe outside the scanned band?)",
+    "LNA coupé pour vérifier : {} pics de plus qu'à l'essai (micros allumés, ou faux signaux ?)":
+        "LNA off to check: {} more peaks than at the test (mics switched on, or false signals?)",
+}
+EXACT.update(_T8210)
+TEMPLATES.update(_T8210)

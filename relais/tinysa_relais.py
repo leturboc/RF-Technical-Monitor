@@ -14,7 +14,8 @@ réseau (quelle que soit la prise), retenu dans ~/.tinysa_relais_ports.json. Un 
 port suivant.
 
 Même protocole que « RF-Technical-Monitor.exe --relais » : les octets passent tels quels, un seul client à la fois
-(un nouveau remplace l'ancien : reconnexion après une coupure Wi-Fi), réouverture du port USB s'il est débranché.
+(un nouveau remplace l'ancien dès sa 1re vraie commande : reconnexion après une coupure Wi-Fi ; une simple
+vérification — « Trouver mon Pi », « Tester » — ne coupe plus rien), réouverture du port USB s'il est débranché.
 """
 import argparse
 import glob
@@ -34,6 +35,27 @@ except ImportError:                              # pragma: no cover
 
 TINYSA_IDS = {(0x0483, 0x5740)}                  # tinySA et tinySA Ultra (port série virtuel STM32)
 RELAY_PORT = 5025
+
+
+# 8.2.10 : une connexion qui ne fait que vérifier (« Trouver mon Pi », « Tester ») ne coupe plus la surveillance.
+# Même protocole que tsm_core (RELAY_PROBE…) côté appli ; tests/test_relais_pi.py vérifie qu'ils restent identiques.
+PROBE = b"relay?"
+TAKEN = b"!relais:"
+PENDING_S = 5.0
+
+
+def is_probe(data):
+    return bytes(data or b"").strip().lower() == PROBE
+
+
+def probe_reply(busy_ip=None, name=""):
+    who = f"busy {busy_ip}" if busy_ip else "free"
+    tag = f" {name}" if name else ""
+    return f"tinySA relay{tag}: {who}\r\nch> ".encode("ascii", "replace")
+
+
+def taken_msg(ip):
+    return TAKEN + b" tinySA pris par " + str(ip).encode("ascii", "replace") + b"\r\n"
 
 
 def find_tinysa():
@@ -149,7 +171,7 @@ def serve(serial_port=None, tcp_port=RELAY_PORT, host="0.0.0.0", stop=None, open
     log(f"{tag}Relais prêt sur le port {port} · adresse(s) du Pi : {', '.join(local_ips())}")
     if on_ready:
         on_ready(port)
-    ser, conn, last_err = None, None, ""
+    ser, conn, last_err, pend, client, fresh = None, None, "", [], None, False
     try:
         while not (stop and stop()):
             if ser is None:
@@ -169,9 +191,10 @@ def serve(serial_port=None, tcp_port=RELAY_PORT, host="0.0.0.0", stop=None, open
                         last_err = str(e)
                     time.sleep(2.0)
                     continue
-            socks = [srv] + ([conn] if conn is not None else [])
+            socks = [srv] + ([conn] if conn is not None else []) + [p[0] for p in pend]
             rd, _, _ = select.select(socks, [], [], 0.01)
-            if srv in rd:                          # nouveau client : il remplace l'ancien
+            now = time.monotonic()
+            if srv in rd:
                 new, addr = srv.accept()
                 if allow and addr[0] not in allow:
                     log(f"{tag}Connexion refusée : {addr[0]} n'est pas dans --allow")
@@ -179,22 +202,77 @@ def serve(serial_port=None, tcp_port=RELAY_PORT, host="0.0.0.0", stop=None, open
                     continue
                 new.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
                 new.settimeout(5.0)        # client qui ne lit plus : envoi abandonné au bout de 5 s, client lâché
-                if conn is not None:
-                    conn.close()
-                conn = new
-                log(f"{tag}Client connecté : {addr[0]}")
-                try:
-                    ser.reset_input_buffer()
-                except Exception:  # noqa: BLE001
-                    pass
+                if conn is None:           # personne : il a le tinySA tout de suite (1re commande vérifiée plus bas)
+                    conn, client, fresh = new, addr[0], True
+                    log(f"{tag}Client connecté : {addr[0]}")
+                    try:
+                        ser.reset_input_buffer()
+                    except Exception:  # noqa: BLE001
+                        pass
+                else:                      # déjà un client : attend sa 1re commande, rien n'est coupé (8.2.10)
+                    pend.append([new, addr[0], now])
+            took = None                    # socket qui vient de prendre le tinySA (déjà lu ce tour-ci)
+            for p in list(pend):           # sonde = réponse ; vraie commande = prend le tinySA ; silence = fermé
+                sock, ip, t0 = p
+                if sock in rd:
+                    try:
+                        data = sock.recv(4096)
+                    except OSError:
+                        data = b""
+                    pend.remove(p)
+                    if not data:
+                        sock.close()
+                    elif is_probe(data):
+                        try:
+                            sock.sendall(probe_reply(client, name))
+                        except OSError:
+                            pass
+                        sock.close()
+                    else:
+                        if conn is not None:
+                            try:
+                                conn.sendall(taken_msg(ip))
+                            except OSError:
+                                pass
+                            conn.close()
+                        log(f"{tag}Client remplacé : {client} -> {ip}")
+                        conn, client, fresh = sock, ip, False
+                        took = sock
+                        try:
+                            ser.reset_input_buffer()
+                        except Exception:  # noqa: BLE001
+                            pass
+                        try:
+                            ser.write(data)
+                        except Exception as e:  # noqa: BLE001
+                            log(f"{tag}tinySA perdu ({e}) : nouvel essai")
+                            try:
+                                ser.close()
+                            except Exception:  # noqa: BLE001
+                                pass
+                            ser = None
+                            break
+                elif now - t0 > PENDING_S:
+                    pend.remove(p)
+                    sock.close()
+            if ser is None:
+                continue
             try:
-                if conn is not None and conn in rd:
+                if conn is not None and conn in rd and conn is not took:
                     data = conn.recv(4096)
                     if not data:
                         log(f"{tag}Client parti")
                         conn.close()
-                        conn = None
+                        conn = client = None
+                    elif fresh and is_probe(data):     # sonde alors que le tinySA était libre
+                        try:
+                            conn.sendall(probe_reply(None, name))
+                        except OSError:
+                            pass
+                        conn.close()
+                        conn = client = None
                     else:
+                        fresh = False
                         ser.write(data)
                 n = ser.in_waiting
                 if n:
@@ -205,7 +283,7 @@ def serve(serial_port=None, tcp_port=RELAY_PORT, host="0.0.0.0", stop=None, open
                 if conn is not None and isinstance(e, (ConnectionError, socket.timeout)):
                     log(f"{tag}Client coupé")
                     conn.close()
-                    conn = None
+                    conn = client = None
                 else:                              # erreur côté USB : on rouvre le port
                     log(f"{tag}tinySA perdu ({e}) : nouvel essai")
                     try:
@@ -214,7 +292,7 @@ def serve(serial_port=None, tcp_port=RELAY_PORT, host="0.0.0.0", stop=None, open
                         pass
                     ser = None
     finally:
-        for x in (conn, srv, ser):
+        for x in [conn, srv, ser] + [p[0] for p in pend]:
             try:
                 if x is not None:
                     x.close()

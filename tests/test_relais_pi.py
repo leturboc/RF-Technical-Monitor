@@ -63,6 +63,50 @@ dev.ser.close()
 dev2 = TinySA(url)
 check("reconnexion (coupure Wi-Fi) : un nouveau client remplace l'ancien", dev2.version() == "tinySA4_v1.4-fake")
 dev2.close()
+
+# 8.2.10 (sauvegarde de Clément, Courchevel) : une vérification ne vole plus le tinySA à la surveillance en cours
+import socket as _so  # noqa: E402
+check("protocole du Pi = celui de l'appli", (R.PROBE, R.TAKEN, R.PENDING_S) == (ns["RELAY_PROBE"], ns["RELAY_TAKEN"],
+      ns["RELAY_PENDING_S"]) and R.probe_reply("1.2.3.4", "A") == ns["relay_probe_reply"]("1.2.3.4", "A")
+      and R.taken_msg("1.2.3.4") == ns["relay_taken_msg"]("1.2.3.4"))
+
+
+def _probe(p):
+    s_ = _so.create_connection(("127.0.0.1", p), timeout=3)
+    s_.sendall(b"relay?\r")
+    buf, t_ = b"", time.time()
+    while b"ch>" not in buf and time.time() - t_ < 3:
+        d_ = s_.recv(256)
+        if not d_:
+            break
+        buf += d_
+    s_.close()
+    return buf.decode("latin-1")
+
+
+_r0 = ns["relay_probe_parse"](_probe(port[0]))
+check("sonde, tinySA libre : « free »", _r0 == {"relay": True, "busy": None}, str(_r0))
+dva = TinySA(url)
+check("surveillance A connectée", dva.version() == "tinySA4_v1.4-fake")
+_r1 = ns["relay_probe_parse"](_probe(port[0]))
+check("sonde pendant la surveillance : « occupé par 127.0.0.1 »", _r1 == {"relay": True, "busy": "127.0.0.1"}, str(_r1))
+_mute = _so.create_connection(("127.0.0.1", port[0]), timeout=3)     # « 🔌 Tester » d'avant : connexion muette
+time.sleep(0.3)
+check("sonde et connexion muette : la surveillance continue", dva.version() == "tinySA4_v1.4-fake")
+_mute.close()
+dvb = TinySA(url)                                                     # vraie commande : B prend le tinySA
+check("vraie commande d'un autre appareil : il prend le tinySA", dvb.version() == "tinySA4_v1.4-fake")
+_err = ""
+try:
+    dva.version_ = dva.cmd("version", timeout=4)
+except Exception as e:  # noqa: BLE001
+    _err = str(e)
+check("l'ancien client sait QUI a pris le tinySA", "pris par un autre appareil (127.0.0.1)" in _err, _err)
+check("cause claire dans l'appli", "autre appareil" in ns["link_lost_hint"]("[WinError 10054] fermée par l'hôte", True)
+      and "Wi-Fi" in ns["link_lost_hint"]("[WinError 10051] réseau impossible à atteindre", True)
+      and ns["link_lost_hint"]("x", False) == "")
+dva.close()
+dvb.close()
 check("adresse « raspberrypi.local » acceptée par l'appli",
       ns["parse_device_addr"]("raspberrypi.local") == ("net", "socket://raspberrypi.local:5025"))
 

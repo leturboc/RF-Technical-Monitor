@@ -1304,6 +1304,12 @@ class FenConfig:
             alive = [self.dev_name(d) for d in self.dev_list() if d != dev and self.live_mask()[d]]
             other = (f"{' + '.join(alive)} reprend ses bandes" if len(alive) == 1 else
                      f"{' + '.join(alive)} reprennent ses bandes") if alive else "plus aucune mesure"
+            why = ""
+            for wk in list(getattr(self, "workers", None) or []):       # 8.2.10 : cause réseau en clair
+                if getattr(wk, "slot", None) == dev:
+                    why = getattr(wk, "lost_why", "") or ""
+            if why:
+                other = f"{other} · {why}"
             if self.alarms.raise_(key, "APPAREIL", name, 0.0, 2, now, layer="",
                                   info=f"liaison perdue — {other}"):
                 self._alarm_sound(2)
